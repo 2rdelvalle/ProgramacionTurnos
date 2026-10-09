@@ -1,0 +1,553 @@
+﻿<!DOCTYPE html>
+<html lang="es" th:replace="~{fragments/layout :: pagina('Perfil del colaborador', 'horas-extra', ~{::contenido})}">
+<body>
+<div th:fragment="contenido" class="perf">
+
+	<!--
+		El historial completo de una persona en una sola pantalla: identidad,
+		KPIs del rango, gráficas en CSS puro (misma paleta que el resto, sin
+		librerías externas) y la línea de tiempo con todo lo que hizo cada día:
+		motivo de la programación, horas ejecutadas, vehículo en el que se subió
+		y la notificación que se le envió.
+
+		Los KPIs y las gráficas responden a las fechas (desde/hasta); el
+		buscador solo acota la línea de tiempo, para no cambiar los totales
+		con una búsqueda. Sin filtros se ve todo: nada se pierde.
+
+		SMS y WhatsApp: "Enviar SMS" deja el mensaje en la cola (la bandeja
+		muestra su estado); "WhatsApp" abre wa.me con el mismo texto armado,
+		que es la vía gratuita de avisar a la persona.
+
+		Estructura visual: cada tarjeta lleva su .tarjeta__cuerpo, que aporta
+		el padding interno. Las tarjetas se separan entre sí con
+		margin-bottom, para que la pantalla respire igual que las demás.
+	-->
+	<style>
+		.perf { animation: none; }
+
+		/* Cada tarjeta con su animación y su separación respecto a la
+		   siguiente. Sin esto, todas se pegaban entre sí. */
+		.perf .tarjeta {
+			animation: mdqSube .42s var(--curva) .08s backwards;
+			margin-bottom: 1.5rem;
+		}
+		.perf .tarjeta:last-child { margin-bottom: 0; }
+
+		/* ---- Filtros ----
+		   El form de filtros vive dentro de un .tarjeta__cuerpo. Como ya
+		   tiene cabecera propia, se le quitan el fondo degradado y el borde
+		   inferior que traía por defecto: solo aportan ruido cuando no hay
+		   una tabla justo debajo. */
+		.perf .filtros {
+			padding: 0;
+			border-bottom: 0;
+			background: transparent;
+			gap: 1rem .875rem;
+		}
+		.perf .filtros .campo { flex: 1 1 11rem; }
+		.perf .filtros .campo--buscar { flex: 2 1 14rem; }
+
+		/* ---- Ficha de identidad ---- */
+		.perf-datos {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+			gap: 1rem 1.5rem;
+			margin: 0;
+		}
+		.perf-datos dt {
+			font-size: .6875rem;
+			font-weight: 800;
+			letter-spacing: .05em;
+			text-transform: uppercase;
+			color: var(--tinta-tenue);
+		}
+		.perf-datos dd {
+			margin: .25rem 0 0;
+			font-weight: 700;
+			color: var(--marca-700);
+			overflow-wrap: anywhere;
+		}
+
+		/* ---- KPIs ----
+		   Van en su propio grid, fuera de cualquier tarjeta. Solo necesitan
+		   separación respecto a lo que viene arriba y abajo. */
+		.perf__kpis {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+			gap: 1rem;
+			margin-bottom: 1.5rem;
+		}
+		.perf__kpis .kpi { margin: 0; }
+
+		/* ---- Gráficas: barras verticales (día / mes) ---- */
+		.perf-graficas {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+			gap: 1.5rem;
+		}
+		.gfj-caja h3 {
+			margin: 0 0 .875rem;
+			font-size: .875rem;
+			font-weight: 800;
+			color: var(--marca-700);
+		}
+		.gfj-caja h3 small {
+			display: block;
+			font-weight: 500;
+			font-size: .75rem;
+			color: var(--tinta-tenue);
+			margin-top: .125rem;
+		}
+		.gfj {
+			display: flex;
+			align-items: stretch;
+			gap: .375rem;
+			height: 10rem;
+			overflow-x: auto;
+			padding-bottom: .25rem;
+		}
+		.gfj__col { flex: 1 0 1.5rem; min-width: 0; display: flex; flex-direction: column; }
+		.gfj__val {
+			font-size: .5625rem;
+			font-weight: 800;
+			color: var(--marca-700);
+			text-align: center;
+			margin-bottom: .25rem;
+			font-variant-numeric: tabular-nums;
+		}
+		.gfj__area { flex: 1; display: flex; align-items: flex-end; justify-content: center; min-height: 0; }
+		.gfj__barra {
+			width: 72%;
+			max-width: 1.75rem;
+			border-radius: .25rem .25rem 0 0;
+			background: linear-gradient(180deg, var(--marca-400), var(--marca-600));
+			box-shadow: 0 2px 6px rgba(33, 104, 168, .25);
+		}
+		.gfj__rot {
+			font-size: .5625rem;
+			color: var(--tinta-tenue);
+			text-align: center;
+			margin-top: .25rem;
+			white-space: nowrap;
+		}
+
+		/* ---- Gráfica horizontal (tipos de hora) ---- */
+		.gfj-h { display: flex; flex-direction: column; gap: .75rem; }
+		.gfj-h__fila {
+			display: grid;
+			grid-template-columns: 8.5rem 1fr 3.5rem;
+			align-items: center;
+			gap: .625rem;
+		}
+		.gfj-h__rot { font-size: .75rem; font-weight: 700; color: var(--tinta-media); }
+		.gfj-h__track {
+			height: .875rem;
+			border-radius: 100px;
+			background: var(--marca-050, #eef4fa);
+			overflow: hidden;
+			box-shadow: inset 0 1px 2px rgba(30, 58, 95, .12);
+		}
+		.gfj-h__fill {
+			display: block;
+			height: 100%;
+			border-radius: 100px;
+			background: linear-gradient(90deg, var(--marca-500), var(--cian, #38bdf8));
+		}
+		.gfj-h__val {
+			font-size: .75rem;
+			font-weight: 800;
+			color: var(--marca-700);
+			text-align: right;
+			font-variant-numeric: tabular-nums;
+		}
+
+		/* ---- Línea de tiempo ----
+		   El <ol> no debe tener padding: el hueco lateral ya lo pone el
+		   .tarjeta__cuerpo. Se le deja solo la separación entre items. */
+		.perf .linea-tiempo { margin: 0; padding: 0; }
+		.perf .linea-tiempo li { padding: 0 0 1rem 1.5rem; }
+		.perf .linea-tiempo li:last-child { padding-bottom: 0; }
+
+		/* ---- Tarjeta por programación ---- */
+		.perf-item {
+			background: var(--superficie);
+			border: 1px solid var(--linea);
+			border-radius: var(--radio);
+			padding: .875rem 1rem;
+			margin-bottom: .625rem;
+		}
+		.perf-item:last-child { margin-bottom: 0; }
+		.perf-item__cab {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: .5rem;
+			margin-bottom: .5rem;
+		}
+		.perf-item__hora {
+			font-size: .8125rem;
+			font-weight: 800;
+			color: var(--marca-700);
+		}
+		.perf-item__desc {
+			font-size: .8125rem;
+			color: var(--tinta-media);
+			margin: .25rem 0 .5rem;
+			line-height: 1.5;
+		}
+		.perf-item__desc strong { color: var(--marca-700); }
+		.perf-item__ajuste {
+			font-size: .75rem;
+			color: var(--alerta-700, #a16207);
+			margin-bottom: .5rem;
+		}
+		.perf-item__datos {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+			gap: .625rem 1.25rem;
+			font-size: .75rem;
+		}
+		.perf-item__dato {
+			display: flex;
+			gap: .5rem;
+			align-items: flex-start;
+			color: var(--tinta-media);
+			line-height: 1.5;
+		}
+		.perf-item__dato i {
+			color: var(--marca-500);
+			margin-top: .125rem;
+			width: 1rem;
+			text-align: center;
+			flex: none;
+		}
+		.perf-item__dato strong { color: var(--marca-700); }
+		.perf-item__acciones {
+			display: flex;
+			flex-wrap: wrap;
+			gap: .5rem;
+			margin-top: .875rem;
+			align-items: center;
+		}
+		.perf-item__acciones form { margin: 0; }
+		.perf-wa { display: inline-flex; align-items: center; gap: .375rem; }
+		.perf-wa i { font-size: .9375rem; }
+
+		/* ---- Vació ---- */
+		.perf .vacio { padding: 2rem 1rem; text-align: center; color: var(--tinta-tenue); }
+		.perf .vacio strong { display: block; margin-bottom: .25rem; color: var(--tinta-media); }
+
+		@media (max-width: 768px) {
+			.gfj-h__fila { grid-template-columns: 6.5rem 1fr 3rem; }
+			.perf-item__datos { grid-template-columns: 1fr; }
+		}
+	</style>
+
+	<!-- ======== PORTADA ======== -->
+	<section class="hero-inicio">
+		<div class="hero-inicio__decoracion"><i class="fas fa-id-badge"></i></div>
+		<div class="hero-inicio__contenido">
+			<span class="hero-inicio__etiqueta">
+				<i class="fas fa-id-badge"></i> Perfil de horas extra
+			</span>
+			<h1 th:text="${perfil.nombreCompleto}">Nombre del colaborador</h1>
+			<p>
+				<span th:text="${perfil.area}">Área</span>
+				<span th:if="${perfil.cargo != null}"> · <span th:text="${perfil.cargo}">Cargo</span></span>
+				<span th:if="${perfil.turno != null}"> · Turno <span th:text="${perfil.turno}">Turno</span></span>
+				· Historial completo: programaciones, horas ejecutadas, vehículos y notificaciones.
+			</p>
+		</div>
+		<div class="hero-inicio__acciones">
+			<a class="boton boton--chico boton--fantasma" th:href="@{/horas-extra/acumulado}">
+				<i class="fas fa-arrow-left"></i> Horas extra
+			</a>
+		</div>
+	</section>
+
+	<!-- ======== IDENTIDAD ======== -->
+	<div class="tarjeta">
+		<div class="tarjeta__cabecera">
+			<span class="sec-icono sec-icono--azul" aria-hidden="true"><i class="fas fa-address-card"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2>Datos del colaborador</h2>
+				<p>Quién es, dónde trabaja y cómo contactarlo.</p>
+			</div>
+		</div>
+		<div class="tarjeta__cuerpo">
+			<dl class="perf-datos">
+				<div><dt>Documento</dt><dd th:text="${perfil.documento ?: '—'}">000000</dd></div>
+				<div><dt>Área</dt><dd th:text="${perfil.area}">Área</dd></div>
+				<div><dt>Cargo</dt><dd th:text="${perfil.cargo ?: '—'}">Cargo</dd></div>
+				<div><dt>Turno</dt><dd th:text="${perfil.turno ?: '—'}">Turno</dd></div>
+				<div><dt>Celular</dt><dd th:text="${perfil.celular ?: 'Sin registro'}">3000000000</dd></div>
+				<div><dt>Fecha de ingreso</dt>
+					<dd th:text="${perfil.fechaIngreso != null ? #temporals.format(perfil.fechaIngreso, 'dd/MM/yyyy') : '—'}">01/01/2026</dd>
+				</div>
+				<div><dt>Salario base</dt>
+					<dd th:if="${perfil.salarioBase != null}"
+						th:text="'$' + ${#numbers.formatDecimal(perfil.salarioBase, 1, 'COMMA', 0, 'POINT')}">$0</dd>
+					<dd th:unless="${perfil.salarioBase != null}">Sin registro</dd>
+				</div>
+			</dl>
+		</div>
+	</div>
+
+	<!-- ======== KPIs ======== -->
+	<div class="perf__kpis">
+		<div class="kpi">
+			<div class="kpi__rotulo"><i class="fas fa-clock"></i> Horas extra</div>
+			<div class="kpi__valor" th:text="${#numbers.formatDecimal(perfil.horasExtra, 1, 'COMMA', 2, 'POINT')}">0.00</div>
+			<div class="kpi__detalle">ejecutadas en el rango</div>
+		</div>
+		<div class="kpi">
+			<div class="kpi__rotulo"><i class="fas fa-calendar-day"></i> Días trabajados</div>
+			<div class="kpi__valor" th:text="${perfil.diasConHoras}">0</div>
+			<div class="kpi__detalle">días con horas extra</div>
+		</div>
+		<div class="kpi">
+			<div class="kpi__rotulo"><i class="fas fa-list-check"></i> Programaciones</div>
+			<div class="kpi__valor" th:text="${perfil.programaciones}">0</div>
+			<div class="kpi__detalle">turnos en el historial</div>
+		</div>
+		<div class="kpi" th:if="${perfil.valorHorasExtra != null}">
+			<div class="kpi__rotulo"><i class="fas fa-coins"></i> Valor h. extra</div>
+			<div class="kpi__valor"
+				 th:text="'$' + ${#numbers.formatDecimal(perfil.valorHorasExtra, 1, 'COMMA', 2, 'POINT')}">$0.00</div>
+			<div class="kpi__detalle">con los parámetros vigentes</div>
+		</div>
+		<div class="kpi" th:if="${perfil.supuestoSueldo != null}">
+			<div class="kpi__rotulo"><i class="fas fa-hand-holding-dollar"></i> Supuesto sueldo</div>
+			<div class="kpi__valor"
+				 th:text="'$' + ${#numbers.formatDecimal(perfil.supuestoSueldo, 1, 'COMMA', 2, 'POINT')}">$0.00</div>
+			<div class="kpi__detalle">salario + valor de las horas</div>
+		</div>
+	</div>
+
+	<!-- ======== FILTROS ======== -->
+	<div class="tarjeta">
+		<div class="tarjeta__cabecera">
+			<span class="sec-icono sec-icono--azul" aria-hidden="true"><i class="fas fa-filter"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2>Filtros</h2>
+				<p>Las fechas acotan los totales y las gráficas; el texto busca en el historial (motivo, placa, conductor, destino, fecha).</p>
+			</div>
+		</div>
+		<div class="tarjeta__cuerpo">
+			<form class="filtros" th:action="@{/horas-extra/perfil/{id}(id=${perfil.colaboradorId})}" method="get">
+				<div class="campo">
+					<label class="campo__etiqueta" for="filtro-desde">Desde</label>
+					<input id="filtro-desde" type="date" name="desde" th:value="${desde}">
+				</div>
+				<div class="campo">
+					<label class="campo__etiqueta" for="filtro-hasta">Hasta</label>
+					<input id="filtro-hasta" type="date" name="hasta" th:value="${hasta}">
+				</div>
+				<div class="campo campo--buscar">
+					<label class="campo__etiqueta" for="filtro-q">Buscar en el historial</label>
+					<input id="filtro-q" type="search" name="q" th:value="${q}" placeholder="Motivo, placa, conductor, destino…">
+				</div>
+				<div class="filtros__fin">
+					<button type="submit" class="boton"><i class="fas fa-search"></i> Consultar</button>
+					<a class="boton boton--contorno" th:href="@{/horas-extra/perfil/{id}(id=${perfil.colaboradorId})}">
+						<i class="fas fa-eraser"></i> Ver todo
+					</a>
+				</div>
+			</form>
+		</div>
+	</div>
+
+	<!-- ======== GRÁFICAS ======== -->
+	<div class="tarjeta">
+		<div class="tarjeta__cabecera">
+			<span class="sec-icono sec-icono--azul" aria-hidden="true"><i class="fas fa-chart-column"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2>Gráficas del periodo</h2>
+				<p>Cómo se reparten sus horas extra: por día, por tipo y mes a mes.</p>
+			</div>
+		</div>
+		<div class="tarjeta__cuerpo">
+			<div class="perf-graficas">
+				<!-- Horas por día -->
+				<section class="gfj-caja">
+					<h3>Horas por día <small th:text="'últimos ' + ${perfil.horasPorDia.size()} + ' días con horas'">30 días</small></h3>
+					<div class="gfj" th:if="${!perfil.horasPorDia.isEmpty()}">
+						<div class="gfj__col" th:each="punto : ${perfil.horasPorDia}"
+							 th:title="${punto.etiqueta + ': ' + #numbers.formatDecimal(punto.valor, 1, 'COMMA', 2, 'POINT') + ' horas'}">
+							<span class="gfj__val" th:text="${#numbers.formatDecimal(punto.valor, 1, 'COMMA', 1, 'POINT')}">4.0</span>
+							<div class="gfj__area">
+								<div class="gfj__barra" th:style="'height:' + ${punto.porcentaje} + '%'"></div>
+							</div>
+							<span class="gfj__rot" th:text="${punto.etiqueta}">07/10</span>
+						</div>
+					</div>
+					<p class="vacio" th:if="${perfil.horasPorDia.isEmpty()}"><strong>Sin horas</strong>En el rango no hay horas ejecutadas.</p>
+				</section>
+
+				<!-- Horas por tipo -->
+				<section class="gfj-caja">
+					<h3>Por tipo de hora <small>los recargos que aplican</small></h3>
+					<div class="gfj-h" th:if="${!perfil.horasPorTipo.isEmpty()}">
+						<div class="gfj-h__fila" th:each="punto : ${perfil.horasPorTipo}">
+							<span class="gfj-h__rot" th:text="${punto.etiqueta}">Diurnas</span>
+							<span class="gfj-h__track">
+								<span class="gfj-h__fill" th:style="'width:' + ${punto.porcentaje} + '%'"></span>
+							</span>
+							<span class="gfj-h__val" th:text="${#numbers.formatDecimal(punto.valor, 1, 'COMMA', 2, 'POINT')}">6.00</span>
+						</div>
+					</div>
+					<p class="vacio" th:if="${perfil.horasPorTipo.isEmpty()}"><strong>Sin horas</strong>Sin datos por tipo en el rango.</p>
+				</section>
+
+				<!-- Histórico mensual -->
+				<section class="gfj-caja">
+					<h3>Mes a mes <small th:text="'últimos ' + ${perfil.horasPorMes.size()} + ' meses con horas'">12 meses</small></h3>
+					<div class="gfj" th:if="${!perfil.horasPorMes.isEmpty()}">
+						<div class="gfj__col" th:each="punto : ${perfil.horasPorMes}"
+							 th:title="${punto.etiqueta + ': ' + #numbers.formatDecimal(punto.valor, 1, 'COMMA', 2, 'POINT') + ' horas'}">
+							<span class="gfj__val" th:text="${#numbers.formatDecimal(punto.valor, 1, 'COMMA', 1, 'POINT')}">8.0</span>
+							<div class="gfj__area">
+								<div class="gfj__barra" th:style="'height:' + ${punto.porcentaje} + '%'"></div>
+							</div>
+							<span class="gfj__rot" th:text="${punto.etiqueta}">oct 26</span>
+						</div>
+					</div>
+					<p class="vacio" th:if="${perfil.horasPorMes.isEmpty()}"><strong>Sin horas</strong>En el rango no hay horas ejecutadas.</p>
+				</section>
+			</div>
+		</div>
+	</div>
+
+	<!-- ======== HISTORIAL ======== -->
+	<div class="tarjeta">
+		<div class="tarjeta__cabecera">
+			<span class="sec-icono sec-icono--azul" aria-hidden="true"><i class="fas fa-timeline"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2>Historial detallado</h2>
+				<p>Cada programación con su motivo, lo ejecutado, el vehículo y su notificación.</p>
+			</div>
+		</div>
+		<div class="tarjeta__cuerpo">
+			<ol class="linea-tiempo" th:if="${!perfil.historial.isEmpty()}">
+				<li th:each="turno : ${perfil.historial}">
+					<div class="perf-item">
+						<div class="perf-item__cab">
+							<span class="perf-item__hora">
+								<i class="fas fa-clock"></i>
+								<span th:text="${#temporals.format(turno.inicio, 'EEE dd/MM/yyyy HH:mm')}">mar 07/10/2026 18:00</span>
+								— <span th:text="${#temporals.format(turno.fin, 'EEE dd/MM/yyyy HH:mm')}">mié 08/10/2026 02:00</span>
+							</span>
+							<span class="etiqueta etiqueta--info" th:text="${turno.tipo}">Extendido</span>
+							<span class="etiqueta"
+								  th:classappend="${turno.estado == 'RECHAZADA' ? 'etiqueta--error' : (turno.estado == 'AJUSTADA') ? 'etiqueta--alerta' : (turno.estado == 'CERRADA' || turno.estado == 'CANCELADA' || turno.estado == 'BORRADOR') ? 'etiqueta--gris' : 'etiqueta--ok'}"
+								  th:text="${turno.estado}">NOTIFICADA</span>
+							<span class="etiqueta etiqueta--alerta" th:if="${turno.requeriaNivelacion}">Nivelación</span>
+							<span class="etiqueta etiqueta--alerta" th:if="${turno.esEmergencia}">Emergencia</span>
+						</div>
+
+						<p class="perf-item__desc">
+							<strong>Motivo:</strong> <span th:text="${turno.motivo}">Cierre de básculas</span>
+							<span th:if="${turno.referenciaEvento != null}"> · Evento: <span th:text="${turno.referenciaEvento}">Event</span></span>
+						</p>
+						<p class="perf-item__ajuste" th:if="${turno.ajuste != null}">
+							<i class="fas fa-pen"></i> Ajustada por Talento Humano: <span th:text="${turno.ajuste}">motivo</span>
+						</p>
+
+						<div class="perf-item__datos">
+							<div class="perf-item__dato">
+								<i class="fas fa-hourglass-half"></i>
+								<span th:if="${turno.horasEjecutadas != null}">
+									<strong th:text="${#numbers.formatDecimal(turno.horasEjecutadas, 1, 'COMMA', 2, 'POINT')} + ' h ' + ${turno.tipoHoras}">8.00 h Diurnas</strong>
+									<span th:if="${turno.observacionHoras != null}"> — <span th:text="${turno.observacionHoras}">observación</span></span>
+									<span th:if="${turno.registradoPor != null}"> · por <span th:text="${turno.registradoPor}">TH</span></span>
+									<span th:if="${turno.fechaHoras != null}"> · día <span th:text="${#temporals.format(turno.fechaHoras, 'dd/MM/yyyy')}">07/10/2026</span></span>
+								</span>
+								<span th:unless="${turno.horasEjecutadas != null}" class="tenue">Sin horas confirmadas (programó <span
+										th:text="${#numbers.formatDecimal(turno.horasEfectivas, 1, 'COMMA', 2, 'POINT')}">7.00</span> h)</span>
+							</div>
+							<div class="perf-item__dato">
+								<i class="fas fa-car-side"></i>
+								<span th:if="${turno.placa != null}">
+									Vehículo <strong th:text="${turno.placa}">ABC123</strong>
+									<span th:if="${turno.conductor != null}"> · conductor <span th:text="${turno.conductor}">Luis</span></span>
+									<span th:if="${turno.destino != null}"> · destino <span th:text="${turno.destino}">Terminal</span></span>
+									<span th:if="${turno.salida != null}"> · salida <span th:text="${#temporals.format(turno.salida, 'dd/MM HH:mm')}">07/10 22:00</span></span>
+								</span>
+								<span th:unless="${turno.placa != null}" class="tenue">Sin vehículo asignado</span>
+							</div>
+							<div class="perf-item__dato">
+								<i class="fas fa-comment-sms"></i>
+								<span th:if="${turno.smsEstado != null}">
+									<span class="etiqueta"
+										  th:classappend="${turno.smsEstado == 'ENVIADO' ? 'etiqueta--ok' : (turno.smsEstado == 'FALLIDO') ? 'etiqueta--error' : 'etiqueta--info'}"
+										  th:text="${turno.smsEstado}">PENDIENTE</span>
+									<span th:text="${turno.smsMensaje}">mensaje</span>
+								</span>
+								<span th:unless="${turno.smsEstado != null}" class="tenue">Aún sin notificar</span>
+							</div>
+						</div>
+
+						<div class="perf-item__acciones">
+							<form th:if="${turno.notificable}"
+								  th:action="@{/horas-extra/perfil/{id}/notificar(id=${perfil.colaboradorId})}" method="post">
+								<input type="hidden" name="programacionId" th:value="${turno.programacionId}">
+								<input type="hidden" name="desde" th:value="${desde}">
+								<input type="hidden" name="hasta" th:value="${hasta}">
+								<input type="hidden" name="q" th:value="${q}">
+								<button type="submit" class="boton boton--chico">
+									<i class="fas fa-paper-plane"></i> Enviar SMS
+								</button>
+							</form>
+							<a class="boton boton--chico boton--contorno perf-wa" th:if="${turno.whatsapp != null}"
+							   th:href="${turno.whatsapp}" target="_blank" rel="noopener">
+								<i class="fa-brands fa-whatsapp"></i> WhatsApp
+							</a>
+						</div>
+					</div>
+				</li>
+			</ol>
+
+			<div class="vacio" th:if="${perfil.historial.isEmpty()}">
+				<strong>Sin programaciones</strong>
+				No hay turnos para el filtro actual. Use "Ver todo" para ver el historial completo.
+			</div>
+		</div>
+	</div>
+
+	<!-- ======== HORAS SIN PROGRAMACIÓN ======== -->
+	<div class="tarjeta" th:if="${!perfil.horasDirectas.isEmpty()}">
+		<div class="tarjeta__cabecera">
+			<span class="sec-icono sec-icono--azul" aria-hidden="true"><i class="fas fa-clock-rotate-left"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2>Horas registradas sin programación</h2>
+				<p>Horas ejecutadas que no nacieron de un turno: quedan en el total, pero no tienen ni vehículo ni notificación.</p>
+			</div>
+		</div>
+		<div class="tarjeta__cuerpo">
+			<div class="tabla-envoltura">
+				<table class="tabla">
+					<thead>
+					<tr>
+						<th>Fecha</th>
+						<th class="tabla__num">Horas</th>
+						<th>Tipo</th>
+						<th>Observación</th>
+					</tr>
+					</thead>
+					<tbody>
+					<tr th:each="directa : ${perfil.horasDirectas}">
+						<td data-label="Fecha" th:text="${#temporals.format(directa.fecha, 'dd/MM/yyyy')}">07/10/2026</td>
+						<td class="tabla__num" data-label="Horas"
+							th:text="${#numbers.formatDecimal(directa.horas, 1, 'COMMA', 2, 'POINT')}">4.00</td>
+						<td data-label="Tipo" th:text="${directa.tipo}">Diurnas</td>
+						<td data-label="Observación" th:text="${directa.observacion ?: '—'}">—</td>
+					</tr>
+					</tbody>
+				</table>
+			</div>
+		</div>
+	</div>
+
+</div>
+</body>
+</html>

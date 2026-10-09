@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es" th:replace="~{fragments/layout :: pagina('Cambiar turno', 'colaboradores', ~{::contenido})}">
+
+<body>
+<div th:fragment="contenido" class="colab-edit">
+
+	<!--
+		Cambio de turno para coordinadores de área. Solo se toca el turno: los
+		datos personales y las aptitudes siguen siendo de Talento Humano.
+
+		Color: verde (persona).
+	-->
+	<style>
+		.colab-edit { animation: none; }
+		.colab-edit .tarjeta { animation: mdqSube .42s var(--curva) .08s backwards; }
+
+		/* Acento verde: la tarjeta habla de una persona */
+		.colab-edit .tarjeta--persona { border-top: 3px solid var(--ok-700); }
+
+		.colab-edit .bloque-form__cuerpo .campo { margin-bottom: 0; }
+
+		@media (max-width: 768px) {
+			.colab-edit .campo select { font-size: 16px; }
+			.colab-edit .form-actions-bar {
+				flex-direction: column-reverse;
+				align-items: stretch;
+			}
+			.colab-edit .form-actions-bar .boton { width: 100%; justify-content: center; }
+			.colab-edit .form-actions-bar__inicio { margin-right: 0; }
+		}
+	</style>
+
+	<!-- ======== PORTADA ======== -->
+	<section class="hero-inicio">
+		<div class="hero-inicio__decoracion"><i class="fas fa-clock"></i></div>
+		<div class="hero-inicio__contenido">
+			<span class="hero-inicio__etiqueta">
+				<i class="fas fa-clock"></i> Cambio de turno
+			</span>
+			<h1>Cambiar turno</h1>
+			<p>
+				Mueva a la persona entre el turno de día y el de noche. No toca sus
+				datos personales ni sus aptitudes.
+			</p>
+		</div>
+	</section>
+
+	<!-- ======== PANEL DE IDENTIDAD ======== -->
+	<section class="panel-identidad">
+		<div class="panel-identidad__marca">
+			<div class="panel-identidad__avatar" aria-hidden="true"
+				 th:text="${#strings.toUpperCase(#strings.substring(gestion.nombreCompleto(), 0, 1))}">N</div>
+			<div class="panel-identidad__info">
+				<h3 th:text="${gestion.nombreCompleto()}">Nombre del colaborador</h3>
+				<p th:text="'Documento ' + ${gestion.documento}">Documento</p>
+			</div>
+		</div>
+	</section>
+
+	<!-- ======== TURNO ======== -->
+	<div class="tarjeta tarjeta--persona">
+		<div class="tarjeta__cabecera">
+			<span class="sec-icono sec-icono--verde" aria-hidden="true"><i class="fas fa-clock"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2>Turno</h2>
+				<p>El turno define si la persona trabaja de día o de noche.</p>
+			</div>
+		</div>
+
+		<div class="tarjeta__cuerpo">
+			<form th:action="@{/colaboradores/{id}/turno(id=${gestion.id})}" method="post">
+				<div class="bloque-form">
+					<div class="bloque-form__cabecera">
+						<div class="bloque-form__icono"><i class="fas fa-sun"></i></div>
+						<div>
+							<h3>Asignación de turno</h3>
+							<p>Sin turno deja a la persona sin programación fija.</p>
+						</div>
+					</div>
+					<div class="bloque-form__cuerpo">
+						<label class="campo">
+							<span class="campo__etiqueta">Turno</span>
+							<select name="turnoId">
+								<option value="">Sin turno</option>
+								<option th:each="turno : ${gestion.turnos}" th:value="${turno.id}"
+										th:text="${turno.nombre}"
+										th:selected="${turno.id == gestion.turnoId}">Turno</option>
+							</select>
+						</label>
+					</div>
+				</div>
+
+				<div class="form-actions-bar">
+					<div class="form-actions-bar__inicio">
+						<a th:href="@{/colaboradores}" class="boton boton--fantasma">
+							<i class="fas fa-arrow-left"></i> Volver
+						</a>
+					</div>
+					<button type="submit" class="boton boton--primario">
+						<i class="fas fa-floppy-disk"></i> Guardar turno
+					</button>
+				</div>
+			</form>
+		</div>
+	</div>
+
+</div>
+</body>
+</html>

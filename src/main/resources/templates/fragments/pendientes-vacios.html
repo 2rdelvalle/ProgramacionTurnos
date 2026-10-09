@@ -1,0 +1,21 @@
+<!--
+	Bloque de "no hay nada pendiente" de la pantalla Por aprobar.
+
+	Vive en su propio archivo por dos motivos: la pantalla lo incluye con
+	th:replace como cualquier otro fragmento, y la prueba puede pintarlo a
+	siola con el contexto lleno de lo que usa, sin tener que armar una cola de
+	verdad para que la condición se cumpla.
+
+	El th:if va en el mismo nodo que el th:fragment a propósito: Thymeleaf busca
+	el fragmento por el nombre y después procesa su contenido, así que la
+	condición se evalúa igual dentro de la página que suelta.
+-->
+<div th:fragment="bloque" class="tarjeta" th:if="${porDia == null or porDia.isEmpty()}">
+	<div class="tarjeta__cuerpo">
+		<div class="vacio">
+			<strong>No hay programaciones pendientes</strong>
+			Ninguna propuesta espera su decisión en las áreas de su alcance.
+			<span th:if="${totalDelDia > 0}">Más abajo está el listado del día.</span>
+		</div>
+	</div>
+</div>

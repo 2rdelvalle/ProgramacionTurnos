@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="es" th:replace="~{fragments/layout :: pagina('Vehículos', 'vehiculos', ~{::contenido})}">
+<body>
+<div th:fragment="contenido" class="transp">
+
+	<!--
+		Catálogo de transporte: registrar vehículo, registrar destino y el
+		listado de placas registradas. Era parte de /transporte, que ahora se
+		queda con lo que es del día (crear salida, salidas, pendientes); estos
+	 tres puntos se mudaron acá porque se consultan sin importar qué día se
+		esté mirando.
+
+		Los estilos son los mismos de la pantalla de salidas (copiados tal
+		 cual): la idea es que se vea idéntica, solo que con otro contenido.
+	-->
+	<style>
+		/* =================================================================
+		   Vehículos · estilos locales — copiados de transporte
+		   ================================================================= */
+		.transp { animation: none; }
+		.transp .tarjeta { animation: mdqSube .42s var(--curva) .08s backwards; }
+
+		/* ---- Separación entre secciones ---- */
+		.transp > .tarjeta,
+		.transp > .rejilla-2 { margin-bottom: 2rem; }
+
+		/* ====== CABECERA DE TARJETA REDISEÑADA ====== */
+		.transp .tarjeta {
+			border-top: 3px solid var(--marca-500);
+		}
+		.transp .tarjeta--vehiculos { border-top-color: #0369a1; }
+		.transp .tarjeta--alta { border-top-color: var(--oro-600); }
+
+		.transp .tarjeta__cabecera {
+			padding: 1.25rem 1.5rem;
+			gap: 1rem;
+			background: #fff;
+			border-bottom: 1px solid var(--linea);
+		}
+
+		.transp .sec-icono {
+			flex: none;
+			display: grid;
+			place-items: center;
+			width: 2.375rem;
+			height: 2.375rem;
+			border-radius: 10px;
+			font-size: .9375rem;
+			color: #fff;
+		}
+		.transp .sec-icono--azul  { background: linear-gradient(135deg, var(--marca-600), var(--marca-500)); box-shadow: 0 3px 10px rgba(33,104,168,.22); }
+		.transp .sec-icono--cian  { background: linear-gradient(135deg, #0369a1, #0ea5e9); box-shadow: 0 3px 10px rgba(3,105,161,.22); }
+		.transp .sec-icono--verde { background: linear-gradient(135deg, #15803d, #22c55e); box-shadow: 0 3px 10px rgba(21,128,61,.22); }
+		.transp .sec-icono--oro   { background: linear-gradient(135deg, var(--oro-600), var(--oro-500)); box-shadow: 0 3px 10px rgba(240,154,54,.25); }
+
+		.transp .tarjeta__titulo-grupo h2 {
+			font-size: 1rem;
+			letter-spacing: -.01em;
+			color: var(--marca-800);
+		}
+		.transp .tarjeta__cabecera h2::before,
+		.transp .tarjeta__titulo-grupo h2::before { display: none; }
+
+		.transp .tarjeta__titulo-grupo p {
+			margin-top: .25rem;
+			font-size: .8125rem;
+			color: var(--tinta-tenue);
+		}
+
+		/* ====== BLOQUE DE FORMULARIO ====== */
+		.transp .bloque-form {
+			border: none;
+			background: var(--fondo);
+			border-radius: var(--radio-chico);
+		}
+		.transp .bloque-form__cabecera {
+			display: none; /* El título ya está en la tarjeta */
+		}
+		.transp .bloque-form__cuerpo {
+			padding: 1.25rem;
+			gap: 1.125rem;
+		}
+		.transp .bloque-form__cuerpo .campo { margin-bottom: 0; }
+
+		/* ---- Rejilla interna de formulario ---- */
+		.transp .rejilla-2-campos {
+			display: grid;
+			grid-template-columns: repeat(2, 1fr);
+			gap: 1rem 1.25rem;
+		}
+		@media (max-width: 760px) {
+			.transp .rejilla-2-campos { grid-template-columns: 1fr; }
+		}
+
+		/* ---- Rejilla de dos columnas (vehículo + destino) ---- */
+		.transp .rejilla-2 {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			gap: 1.5rem;
+			align-items: start;
+		}
+		@media (max-width: 900px) { .transp .rejilla-2 { grid-template-columns: 1fr; gap: 1.25rem; } }
+
+		/* Tarjeta plegable (detalle): cabecera con fondo ligeramente tintado al abrir */
+		.transp details[open] > .tarjeta__cabecera {
+			background: var(--marca-050);
+		}
+
+		/* ====== TABLAS REDISEÑADAS ====== */
+		.transp .tabla thead th {
+			background: #f0f5fb;
+			color: var(--marca-700);
+			border-bottom: 2px solid var(--marca-100);
+			font-size: .625rem;
+			font-weight: 800;
+			letter-spacing: .08em;
+			text-transform: uppercase;
+			padding: .8125rem 1rem;
+		}
+		.transp .tabla thead th:first-child {
+			border-left: 3px solid var(--marca-400);
+		}
+
+		.transp .tabla tbody td {
+			padding: .9375rem 1rem;
+			border-bottom: 1px solid #edf1f7;
+			vertical-align: middle;
+		}
+		.transp .tabla tbody tr:last-child td { border-bottom: 0; }
+		.transp .tabla tbody tr:hover { background: var(--marca-050); }
+		.transp .tabla tbody tr:nth-child(even) { background: #fafcff; }
+		.transp .tabla tbody tr:nth-child(even):hover { background: var(--marca-050); }
+
+		.transp .placa {
+			font-weight: 800;
+			font-size: .875rem;
+			color: var(--marca-700);
+			letter-spacing: .01em;
+		}
+
+		/* ---- Aviso de lista vacía ---- */
+		.transp .tabla--vacia td {
+			white-space: normal;
+			line-height: 1.7;
+			text-align: center;
+			padding: 3rem 1rem;
+		}
+		.transp .tabla--vacia strong {
+			display: block;
+			margin-bottom: .375rem;
+			color: var(--tinta-media);
+			font-size: .9375rem;
+		}
+
+		/* =================================================================
+		   Móvil
+		   ================================================================= */
+		@media (max-width: 768px) {
+			.transp .campo input,
+			.transp .campo select { font-size: 16px; }
+
+			.transp .form-actions-bar {
+				flex-direction: column-reverse;
+				align-items: stretch;
+			}
+			.transp .form-actions-bar .boton {
+				width: 100%;
+				justify-content: center;
+			}
+
+			.transp .tabla tbody tr.tabla--vacia td { display: block; text-align: center; }
+			.transp .tabla tbody tr.tabla--vacia td::before { content: none; }
+		}
+	</style>
+
+	<!-- ======== PORTADA ======== -->
+	<section class="hero-inicio">
+		<div class="hero-inicio__decoracion"><i class="fas fa-truck"></i></div>
+		<div class="hero-inicio__contenido">
+			<span class="hero-inicio__etiqueta">
+				<i class="fas fa-truck"></i> Catálogo de transporte
+			</span>
+			<h1>Vehículos</h1>
+			<p>
+				Registre placas, conductores y destinos disponibles para las
+				salidas. Lo que se registra acá aparece en el selector de la
+				pantalla de salidas.
+			</p>
+		</div>
+	</section>
+
+	<!-- ======== VEHÍCULO + DESTINO ======== -->
+	<!--
+		Los dos registros van dentro de <details>: el coordinador abre el que
+		necesita y el resto queda plegado. Así estaban cuando vivían en la
+		pantalla de transporte, y el comportamiento se copia tal cual.
+	-->
+	<div class="rejilla-2">
+
+		<details class="tarjeta detalle">
+			<summary class="tarjeta__cabecera detalle__cabecera">
+				<span class="sec-icono sec-icono--cian" aria-hidden="true"><i class="fas fa-car"></i></span>
+				<div class="tarjeta__titulo-grupo">
+					<h2>Registrar vehículo</h2>
+					<p>Agregue placas propias o contratadas disponibles para el transporte.</p>
+				</div>
+				<span class="detalle__flecha" aria-hidden="true"><i class="fas fa-chevron-down"></i></span>
+			</summary>
+
+			<div class="tarjeta__cuerpo">
+				<form th:action="@{/transporte/vehiculos}" method="post" id="form-vehiculo">
+
+					<div class="bloque-form">
+						<div class="bloque-form__cabecera">
+							<div class="bloque-form__icono"><i class="fas fa-truck-pickup"></i></div>
+							<div>
+								<h3>Datos del vehículo</h3>
+								<p>El proveedor solo aplica a vehículos contratados.</p>
+							</div>
+						</div>
+						<div class="bloque-form__cuerpo">
+							<div class="rejilla-2-campos">
+								<label class="campo">
+									<span class="campo__etiqueta">Placa</span>
+									<input type="text" name="placa" maxlength="10" required>
+								</label>
+								<label class="campo">
+									<span class="campo__etiqueta">Capacidad</span>
+									<input type="number" name="capacidad" min="1" required>
+								</label>
+								<label class="campo">
+									<span class="campo__etiqueta">Conductor</span>
+									<input type="text" name="conductor" maxlength="120">
+								</label>
+								<!--
+									El teléfono es del conductor y viaja con él al reporte: es lo
+									que permite llamarlo si el vehículo se atrasa. Solo tiene
+									sentido con nombre, y el servidor lo exige así.
+								-->
+								<label class="campo">
+									<span class="campo__etiqueta">Teléfono del conductor</span>
+									<input type="tel" name="telefonoConductor" maxlength="20"
+										   placeholder="300 123 4567">
+								</label>
+								<label class="campo">
+									<span class="campo__etiqueta">Propietario</span>
+									<select name="propietario" id="propietario" required>
+										<option value="PROPIO">Propio</option>
+										<option value="CONTRATADO">Contratado</option>
+									</select>
+								</label>
+								<!--
+									El proveedor solo importa si el vehículo es de otra empresa: con
+									"Propio" el campo ni aparece, y con "Contratado" nace obligatorio.
+									La regla se exige en el servidor igualmente; esto evita llegar allá
+									con el formulario a medias.
+								-->
+								<label class="campo campo--ancho" id="campo-proveedor" hidden>
+									<span class="campo__etiqueta">Proveedor</span>
+									<input type="text" name="proveedor" maxlength="120"
+										   placeholder="Empresa que alquila el vehículo">
+								</label>
+							</div>
+						</div>
+					</div>
+
+					<div class="form-actions-bar">
+						<input type="hidden" name="dia" th:value="${dia}">
+						<button type="submit" class="boton boton--fantasma">
+							<i class="fas fa-plus"></i> Registrar vehículo
+						</button>
+					</div>
+				</form>
+			</div>
+		</details>
+
+		<details class="tarjeta detalle">
+			<summary class="tarjeta__cabecera detalle__cabecera">
+				<span class="sec-icono sec-icono--cian" aria-hidden="true"><i class="fas fa-location-dot"></i></span>
+				<div class="tarjeta__titulo-grupo">
+					<h2>Registrar destino</h2>
+					<p>Puntos de recogida y entrega que se ofrecen al asignar pasajeros.</p>
+				</div>
+				<span class="detalle__flecha" aria-hidden="true"><i class="fas fa-chevron-down"></i></span>
+			</summary>
+
+			<div class="tarjeta__cuerpo">
+				<form th:action="@{/transporte/destinos}" method="post">
+
+					<div class="bloque-form">
+						<div class="bloque-form__cabecera">
+							<div class="bloque-form__icono"><i class="fas fa-map-pin"></i></div>
+							<div>
+								<h3>Datos del destino</h3>
+								<p>La zona y la referencia ayudan al conductor a ubicarlo.</p>
+							</div>
+						</div>
+						<div class="bloque-form__cuerpo">
+							<div class="rejilla-2-campos">
+								<label class="campo">
+									<span class="campo__etiqueta">Nombre</span>
+									<input type="text" name="nombre" maxlength="120" required>
+								</label>
+								<label class="campo">
+									<span class="campo__etiqueta">Zona</span>
+									<input type="text" name="zona" maxlength="120">
+								</label>
+								<label class="campo">
+									<span class="campo__etiqueta">Dirección</span>
+									<input type="text" name="direccion" maxlength="200"
+										   placeholder="Calle y número o puerta de ingreso">
+								</label>
+								<label class="campo">
+									<span class="campo__etiqueta">Punto de referencia</span>
+									<input type="text" name="referencia" maxlength="200"
+										   placeholder="Frente al muelle 3, portón norte…">
+								</label>
+							</div>
+						</div>
+					</div>
+
+					<div class="form-actions-bar">
+						<input type="hidden" name="dia" th:value="${dia}">
+						<button type="submit" class="boton boton--fantasma">
+							<i class="fas fa-plus"></i> Registrar destino
+						</button>
+					</div>
+				</form>
+			</div>
+		</details>
+
+	</div>
+
+	<!-- ======== VEHÍCULOS REGISTRADOS ======== -->
+	<!--
+		Sin este listado no había forma de quitar un vehículo: se registraba y se
+		quedaba para siempre en el selector. Ahora se ve cuáles hay, se pueden
+		corregir sus datos y se pueden eliminar con todo lo que cuelga de ellos.
+	-->
+	<div class="tarjeta tarjeta--vehiculos">
+		<div class="tarjeta__cabecera">
+			<span class="sec-icono sec-icono--cian" aria-hidden="true"><i class="fas fa-truck"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2>Vehículos registrados</h2>
+				<p>Placas disponibles para programar salidas.</p>
+			</div>
+			<span class="etiqueta" th:text="${#lists.size(vehiculos)} + ' vehículo(s)'">0</span>
+		</div>
+
+		<div class="tabla-envoltura">
+			<table class="tabla">
+				<thead>
+				<tr>
+					<th>Placa</th>
+					<th>Capacidad</th>
+					<th>Conductor</th>
+					<th>Propietario</th>
+					<th>Proveedor</th>
+					<th class="tabla__acciones">Acción</th>
+				</tr>
+				</thead>
+				<tbody>
+				<tr th:each="vehiculo : ${vehiculos}">
+					<td data-label="Placa"><span class="placa" th:text="${vehiculo.placa}">ABC123</span></td>
+					<td class="tabla__num" data-label="Capacidad" th:text="${vehiculo.capacidad}">4</td>
+					<td data-label="Conductor">
+						<span th:text="${vehiculo.conductor ?: 'Sin conductor'}">Conductor</span>
+						<span class="tabla__secundario" th:if="${vehiculo.telefonoConductor != null}"
+							  th:text="'Tel. ' + ${vehiculo.telefonoConductor}">Tel. 300 123 4567</span>
+					</td>
+					<td data-label="Propietario" th:text="${vehiculo.propietario}">PROPIO</td>
+					<td data-label="Proveedor" th:text="${vehiculo.proveedor ?: '—'}">—</td>
+					<td class="tabla__acciones" data-label="Acción">
+						<a th:href="@{/transporte/vehiculos/{id}/editar(id=${vehiculo.id}, dia=${dia})}"
+						   class="boton boton--fantasma boton--chico">
+							<i class="fas fa-pen"></i> Editar
+						</a>
+						<form th:action="@{/transporte/vehiculos/{id}/eliminar(id=${vehiculo.id})}"
+							  method="post" class="form-linea"
+							  th:attr="data-confirm=|¿Eliminar el vehículo ${vehiculo.placa}? Sus salidas programadas se eliminan con él.|,data-confirm-peligro='true'">
+							<input type="hidden" name="dia" th:value="${dia}">
+							<button type="submit" class="boton boton--peligro boton--chico">
+								<i class="fas fa-trash-can"></i> Eliminar
+							</button>
+						</form>
+					</td>
+				</tr>
+				<tr th:if="${#lists.isEmpty(vehiculos)}" class="tabla--vacia">
+					<td colspan="6" data-label="Aviso">
+						<strong>Sin vehículos</strong>
+						Registre el primero con el formulario de arriba.
+					</td>
+				</tr>
+				</tbody>
+			</table>
+		</div>
+	</div>
+
+	<!-- ======== DESTINOS REGISTRADOS ======== -->
+	<!--
+		Antes solo existía el alta: el destino se registraba y no había forma de
+		verlo ni de quitarlo del selector. Con este listado se ve qué hay y se
+		puede eliminar (con sus salidas, que cuelgan de él por clave ajena).
+		El destino "Variado" es para los transportes que no siguen una ruta fija.
+	-->
+	<div class="tarjeta tarjeta--vehiculos">
+		<div class="tarjeta__cabecera">
+			<span class="sec-icono sec-icono--cian" aria-hidden="true"><i class="fas fa-map-location-dot"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2>Destinos registrados</h2>
+				<p>Rutas disponibles para programar salidas.</p>
+			</div>
+			<span class="etiqueta" th:text="${#lists.size(destinos)} + ' destino(s)'">0</span>
+		</div>
+
+		<div class="tabla-envoltura">
+			<table class="tabla">
+				<thead>
+				<tr>
+					<th>Nombre</th>
+					<th>Zona</th>
+					<th>Dirección</th>
+					<th class="tabla__acciones">Acción</th>
+				</tr>
+				</thead>
+				<tbody>
+				<tr th:each="destino : ${destinos}">
+					<td data-label="Nombre"><span class="placa" th:text="${destino.nombre}">Variado</span></td>
+					<td data-label="Zona" th:text="${destino.zona ?: '—'}">—</td>
+					<td data-label="Dirección" th:text="${destino.direccion ?: '—'}">—</td>
+					<td class="tabla__acciones" data-label="Acción">
+						<form th:action="@{/transporte/destinos/{id}/eliminar(id=${destino.id})}"
+							  method="post" class="form-linea"
+							  th:attr="data-confirm=|¿Eliminar el destino ${destino.nombre}? Sus salidas programadas se eliminan con él.|,data-confirm-peligro='true'">
+							<input type="hidden" name="dia" th:value="${dia}">
+							<button type="submit" class="boton boton--peligro boton--chico">
+								<i class="fas fa-trash-can"></i> Eliminar
+							</button>
+						</form>
+					</td>
+				</tr>
+				<tr th:if="${#lists.isEmpty(destinos)}" class="tabla--vacia">
+					<td colspan="4" data-label="Aviso">
+						<strong>Sin destinos</strong>
+						Registre el primero con el formulario de arriba.
+					</td>
+				</tr>
+				</tbody>
+			</table>
+		</div>
+	</div>
+
+	<script>
+		// El proveedor solo existe para vehículos de terceros: se muestra al elegir
+		// "Contratado" y nace obligatorio; al volver a "Propio" se oculta y se
+		// vacía para que un residuo de otra sesión no viaje al servidor.
+		(function () {
+			const selector = document.getElementById("propietario");
+			const bloque = document.getElementById("campo-proveedor");
+			if (!selector || !bloque) return;
+			const campo = bloque.querySelector("input[name=proveedor]");
+			function sincronizar() {
+				const contratado = selector.value === "CONTRATADO";
+				bloque.hidden = !contratado;
+				campo.required = contratado;
+				if (!contratado) campo.value = "";
+			}
+			selector.addEventListener("change", sincronizar);
+			sincronizar();
+		})();
+	</script>
+
+</div>
+</body>
+</html>

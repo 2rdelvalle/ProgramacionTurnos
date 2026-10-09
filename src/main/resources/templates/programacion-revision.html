@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="es" th:replace="~{fragments/layout :: pagina('Por aprobar', 'revision', ~{::contenido})}">
+
+<body>
+<div th:fragment="contenido" class="prop-rev">
+
+	<!--
+		Esta pantalla usa los componentes de app.css (hero-inicio, tarjeta,
+		tabla, etiqueta, kpi, boton, alerta) más los bloques del sistema
+		visual: bloque-form para el lote, sec-icono para las cabeceras.
+
+		Colores por función:
+		- Tarjeta del día → oro (acción principal: decidir).
+		- Tarjeta de programaciones del día → azul (listado de referencia).
+
+		En móvil:
+		- El hero se apila en una columna.
+		- Los indicadores pasan a 2 columnas y a 1 en pantallas pequeñas.
+		- El filtro de día se apila a todo el ancho.
+		- El bloque de lote pasa a columna y su botón a todo el ancho.
+		- La tabla se convierte en tarjeta por propuesta, con avatar.
+		- Los inputs suben a 16px para que iOS no haga zoom al enfocar.
+	-->
+	<style>
+		.prop-rev { animation: none; }
+		.prop-rev .tarjeta { animation: mdqSube .42s var(--curva) .08s backwards; }
+
+		/* Acentos por función */
+		.prop-rev .tarjeta--decision   { border-top: 3px solid var(--oro-600); }
+		.prop-rev .tarjeta--referencia { border-top: 3px solid var(--marca-500); }
+
+		/* El nombre del día empieza en minúscula ("lunes 06/10/2026"):
+		   se capitaliza para que quede presentable en la cabecera. */
+		.prop-rev .tarjeta__cabecera h2 {
+			text-transform: capitalize;
+			font-size: 1rem;
+		}
+
+		/* ---- Grupo de propuestas dentro de cada día ---- */
+		.prop-rev .grupo {
+			margin-bottom: 1.75rem;
+		}
+		.prop-rev .grupo:last-child { margin-bottom: 0; }
+		.prop-rev .grupo__cabecera {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: .625rem;
+			flex-wrap: wrap;
+			padding-bottom: .75rem;
+			margin-bottom: 1rem;
+			border-bottom: 1px dashed var(--linea);
+		}
+		.prop-rev .grupo__cabecera h3 {
+			display: flex;
+			align-items: center;
+			gap: .5rem;
+			margin: 0;
+			font-size: .9375rem;
+			font-weight: 800;
+			color: var(--marca-700);
+		}
+		.prop-rev .grupo__cabecera h3 i { color: var(--oro-600); }
+		.prop-rev .grupo__cabecera .meta {
+			margin: 0;
+			font-size: .75rem;
+			color: var(--tinta-tenue);
+		}
+
+		/* ---- Indicadores del día ---- */
+		.prop-rev .rejilla-kpi {
+			display: grid;
+			grid-template-columns: repeat(4, 1fr);
+			gap: 1.125rem;
+			margin-bottom: 1.75rem;
+		}
+		@media (max-width: 900px) { .prop-rev .rejilla-kpi { grid-template-columns: repeat(2, 1fr); } }
+		@media (max-width: 480px) { .prop-rev .rejilla-kpi { grid-template-columns: 1fr; gap: .875rem; } }
+
+		/* ---- Formulario de lote dentro del bloque ---- */
+		.prop-rev .lote-form {
+			display: flex;
+			align-items: center;
+			gap: .625rem;
+			flex-wrap: wrap;
+		}
+		.prop-rev .lote-form input[type="text"] {
+			width: auto;
+			flex: 1 1 14rem;
+			min-width: 11rem;
+		}
+
+		/* Anular el margin-bottom de los campos dentro del cuerpo de un bloque */
+		.prop-rev .bloque-form__cuerpo .campo { margin-bottom: 0; }
+
+		/* ---- Persona: avatar + nombre ---- */
+		.prop-rev .persona {
+			display: flex;
+			align-items: center;
+			gap: .625rem;
+			min-width: 0;
+		}
+		.prop-rev .inicial {
+			flex: none;
+			display: grid;
+			place-items: center;
+			width: 2.25rem;
+			height: 2.25rem;
+			border-radius: 50%;
+			background: linear-gradient(135deg, var(--marca-600), var(--marca-500));
+			color: #fff;
+			font-size: .8125rem;
+			font-weight: 800;
+			box-shadow: 0 2px 8px rgba(30, 58, 95, .25);
+			text-transform: uppercase;
+		}
+
+		.prop-rev .tabla thead th.tabla__num { text-align: right; }
+
+		/* ---- Acciones por fila ---- */
+		.prop-rev .acciones-fila {
+			display: flex;
+			flex-wrap: wrap;
+			gap: .375rem;
+		}
+
+		/* ---- Aviso de lista vacía ---- */
+		.prop-rev .tabla--vacia td {
+			white-space: normal;
+			line-height: 1.7;
+			text-align: center;
+		}
+		.prop-rev .tabla--vacia strong {
+			display: block;
+			margin-bottom: .25rem;
+			color: var(--tinta-media);
+		}
+
+		/* ---- Bloque de notas al pie de cada fila ---- */
+		.prop-rev .nota-fila {
+			display: block;
+			margin-top: .25rem;
+			font-size: .75rem;
+			font-weight: 600;
+			color: var(--tinta-tenue);
+		}
+
+		/* =================================================================
+		   Móvil
+		   ================================================================= */
+		@media (max-width: 768px) {
+			.prop-rev .campo input,
+			.prop-rev .campo select,
+			.prop-rev .campo textarea { font-size: 16px; }
+
+			/* Filtro de día apilado a todo el ancho */
+			.prop-rev .filtros .campo,
+			.prop-rev .filtros__fin { width: 100%; min-width: 0; }
+			.prop-rev .filtros__fin { margin-left: 0; }
+			.prop-rev .filtros__fin .boton { flex: 1; }
+
+			/* Lote-form apilado */
+			.prop-rev .lote-form { flex-direction: column; align-items: stretch; }
+			.prop-rev .lote-form input[type="text"],
+			.prop-rev .lote-form .boton { width: 100%; }
+
+			/* Tabla a tarjeta por fila */
+			.prop-rev .tabla tbody tr { display: flex; flex-direction: column; }
+
+			.prop-rev .tabla tbody td.celda-nombre {
+				order: -1;
+				display: block;
+				padding: .875rem .875rem .75rem;
+				text-align: left;
+				background: var(--marca-050);
+				border-bottom: 1px solid var(--linea);
+			}
+			.prop-rev .tabla tbody td.celda-nombre::before { content: none; }
+			.prop-rev .celda-nombre .persona { font-size: 1rem; }
+			.prop-rev .celda-nombre .inicial { width: 2.5rem; height: 2.5rem; font-size: .9375rem; }
+
+			/* Celda de acciones al final, a todo el ancho */
+			.prop-rev .tabla tbody td.celda-acciones {
+				order: 1;
+				display: block;
+				padding: .875rem;
+				text-align: left;
+				background: #fafcff;
+			}
+			.prop-rev .tabla tbody td.celda-acciones::before {
+				display: block;
+				margin-bottom: .625rem;
+			}
+			.prop-rev .acciones-fila { flex-direction: column; }
+			.prop-rev .acciones-fila .boton { width: 100%; justify-content: center; }
+
+			/* Aviso de lista vacía centrado */
+			.prop-rev .tabla tbody tr.tabla--vacia td { display: block; text-align: center; }
+			.prop-rev .tabla tbody tr.tabla--vacia td::before { content: none; }
+		}
+	</style>
+
+	<!-- ======== PORTADA ======== -->
+	<section class="hero-inicio">
+		<div class="hero-inicio__decoracion"><i class="fas fa-hourglass-half"></i></div>
+		<div class="hero-inicio__contenido">
+			<span class="hero-inicio__etiqueta">
+				<i class="fas fa-hourglass-half"></i> Decisión de Talento Humano
+			</span>
+			<h1>Por aprobar</h1>
+			<p>
+				Revise día por día. Operaciones y Básculas salen juntas bajo el grupo
+				Puerto porque la decisión se toma sobre el conjunto: la operación se
+				reparte entre las dos y salen en el mismo turno.
+			</p>
+		</div>
+	</section>
+
+	<!-- ======== FILTRO DE DÍA ======== -->
+	<form class="filtros" th:action="@{/programaciones/revision}" method="get">
+		<div class="campo">
+			<label class="campo__etiqueta" for="filtro-dia">Día</label>
+			<!--
+				data-filtro-dia hace que app.js envíe el formulario al cambiar la
+				fecha: el filtro solo tiene ese campo, así que el botón "Ver" es
+				redundante. En pantalla grande el botón sigue estando.
+			-->
+			<input id="filtro-dia" type="date" name="dia" th:value="${dia}" data-filtro-dia>
+		</div>
+		<div class="filtros__fin">
+			<a th:href="@{/programaciones/revision(dia=${ayer})}" class="boton boton--fantasma boton--chico">
+				<i class="fas fa-angle-left"></i>
+				<span th:text="${#temporals.format(ayer, 'dd/MM')}">01/09</span>
+			</a>
+			<a th:href="@{/programaciones/revision(dia=${manana})}" class="boton boton--fantasma boton--chico">
+				<span th:text="${#temporals.format(manana, 'dd/MM')}">02/10</span>
+				<i class="fas fa-angle-right"></i>
+			</a>
+			<button type="submit" class="boton">
+				<i class="fas fa-magnifying-glass"></i> Ver
+			</button>
+		</div>
+	</form>
+
+	<!-- ======== INDICADORES DEL DÍA ======== -->
+	<div class="rejilla-kpi">
+		<div class="kpi">
+			<div class="kpi__rotulo">En pantalla</div>
+			<div class="kpi__valor" th:text="${totalDelDia}">0</div>
+			<div class="kpi__detalle" th:text="'del ' + ${#temporals.format(dia, 'dd/MM/yyyy')}">del día</div>
+		</div>
+		<div class="kpi" th:each="entry : ${grupoDelDia}">
+			<div class="kpi__rotulo" th:text="${entry.key}">Grupo</div>
+			<div class="kpi__valor" th:text="${entry.value}">0</div>
+			<div class="kpi__detalle">propuestas</div>
+		</div>
+	</div>
+
+	<!-- ======== PENDIENTES POR DÍA ======== -->
+	<div class="tarjeta tarjeta--decision" th:each="diaPendiente : ${porDia}">
+
+		<div class="tarjeta__cabecera">
+			<span class="sec-icono sec-icono--oro" aria-hidden="true"><i class="fas fa-hourglass-half"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2>
+					<span th:text="${#temporals.format(diaPendiente.key, 'EEEE dd/MM/yyyy')}">día</span>
+				</h2>
+				<p>Revise cada grupo y decida aprobar, ajustar o rechazar cada propuesta.</p>
+			</div>
+			<span class="etiqueta" th:text="${#lists.size(diaPendiente.value)} + ' grupos'">0</span>
+		</div>
+
+		<div class="tarjeta__cuerpo">
+
+			<div class="grupo" th:each="grupo : ${diaPendiente.value}">
+
+				<div class="grupo__cabecera">
+					<h3><i class="fas fa-layer-group"></i> <span th:text="${grupo.key}">Grupo</span></h3>
+					<p class="meta" th:text="${#lists.size(grupo.value)} + ' propuesta(s) en este grupo'">0</p>
+				</div>
+
+				<!--
+					Aprobación del lote: bloque con cabecera que explica qué implica
+					aprobar todo el grupo. Pide confirmación por data-confirm porque
+					afecta a varias personas de golpe y no hay forma de deshacerlo
+					desde la pantalla.
+				-->
+				<div class="bloque-form bloque-form--oro">
+					<div class="bloque-form__cabecera">
+						<div class="bloque-form__icono"><i class="fas fa-layer-group"></i></div>
+						<div>
+							<h3>Aprobar el grupo completo</h3>
+							<p>Aprobar todas las propuestas de este grupo a la vez. Añada un comentario para el lote si lo necesita.</p>
+						</div>
+					</div>
+					<div class="bloque-form__cuerpo">
+						<form th:action="@{/programaciones/revision/aprobar-grupo}" method="post" class="lote-form"
+							  th:attr="data-confirm=|Aprobar las ${#lists.size(grupo.value)} propuestas de ${grupo.key} del ${#temporals.format(diaPendiente.key, 'dd/MM/yyyy')}. La decisión no se puede deshacer.|"
+							  th:attrappend="data-confirm-titulo='Aprobar el grupo completo',data-confirm-ok='Sí, aprobar el lote'">
+							<input type="hidden" name="dia" th:value="${diaPendiente.key}">
+							<input type="hidden" name="grupo" th:value="${grupo.key}">
+							<input type="text" name="comentario" placeholder="Comentario para el lote (opcional)">
+							<button type="submit" class="boton boton--ok"
+									th:disabled="${#lists.isEmpty(grupo.value)}">
+								<i class="fas fa-check-double"></i>
+								Aprobar las <span th:text="${#lists.size(grupo.value)}">0</span>
+							</button>
+						</form>
+					</div>
+				</div>
+
+				<th:block th:each="p : ${grupo.value}">
+					<form th:id="'aprobar-' + ${p.id}"
+						  th:action="@{/programaciones/{id}/aprobar(id=${p.id})}" method="post"
+						  th:attr="data-confirm=|¿Aprobar tal como propuso ${p.solicitante.nombreCompleto}? Se le comunicará el horario definitivo.|"
+						  th:attrappend="data-confirm-ok='Sí, aprobar'"></form>
+				</th:block>
+
+				<div class="tabla-envoltura" style="margin-top: 1rem;">
+					<!--
+						Las celdas llevan data-label porque en celular la tabla se
+						convierte en fichas apiladas y sin eso cada valor aparece
+						suelto, sin decir a qué columna pertenece.
+					-->
+					<table class="tabla">
+						<thead>
+						<tr>
+							<th>Colaborador</th>
+							<th>Tipo</th>
+							<th class="tabla__num">Inicio</th>
+							<th class="tabla__num">Fin</th>
+							<th class="tabla__num">Horas</th>
+							<th>Motivo</th>
+							<th>Decidir</th>
+						</tr>
+						</thead>
+						<tbody>
+						<tr th:each="p : ${grupo.value}">
+							<td class="celda-nombre" data-label="Colaborador">
+								<div class="persona">
+										<span class="inicial" aria-hidden="true"
+											  th:text="${#strings.toUpperCase(#strings.substring(p.colaborador.nombreCompleto, 0, 1))}">N</span>
+									<span>
+											<span class="tabla__principal" th:text="${p.colaborador.nombreCompleto}">Nombre</span>
+											<span class="tabla__secundario" th:text="${p.colaborador.documento}">CC</span>
+										</span>
+								</div>
+							</td>
+							<td data-label="Tipo">
+								<span th:text="${p.tipo}">EXTENDIDO</span>
+								<span class="tabla__secundario" th:if="${p.tipoOperacion != null}"
+									  th:text="${p.tipoOperacion.nombre}">Op</span>
+								<span class="etiqueta etiqueta--alerta etiqueta--chico"
+									  th:if="${p.esEmergencia}"
+									  th:title="${p.referenciaEvento != null ? 'Evento: ' + p.referenciaEvento : 'Emergencia sin evento'}">
+										emergencia
+									</span>
+								<span class="etiqueta etiqueta--alerta etiqueta--chico"
+									  th:if="${p.requeriaNivelacion}"
+									  title="Se escogió aun con la etiqueta de nivelación">
+										sin nivelar
+									</span>
+								<span class="etiqueta etiqueta--error etiqueta--chico"
+									  th:if="${p.incumpleAptitud}"
+									  title="Se escogió sin la aptitud de la operación">
+										sin aptitud
+									</span>
+							</td>
+							<td class="tabla__num" data-label="Inicio"
+								th:text="${#temporals.format(p.inicioEfectivo, 'dd/MM HH:mm')}">fecha</td>
+							<td class="tabla__num" data-label="Fin"
+								th:text="${#temporals.format(p.finEfectivo, 'dd/MM HH:mm')}">
+								fecha
+							</td>
+							<td class="tabla__num" data-label="Horas"
+								th:text="${#numbers.formatDecimal(p.horasEfectivas, 1, 'COMMA', 2, 'POINT')}">
+								0
+							</td>
+							<td data-label="Motivo">
+								<span class="tabla__secundario" th:text="${p.motivo}">motivo</span>
+								<!--
+                                    Aquí el revisor decide, así que necesita lo mismo que tuvo el
+                                    coordinador al proponer: qué evento originó la emergencia y por
+                                    qué se aceptó a alguien que no cumplía. Sin esto, aprobar y
+                                    rechazar se vuelven decisiones a ciegas para las fichas que se
+                                    salieron de la regla.
+
+                                    Las fichas creadas antes de V10 guardaban el motivo
+                                    automático "Emergencia: <evento>", que repite la línea de
+                                    arriba; esas filas no se vuelven a pintar. Las nuevas no
+                                    traen motivo en emergencia, así que la condición solo
+                                    deja pasar lo escrito a mano, que es lo que sí explica
+                                    algo nuevo.
+                                -->
+								<span class="nota-fila"
+									  th:if="${p.esEmergencia and p.referenciaEvento != null}"
+									  th:text="'Evento: ' + ${p.referenciaEvento}">Evento</span>
+								<span class="nota-fila"
+									  th:if="${p.motivoExcepcionCandidato != null and !#strings.startsWith(p.motivoExcepcionCandidato, 'Emergencia:')}"
+									  th:text="'Excepción: ' + ${p.motivoExcepcionCandidato}">Excepción</span>
+								<span class="nota-fila" th:if="${p.solicitante != null}"
+									  th:text="'Envió: ' + ${p.solicitante.nombreCompleto}">Envió</span>
+							</td>
+							<td class="celda-acciones" data-label="Decidir">
+								<div class="acciones-fila">
+									<button type="submit" th:attr="form=|aprobar-${p.id}|"
+											class="boton boton--ok boton--chico"
+											th:title="'Aprobar tal como propuso ' + ${p.solicitante.nombreCompleto}">
+										<i class="fas fa-check"></i> Aprobar
+									</button>
+
+									<a th:href="@{/programaciones/{id}/ajustar(id=${p.id})}"
+									   class="boton boton--fantasma boton--chico"
+									   th:title="'Corregir las horas de ' + ${p.colaborador.nombreCompleto}">
+										<i class="fas fa-sliders"></i> Ajustar
+									</a>
+
+									<a th:href="@{/programaciones/{id}/rechazar(id=${p.id})}"
+									   class="boton boton--peligro boton--chico"
+									   th:title="'Rechazar la propuesta de ' + ${p.colaborador.nombreCompleto}">
+										<i class="fas fa-xmark"></i> Rechazar
+									</a>
+								</div>
+							</td>
+						</tr>
+						</tbody>
+					</table>
+				</div>
+
+			</div>
+
+		</div>
+
+	</div>
+
+	<!-- ======== VACÍO ======== -->
+	<!--
+		Cuando no hay nada pendiente la pantalla se quedaba muda: el indicador
+		marcaba 0 y no había una sola línea explicando por qué. El bloque que lo
+		resuelve vive en su propio archivo para poder probarlo sin armar una cola
+		de verdad.
+	-->
+	<th:block th:replace="~{fragments/pendientes-vacios :: bloque}"/>
+
+	<div class="alerta alerta--info" th:if="${totalDelDia > 0 and (porDia == null or porDia.isEmpty())}">
+		<span class="alerta__icono"><i class="fas fa-circle-info"></i></span>
+		<div>
+			<strong>Ese día ya está resuelto</strong>
+			Hay <span th:text="${totalDelDia}">0</span> programaciones del
+			<span th:text="${#temporals.format(dia, 'dd/MM/yyyy')}">día</span>, pero ninguna
+			pendiente de decisión. Baje en la lista para verlas.
+		</div>
+	</div>
+
+	<!-- ======== PROGRAMACIONES DEL DÍA ======== -->
+	<!--
+		El modelo ya traía la lista del día y no se pintaba: sin ella, un día
+		resuelto dejaba la pantalla vacía y la alerta de arriba prometía una lista
+		que no existía. Acá se ve todo lo del día, resuelto o no, para poder
+		confirmar que efectivamente no queda nada por decidir.
+	-->
+	<div class="tarjeta tarjeta--referencia" style="margin-top: 1.75rem;" th:if="${!#lists.isEmpty(delDia)}">
+		<div class="tarjeta__cabecera">
+			<span class="sec-icono sec-icono--azul" aria-hidden="true"><i class="fas fa-list-check"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2>Programaciones del día</h2>
+				<p>Todo lo registrado para el <span th:text="${#temporals.format(dia, 'dd/MM/yyyy')}">día</span>,
+					tanto lo pendiente como lo ya resuelto.</p>
+			</div>
+			<span class="etiqueta etiqueta--info" th:text="${#lists.size(delDia)} + ' en el día'">0</span>
+		</div>
+
+		<div class="tabla-envoltura">
+			<table class="tabla">
+				<thead>
+				<tr>
+					<th>Colaborador</th>
+					<th>Área</th>
+					<th>Tipo</th>
+					<th class="tabla__num">Inicio</th>
+					<th class="tabla__num">Fin</th>
+					<th class="tabla__num">Horas</th>
+					<th>Estado</th>
+					<th>Acción</th>
+				</tr>
+				</thead>
+				<tbody>
+				<tr th:each="p : ${delDia}">
+					<td class="celda-nombre" data-label="Colaborador">
+						<div class="persona">
+							<span class="inicial" aria-hidden="true"
+								  th:text="${#strings.toUpperCase(#strings.substring(p.colaborador.nombreCompleto, 0, 1))}">N</span>
+							<span>
+								<span class="tabla__principal" th:text="${p.colaborador.nombreCompleto}">Nombre</span>
+								<span class="tabla__secundario" th:text="${p.colaborador.documento}">CC</span>
+							</span>
+						</div>
+					</td>
+					<td data-label="Área">
+						<span th:text="${p.area.nombre}">Área</span>
+					</td>
+					<td data-label="Tipo">
+						<span th:text="${p.tipo}">EXTENDIDO</span>
+						<span class="tabla__secundario" th:if="${p.tipoOperacion != null}"
+							  th:text="${p.tipoOperacion.nombre}">Op</span>
+					</td>
+					<td class="tabla__num" data-label="Inicio"
+						th:text="${#temporals.format(p.inicioEfectivo, 'dd/MM HH:mm')}">fecha</td>
+					<td class="tabla__num" data-label="Fin"
+						th:text="${#temporals.format(p.finEfectivo, 'dd/MM HH:mm')}">fecha</td>
+					<td class="tabla__num" data-label="Horas"
+						th:text="${#numbers.formatDecimal(p.horasEfectivas, 1, 'COMMA', 2, 'POINT')}">0</td>
+					<td data-label="Estado">
+						<span class="etiqueta"
+							  th:classappend="${p.estado.name() == 'APROBADA' or p.estado.name() == 'AJUSTADA' or p.estado.name() == 'EJECUTADA' or p.estado.name() == 'CERRADA'} ? 'etiqueta--ok'
+							                  : (${p.estado.name() == 'RECHAZADA' or p.estado.name() == 'CANCELADA'} ? 'etiqueta--error'
+							                  : (${p.estado.name() == 'ENVIADA' or p.estado.name() == 'EN_REVISION_TH'} ? 'etiqueta--alerta' : 'etiqueta--gris'))"
+							  th:text="${p.estado}">ESTADO</span>
+					</td>
+					<!--
+						Notificar es el paso que faltaba en el flujo: al aprobar, la
+						propuesta sale de la lista de pendientes y aterriza acá, y sin
+						este botón no había forma de pasarla a notificada ni de dejar el
+						SMS en cola desde la pantalla. Solo aparece en los estados que
+						admiten la transacción, y solo para los roles que pueden hacerla.
+					-->
+					<td data-label="Acción">
+						<form th:if="${p.estado.name() == 'APROBADA' or p.estado.name() == 'AJUSTADA'}"
+							  sec:authorize="hasAnyRole('TALENTO_HUMANO','ADMIN')"
+							  th:action="@{/programaciones/{id}/notificar(id=${p.id})}" method="post"
+							  th:attr="data-confirm=|¿Notificar a ${p.colaborador.nombreCompleto}? El SMS queda en cola con el horario del turno.|"
+							  th:attrappend="data-confirm-ok='Sí, notificar'">
+							<button type="submit" class="boton boton--primario boton--chico">
+								<i class="fas fa-paper-plane"></i> Notificar
+							</button>
+						</form>
+					</td>
+				</tr>
+				</tbody>
+			</table>
+		</div>
+	</div>
+
+</div>
+</body>
+
+</html>

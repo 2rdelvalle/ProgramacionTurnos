@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="es" th:replace="~{fragments/layout :: pagina('Editar vehículo', 'transporte', ~{::contenido})}">
+
+<body>
+<div th:fragment="contenido" class="transp-edit">
+
+	<!--
+		Edición de un vehículo ya registrado. Existe porque hasta ahora la placa
+		una vez dada de alta no se podía corregir: había que borrarla y volver a
+		crearla, y eso se llevaba puestas las salidas que ya tenía.
+
+		Color: cian (configuración de un recurso).
+	-->
+	<style>
+		.transp-edit { animation: none; }
+		.transp-edit .tarjeta { animation: mdqSube .42s var(--curva) .08s backwards; }
+
+		/* Acento cian: es configuración de un vehículo */
+		.transp-edit .tarjeta--config { border-top: 3px solid #0369a1; }
+
+		.transp-edit .bloque-form__cuerpo .campo { margin-bottom: 0; }
+
+		/* Rejilla de campos internos */
+		.transp-edit .rejilla-2-campos {
+			display: grid;
+			grid-template-columns: repeat(2, 1fr);
+			gap: 1rem 1.125rem;
+		}
+		@media (max-width: 760px) { .transp-edit .rejilla-2-campos { grid-template-columns: 1fr; } }
+
+		@media (max-width: 768px) {
+			.transp-edit .campo input,
+			.transp-edit .campo select { font-size: 16px; }
+			.transp-edit .form-actions-bar {
+				flex-direction: column-reverse;
+				align-items: stretch;
+			}
+			.transp-edit .form-actions-bar .boton { width: 100%; justify-content: center; }
+			.transp-edit .form-actions-bar__inicio { margin-right: 0; }
+		}
+	</style>
+
+	<!-- ======== PORTADA ======== -->
+	<section class="hero-inicio">
+		<div class="hero-inicio__decoracion"><i class="fas fa-truck-pickup"></i></div>
+		<div class="hero-inicio__contenido">
+			<span class="hero-inicio__etiqueta">
+				<i class="fas fa-truck-pickup"></i> Vehículo
+			</span>
+			<h1>Editar vehículo</h1>
+			<p>
+				Corrija la placa, la capacidad, el nombre y teléfono del conductor o
+				el proveedor. Las salidas y los pasajeros que ya tiene siguen donde
+				están.
+			</p>
+		</div>
+	</section>
+
+	<!-- ======== IDENTIFICACIÓN ======== -->
+	<section class="panel-identidad">
+		<div class="panel-identidad__marca">
+			<div class="panel-identidad__avatar" aria-hidden="true"
+				 th:text="${#strings.substring(vehiculo.placa, 0, 1)}">P</div>
+			<div class="panel-identidad__info">
+				<h3 th:text="${vehiculo.placa}">Placa</h3>
+				<p th:text="${vehiculo.capacidad + ' lugar(es)' + (vehiculo.conductor != null ? ' · ' + vehiculo.conductor : '')}">Capacidad</p>
+			</div>
+		</div>
+	</section>
+
+	<!-- ======== DATOS ======== -->
+	<div class="tarjeta tarjeta--config">
+		<div class="tarjeta__cabecera">
+			<span class="sec-icono sec-icono--cian" aria-hidden="true"><i class="fas fa-id-card"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2>Datos del vehículo</h2>
+				<p>El proveedor solo aplica a vehículos contratados.</p>
+			</div>
+		</div>
+
+		<div class="tarjeta__cuerpo">
+			<form th:action="@{/transporte/vehiculos/{id}(id=${vehiculo.id})}" method="post">
+
+				<div class="bloque-form">
+					<div class="bloque-form__cabecera">
+						<div class="bloque-form__icono"><i class="fas fa-truck-pickup"></i></div>
+						<div>
+							<h3>Identificación</h3>
+							<p>La placa no puede repetirse con otro vehículo del catálogo.</p>
+						</div>
+					</div>
+					<div class="bloque-form__cuerpo">
+						<div class="rejilla-2-campos">
+							<label class="campo">
+								<span class="campo__etiqueta">Placa</span>
+								<input type="text" name="placa" maxlength="10"
+									   th:value="${vehiculo.placa}" required>
+							</label>
+							<label class="campo">
+								<span class="campo__etiqueta">Capacidad</span>
+								<input type="number" name="capacidad" min="1"
+									   th:value="${vehiculo.capacidad}" required>
+							</label>
+							<label class="campo">
+								<span class="campo__etiqueta">Conductor</span>
+								<input type="text" name="conductor" maxlength="120"
+									   th:value="${vehiculo.conductor}"
+									   placeholder="Persona que maneja el vehículo">
+							</label>
+							<!--
+								El teléfono acompaña al conductor y termina en el reporte del
+								viaje. Si el conductor se borra, el servidor lo borra también.
+							-->
+							<label class="campo">
+								<span class="campo__etiqueta">Teléfono del conductor</span>
+								<input type="tel" name="telefonoConductor" maxlength="20"
+									   th:value="${vehiculo.telefonoConductor}"
+									   placeholder="300 123 4567">
+							</label>
+							<label class="campo">
+								<span class="campo__etiqueta">Propietario</span>
+								<select name="propietario" id="propietario" required>
+									<option value="PROPIO"
+											th:selected="${vehiculo.propietario == null or vehiculo.propietario.name() == 'PROPIO'}">Propio</option>
+									<option value="CONTRATADO"
+											th:selected="${vehiculo.propietario != null and vehiculo.propietario.name() == 'CONTRATADO'}">Contratado</option>
+								</select>
+							</label>
+							<!--
+								Misma regla que en el alta: con "Propio" el campo no aparece y
+								con "Contratado" nace obligatorio. El servidor lo exige igual.
+							-->
+							<label class="campo campo--ancho" id="campo-proveedor" hidden>
+								<span class="campo__etiqueta">Proveedor</span>
+								<input type="text" name="proveedor" maxlength="120"
+									   th:value="${vehiculo.proveedor}"
+									   placeholder="Empresa que alquila el vehículo">
+							</label>
+						</div>
+					</div>
+				</div>
+
+				<div class="form-actions-bar">
+					<div class="form-actions-bar__inicio">
+						<a th:href="@{/transporte/vehiculos(dia=${dia})}" class="boton boton--fantasma">
+							<i class="fas fa-arrow-left"></i> Volver
+						</a>
+					</div>
+					<input type="hidden" name="dia" th:value="${dia}">
+					<button type="submit" class="boton boton--primario">
+						<i class="fas fa-floppy-disk"></i> Guardar cambios
+					</button>
+				</div>
+			</form>
+		</div>
+	</div>
+
+	<script>
+		// El proveedor solo existe para vehículos de terceros: se muestra al elegir
+		// "Contratado" y nace obligatorio; al volver a "Propio" se oculta y se
+		// vacía para que un residuo de otra sesión no viaje al servidor.
+		(function () {
+			const selector = document.getElementById("propietario");
+			const bloque = document.getElementById("campo-proveedor");
+			if (!selector || !bloque) return;
+			const campo = bloque.querySelector("input[name=proveedor]");
+			function sincronizar() {
+				const contratado = selector.value === "CONTRATADO";
+				bloque.hidden = !contratado;
+				campo.required = contratado;
+				if (!contratado) campo.value = "";
+			}
+			selector.addEventListener("change", sincronizar);
+			sincronizar();
+		})();
+	</script>
+
+</div>
+</body>
+</html>

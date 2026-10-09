@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org"
+	  xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+	  th:fragment="pagina(titulo, activo, contenido)">
+
+<!--
+	Plantilla maestra de las pantallas internas.
+
+	Se usa así desde cada página:
+
+	  <html th:replace="~{fragments/layout :: pagina('Título', 'clave-nav', ~{::contenido})}">
+	    <body>
+	      <div th:fragment="contenido"> ... </div>
+	    </body>
+	  </html>
+
+	Un solo fragmento, y sobre <html> a propósito. Antes el archivo declaraba
+	dos fragmentos con el mismo nombre y la misma firma, uno en <head> y otro en
+	<body>: Thymeleaf tomaba el primero en orden de documento, el contenido de
+	cada página terminaba dentro del <head> y la barra lateral no se dibujaba
+	nunca. Con un fragmento único no hay ambigüedad posible.
+
+	La clave de navegación es la que marca el enlace activo de la barra lateral,
+	así que no hay que mantener el resaltado a mano en cada vista.
+
+	El bloque de mensaje sale de un atributo flash: lo escriben los controladores
+	con RedirectAttributes y sobrevive al redirect, que es lo único que funciona
+	cuando la acción termina con "redirect:..." y el modelo se pierde.
+
+	Esta versión trae el diseño del proyecto de Inspección Preoperacional:
+	  - Barra lateral con degradado, grupos con marca dorada y cascada de entrada.
+	  - Botón hamburguesa, velo oscuro y botón X para el menú en móvil/tablet
+	    (también se cierra con Esc, con el velo y deslizando hacia la izquierda;
+	    se abre deslizando desde el borde izquierdo).
+	  - Tarjeta de usuario al pie de la barra lateral (saludo según la hora,
+	    rol y botón de salir con confirmación).
+	  - Inmersión: entrada suave de página y contenido, barra de progreso de
+	    scroll y línea animada bajo la barra superior. Ninguna animación parte
+	    de opacidad 0: el contenido siempre es visible.
+	  - Aviso flotante cuando se pierde o vuelve la conexión.
+
+	Todo el CSS de esta plantilla (barra lateral, hamburguesa, velo, aviso de
+	conexión y diálogo) vive en app.css, en las secciones 3 y 4. Las piezas que
+	son solo de este layout llevan el prefijo "lyt-". El JS de abajo es el único
+	código propio de la plantilla.
+-->
+
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<meta name="theme-color" content="#1e3a5f">
+	<meta name="robots" content="noindex, nofollow, noarchive">
+	<title th:text="${titulo} + ' · Mardique'">Mardique</title>
+
+	<!--
+		Iconografía y tipografía locales, no de CDN. El aplicativo es interno y
+		corre en la red del puerto, donde a veces no hay salida a internet: una
+		hoja de estilos que dependa de un servidor externo deja la pantalla en
+		blanco justo cuando hace falta.
+	-->
+	<link rel="stylesheet" th:href="@{/vendor/fontawesome/css/all.min.css}">
+	<link rel="stylesheet" th:href="@{/css/app.css}">
+	<link rel="icon"
+		  href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230b1929'/><text x='16' y='23' font-size='17' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='%23f09a36'>M</text></svg>">
+
+</head>
+
+<body>
+
+<div class="lyt-progreso" id="lytProgreso" aria-hidden="true"></div>
+
+<button type="button" class="lyt-hamburguesa" id="lytAbrir" aria-label="Abrir menú"
+		aria-controls="lytLateral" aria-expanded="false">
+	<i class="fas fa-bars"></i>
+</button>
+<div class="lyt-velo" id="lytVelo"></div>
+
+<div class="app">
+
+	<aside class="lateral" id="lytLateral">
+		<div class="lateral__marca">
+			<div class="lateral__logo">
+				<img th:src="@{/images/Logo.png}" alt="Sociedad Portuaria Mardique"
+					 onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+				<span class="lateral__logo-respaldo"><b>M</b> MARDIQUE</span>
+			</div>
+			<div class="lateral__nombre">
+				Mardique
+				<span>Extendidos</span>
+			</div>
+			<button type="button" class="lateral__cerrar" id="lytCerrar" aria-label="Cerrar menú">
+				<i class="fas fa-xmark"></i>
+			</button>
+		</div>
+
+		<div class="lateral__scroll" id="lytScroll">
+
+			<div class="lateral__seccion">
+				<div class="lateral__grupo">Operación</div>
+				<nav class="lateral__nav" aria-label="Operación">
+					<a th:href="@{/}" class="lateral__enlace" th:classappend="${activo} == 'inicio' ? 'activo' : ''"
+					   th:attr="aria-current=${activo == 'inicio' ? 'page' : null}">
+						<span class="lateral__icono"><i class="fas fa-table-columns"></i></span> Inicio
+					</a>
+					<a th:href="@{/colaboradores}" class="lateral__enlace"
+					   th:classappend="${activo} == 'colaboradores' ? 'activo' : ''"
+					   th:attr="aria-current=${activo == 'colaboradores' ? 'page' : null}">
+						<span class="lateral__icono"><i class="fas fa-users"></i></span> Colaboradores
+					</a>
+					<!--
+						Catálogo de turnos y de las horas que se repiten al programar:
+						antes estaba sembrado a fuego y no se podía tocar desde la
+						pantalla.
+					-->
+					<a th:href="@{/turnos}" class="lateral__enlace"
+					   th:classappend="${activo} == 'turnos' ? 'activo' : ''"
+					   th:attr="aria-current=${activo == 'turnos' ? 'page' : null}"
+					   sec:authorize="hasAnyRole('TALENTO_HUMANO','ADMIN')">
+						<span class="lateral__icono"><i class="fas fa-clock"></i></span> Turnos
+					</a>
+					<a th:href="@{/programaciones}" class="lateral__enlace"
+					   th:classappend="${activo} == 'programaciones' ? 'activo' : ''"
+					   th:attr="aria-current=${activo == 'programaciones' ? 'page' : null}">
+						<span class="lateral__icono"><i class="fas fa-calendar-days"></i></span> Programaciones
+					</a>
+					<a th:href="@{/programaciones/nueva}" class="lateral__enlace"
+					   th:classappend="${activo} == 'nueva' ? 'activo' : ''"
+					   th:attr="aria-current=${activo == 'nueva' ? 'page' : null}"
+					   sec:authorize="hasAnyRole('COORD_OPERACIONES','COORD_AREA')">
+						<span class="lateral__icono"><i class="fas fa-circle-plus"></i></span> Proponer extendido
+					</a>
+				</nav>
+			</div>
+
+			<!--
+				El título "Control" aparece para cualquiera que vea al menos uno de
+				sus enlaces. Antes solo lo veían Talento Humano y Admin, así que un
+				coordinador de operaciones veía "Operaciones" sin título encima.
+			-->
+			<div class="lateral__seccion" sec:authorize="hasAnyRole('COORD_OPERACIONES','TALENTO_HUMANO','ADMIN')">
+				<div class="lateral__grupo">Control</div>
+				<nav class="lateral__nav" aria-label="Control">
+					<a th:href="@{/programaciones/revision}" class="lateral__enlace"
+					   th:classappend="${activo} == 'revision' ? 'activo' : ''"
+					   th:attr="aria-current=${activo == 'revision' ? 'page' : null}"
+					   sec:authorize="hasAnyRole('TALENTO_HUMANO','ADMIN')">
+						<span class="lateral__icono"><i class="fas fa-clipboard-check"></i></span> Por aprobar
+					</a>
+					<a th:href="@{/transporte}" class="lateral__enlace"
+					   th:classappend="${activo} == 'transporte' ? 'activo' : ''"
+					   th:attr="aria-current=${activo == 'transporte' ? 'page' : null}"
+					   sec:authorize="hasAnyRole('TALENTO_HUMANO','ADMIN')">
+						<span class="lateral__icono"><i class="fas fa-car-side"></i></span> Transporte
+					</a>
+					<!--
+						El catálogo de vehículos y destinos se separó de la pantalla de
+						salidas: esta es su entrada en el menú, con los mismos permisos.
+					-->
+					<a th:href="@{/transporte/vehiculos}" class="lateral__enlace"
+					   th:classappend="${activo} == 'vehiculos' ? 'activo' : ''"
+					   th:attr="aria-current=${activo == 'vehiculos' ? 'page' : null}"
+					   sec:authorize="hasAnyRole('TALENTO_HUMANO','ADMIN')">
+						<span class="lateral__icono"><i class="fas fa-truck"></i></span> Vehículos
+					</a>
+					<a th:href="@{/operaciones}" class="lateral__enlace"
+					   th:classappend="${activo} == 'operaciones' ? 'activo' : ''"
+					   th:attr="aria-current=${activo == 'operaciones' ? 'page' : null}"
+					   sec:authorize="hasAnyRole('COORD_OPERACIONES','TALENTO_HUMANO','ADMIN')">
+						<span class="lateral__icono"><i class="fas fa-gears"></i></span> Operaciones
+					</a>
+					<!--
+						Los cursos y aptitudes también se separaron: antes todo cabía en
+						una sola pantalla con dos altas y dos listados.
+					-->
+					<a th:href="@{/operaciones/aptitudes}" class="lateral__enlace"
+					   th:classappend="${activo} == 'aptitudes' ? 'activo' : ''"
+					   th:attr="aria-current=${activo == 'aptitudes' ? 'page' : null}"
+					   sec:authorize="hasAnyRole('COORD_OPERACIONES','TALENTO_HUMANO','ADMIN')">
+						<span class="lateral__icono"><i class="fas fa-graduation-cap"></i></span> Aptitudes y cursos
+					</a>
+				</nav>
+			</div>
+
+		<div class="lateral__seccion">
+			<div class="lateral__grupo">Datos</div>
+			<nav class="lateral__nav" aria-label="Datos">
+				<!--
+					Salarios y Auditoría salieron de este menú. El salario vive ahora en
+					la pantalla de horas extra (primera columna), y la auditoría queda
+					reservada a un rol de sistemas que todavía no existe: mientras tanto
+					no se enlaza desde ningún lado.
+				-->
+				<a th:href="@{/horas-extra/ejecucion}" class="lateral__enlace"
+				   th:classappend="${activo} == 'horas-ejecucion' ? 'activo' : ''"
+				   th:attr="aria-current=${activo == 'horas-ejecucion' ? 'page' : null}"
+				   sec:authorize="hasAnyRole('COORD_OPERACIONES','COORD_AREA','TALENTO_HUMANO','NOMINA')">
+					<span class="lateral__icono"><i class="fas fa-user-clock"></i></span> Horas ejecutadas
+				</a>
+				<a th:href="@{/horas-extra/nivelacion}" class="lateral__enlace"
+				   th:classappend="${activo} == 'horas-nivelacion' ? 'activo' : ''"
+				   th:attr="aria-current=${activo == 'horas-nivelacion' ? 'page' : null}"
+				   sec:authorize="hasAnyRole('TALENTO_HUMANO','NOMINA')">
+					<span class="lateral__icono"><i class="fas fa-scale-balanced"></i></span> Nivelación
+				</a>
+				<a th:href="@{/notificaciones/sms}" class="lateral__enlace"
+				   th:classappend="${activo} == 'notificaciones-sms' ? 'activo' : ''"
+				   th:attr="aria-current=${activo == 'notificaciones-sms' ? 'page' : null}"
+				   sec:authorize="hasAnyRole('TALENTO_HUMANO','NOMINA','ADMIN')">
+					<span class="lateral__icono"><i class="fas fa-comment-sms"></i></span> Notificaciones
+				</a>
+				<a th:href="@{/horas-extra/acumulado}" class="lateral__enlace"
+				   th:classappend="${activo} == 'horas-extra' ? 'activo' : ''"
+				   th:attr="aria-current=${activo == 'horas-extra' ? 'page' : null}">
+					<span class="lateral__icono"><i class="fas fa-chart-line"></i></span> Horas extra
+				</a>
+			</nav>
+		</div>
+
+		</div>
+
+		<!-- Tarjeta de usuario: saludo según la hora, rol y salida con confirmación -->
+		<div class="lateral__usuario" th:if="${principalActual != null}">
+			<div class="lateral__avatar"
+				 th:text="${#strings.toUpperCase(#strings.substring(principalActual.nombreCompleto(), 0, 1))}">U</div>
+
+			<div class="lateral__meta">
+				<div class="lateral__saludo" id="lytSaludo">Hola</div>
+				<div class="lateral__persona" th:text="${principalActual.nombreCompleto}">Usuario</div>
+			</div>
+
+			<div class="lateral__rol">
+				<!--
+					El nombre del rol sale tal cual, con sus guiones bajos: es el
+					código que coincide con lo que dice la bitácora y con lo que
+					mira quien depura permisos. Cambiarlo por un texto "bonito"
+					rompe esa correspondencia sin ganar nada.
+				-->
+				<span th:text="${#strings.listJoin(principalActual.nombresDeRol(), ' · ')}">ROL</span>
+			</div>
+
+			<form th:action="@{/logout}" method="post" id="lytFormSalir">
+				<button type="submit" class="lateral__salir" aria-label="Cerrar sesión" title="Cerrar sesión">
+					<i class="fas fa-arrow-right-from-bracket"></i>
+				</button>
+			</form>
+		</div>
+	</aside>
+
+	<div class="principal">
+		<header class="superior">
+			<div class="superior__migas">
+				<span>Mardique</span>
+				<i class="fas fa-angle-right"></i>
+				<strong th:text="${titulo}">Inicio</strong>
+			</div>
+
+			<div class="superior__fecha">
+				<i class="fas fa-calendar-day"></i>
+				<span id="lytFecha">Hoy</span>
+			</div>
+		</header>
+
+		<main class="contenido">
+
+			<!--
+				Los mensajes de una acción no van acá: quedaban arriba del contenido
+				y en una pantalla alta o con tabla larga había que subir hasta el
+				principio para ver qué pasó. Ahora salen como aviso flotante, al pie
+				de este mismo archivo, y se cierran solos.
+			-->
+			<th:block th:replace="${contenido}"></th:block>
+		</main>
+	</div>
+</div>
+
+<!-- Aviso flotante de conexión -->
+<div class="lyt-red" id="lytRed" role="status" aria-live="polite">
+	<div class="lyt-red__caja">
+		<span class="lyt-red__punto"></span>
+		<div class="lyt-red__texto">
+			<strong id="lytRedTitulo">En línea</strong>
+			<span id="lytRedSub"></span>
+		</div>
+		<button type="button" class="lyt-red__reintentar" id="lytRedReintentar" title="Reintentar ahora" aria-label="Reintentar">
+			<i class="fas fa-rotate-right"></i>
+		</button>
+	</div>
+</div>
+
+<!--
+	Aviso flotante de resultado: el mensaje o el error de la última acción.
+
+	Los avisos de error llevan role="alert" para que un lector de pantalla los
+	anuncie al aparecer; los de éxito no lo llevan: no interrumpen, solo
+	informan. El texto queda escrito en el HTML y el JavaScript solo lo oculta,
+	así que sigue ahí aunque el script no cargue.
+-->
+<div class="lyt-avisos" id="lytAvisos">
+	<div class="lyt-aviso lyt-aviso--error" role="alert" th:if="${error != null}">
+		<span class="lyt-aviso__icono"><i class="fas fa-circle-exclamation"></i></span>
+		<div class="lyt-aviso__texto" th:text="${error}">Algo salio mal.</div>
+		<button type="button" class="lyt-aviso__cerrar" aria-label="Cerrar aviso">
+			<i class="fas fa-xmark"></i>
+		</button>
+	</div>
+	<div class="lyt-aviso" th:if="${mensaje != null}">
+		<span class="lyt-aviso__icono"><i class="fas fa-circle-check"></i></span>
+		<div class="lyt-aviso__texto" th:text="${mensaje}">Listo.</div>
+		<button type="button" class="lyt-aviso__cerrar" aria-label="Cerrar aviso">
+			<i class="fas fa-xmark"></i>
+		</button>
+	</div>
+</div>
+
+<script th:src="@{/js/app.js}"></script>
+
+<script>
+	(function () {
+		'use strict';
+
+		var MOVIL = 900;
+		var abrir = document.getElementById('lytAbrir');
+		var cerrar = document.getElementById('lytCerrar');
+		var velo = document.getElementById('lytVelo');
+		var lateral = document.getElementById('lytLateral');
+		var temporizador = null;
+
+		/* -------------------------------------------------------------
+		   Menú móvil: hamburguesa, X, velo, Esc y gestos
+		   ------------------------------------------------------------- */
+		function abierto() { return lateral.classList.contains('open'); }
+
+		function abrirMenu() {
+			if (abierto()) return;
+			clearTimeout(temporizador);
+			lateral.classList.add('open');
+			velo.classList.add('show');
+			abrir.classList.add('oculto');
+			abrir.setAttribute('aria-expanded', 'true');
+			document.body.style.overflow = 'hidden';
+			if (cerrar) setTimeout(function () { cerrar.focus(); }, 120);
+		}
+
+		/* El botón reaparece cuando el menú ya terminó de deslizarse, para no
+		   montarse encima de él. */
+		function cerrarMenu(devolverFoco) {
+			lateral.classList.remove('open');
+			velo.classList.remove('show');
+			abrir.setAttribute('aria-expanded', 'false');
+			document.body.style.overflow = '';
+			clearTimeout(temporizador);
+			temporizador = setTimeout(function () {
+				if (!abierto()) {
+					abrir.classList.remove('oculto');
+					if (devolverFoco) abrir.focus();
+				}
+			}, 300);
+		}
+
+		abrir.addEventListener('click', abrirMenu);
+		cerrar.addEventListener('click', function () { cerrarMenu(true); });
+		velo.addEventListener('click', function () { cerrarMenu(false); });
+
+		/* Al navegar desde el menú móvil, se cierra para no tapar la pantalla */
+		lateral.addEventListener('click', function (e) {
+			var enlace = e.target.closest ? e.target.closest('.lateral__enlace') : null;
+			if (enlace && window.innerWidth <= MOVIL) cerrarMenu(false);
+		});
+
+		/* -------------------------------------------------------------
+		   Avisos flotantes de resultado
+
+		   El mensaje ya está en el HTML cuando llega esta parte del script:
+		   acá solo se encarga de que se vaya solo, de poder cerrarlo a mano y
+		   de que quede fuera de vista cuando ya cumplió. Si el script no
+		   carga, el aviso se queda visible, que es el comportamiento
+		   mínimo: nunca puede ser la razón por la que no se vea un error.
+		   ------------------------------------------------------------- */
+		var avisos = document.getElementById('lytAvisos');
+		var temporizadoresAviso = [];
+		var DEMORA_AVISO = 8000;
+
+		function ocultarAviso(aviso) {
+			if (!aviso || aviso.classList.contains('ya-se-va')) return;
+			aviso.classList.add('ya-se-va');
+			setTimeout(function () { aviso.style.display = 'none'; }, 320);
+		}
+
+		function cerrarAvisos() {
+			if (!avisos) return;
+			temporizadoresAviso.forEach(clearTimeout);
+			temporizadoresAviso = [];
+			Array.prototype.forEach.call(avisos.querySelectorAll('.lyt-aviso'), ocultarAviso);
+		}
+
+		if (avisos) {
+			var listaAvisos = avisos.querySelectorAll('.lyt-aviso');
+			Array.prototype.forEach.call(listaAvisos, function (aviso) {
+				temporizadoresAviso.push(setTimeout(function () { ocultarAviso(aviso); }, DEMORA_AVISO));
+			});
+			avisos.addEventListener('click', function (e) {
+				var boton = e.target.closest ? e.target.closest('.lyt-aviso__cerrar') : null;
+				if (!boton) return;
+				temporizadoresAviso.forEach(clearTimeout);
+				temporizadoresAviso = [];
+				ocultarAviso(boton.closest('.lyt-aviso'));
+			});
+		}
+
+		document.addEventListener('keydown', function (e) {
+			if (e.key !== 'Escape') return;
+			if (abierto()) {
+				cerrarMenu(true);
+				return;
+			}
+			cerrarAvisos();
+		});
+
+		/* Si se agranda la ventana con el menú abierto, se restablece todo */
+		window.addEventListener('resize', function () {
+			if (window.innerWidth > MOVIL && (abierto() || abrir.classList.contains('oculto'))) {
+				lateral.classList.remove('open');
+				velo.classList.remove('show');
+				abrir.classList.remove('oculto');
+				abrir.setAttribute('aria-expanded', 'false');
+				document.body.style.overflow = '';
+			}
+		});
+
+		/* Gestos: deslizar desde el borde izquierdo abre; hacia la izquierda cierra */
+		var tx = 0, ty = 0, tocando = false;
+		document.addEventListener('touchstart', function (e) {
+			if (window.innerWidth > MOVIL || e.touches.length !== 1) { tocando = false; return; }
+			tx = e.touches[0].clientX;
+			ty = e.touches[0].clientY;
+			tocando = true;
+		}, { passive: true });
+		document.addEventListener('touchend', function (e) {
+			if (!tocando) return;
+			tocando = false;
+			var t = e.changedTouches[0];
+			var dx = t.clientX - tx;
+			var dy = Math.abs(t.clientY - ty);
+			if (dy > 60) return;
+			if (!abierto() && tx < 24 && dx > 70) abrirMenu();
+			else if (abierto() && dx < -70) cerrarMenu(false);
+		}, { passive: true });
+
+		/* -------------------------------------------------------------
+		   Saludo, fecha y enlace activo a la vista
+		   ------------------------------------------------------------- */
+		var saludo = document.getElementById('lytSaludo');
+		if (saludo) {
+			var h = new Date().getHours();
+			saludo.textContent = h < 12 ? 'Buenos días' : (h < 18 ? 'Buenas tardes' : 'Buenas noches');
+		}
+
+		var fecha = document.getElementById('lytFecha');
+		if (fecha) {
+			try {
+				var f = new Date().toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' });
+				fecha.textContent = f.charAt(0).toUpperCase() + f.slice(1);
+			} catch (err) { /* navegador sin Intl: queda el texto por defecto */ }
+		}
+
+		var activo = document.querySelector('.lateral__enlace.activo');
+		var zona = document.getElementById('lytScroll');
+		if (activo && zona) {
+			setTimeout(function () {
+				var a = activo.getBoundingClientRect();
+				var z = zona.getBoundingClientRect();
+				var arriba = a.top - z.top + zona.scrollTop - 60;
+				zona.scrollTo({ top: arriba < 0 ? 0 : arriba, behavior: 'smooth' });
+			}, 100);
+		}
+
+		/* -------------------------------------------------------------
+		   Barra de progreso de lectura
+		   ------------------------------------------------------------- */
+		var barra = document.getElementById('lytProgreso');
+		var pendiente = false;
+		function pintarProgreso() {
+			pendiente = false;
+			var d = document.documentElement;
+			var total = d.scrollHeight - d.clientHeight;
+			barra.style.width = (total > 0 ? Math.min(100, (d.scrollTop / total) * 100) : 0) + '%';
+		}
+		window.addEventListener('scroll', function () {
+			if (!pendiente) { pendiente = true; requestAnimationFrame(pintarProgreso); }
+		}, { passive: true });
+		pintarProgreso();
+
+		/* -------------------------------------------------------------
+		   Confirmación para cerrar sesión
+
+		   Usa el mismo sistema de diálogos que el resto del aplicativo
+		   (window.mdqConfirm), así no hay dos lenguajes visuales para el
+		   mismo tipo de componente. Si app.js falla en cargar o mdqConfirm
+		   no existe, el formulario se envía normal y la sesión se cierra
+		   igual: la confirmación no puede ser la razón de que nadie pueda
+		   salir del sistema.
+		   ------------------------------------------------------------- */
+		var formSalir = document.getElementById('lytFormSalir');
+
+		if (formSalir && typeof window.mdqConfirm === 'function') {
+			formSalir.addEventListener('submit', function (e) {
+				e.preventDefault();
+				window.mdqConfirm('¿Desea cerrar la sesión actual en el sistema?', {
+					titulo: 'Confirmar cierre de sesión',
+					icono: 'warning',
+					peligroso: true,
+					textoAceptar: 'Sí, cerrar sesión',
+					textoCancelar: 'Cancelar'
+				}).then(function (aceptado) {
+					if (aceptado) {
+						formSalir.submit();
+					}
+				});
+			});
+		}
+
+		/* -------------------------------------------------------------
+		   Aviso de conexión: solo al cambiar el estado, nunca al cargar
+		   ------------------------------------------------------------- */
+		var red = document.getElementById('lytRed');
+		var redTitulo = document.getElementById('lytRedTitulo');
+		var redSub = document.getElementById('lytRedSub');
+		var reintentar = document.getElementById('lytRedReintentar');
+		var temporizadorRed = null;
+		var estadoAnterior = navigator.onLine;
+
+		function avisarRed(enLinea) {
+			clearTimeout(temporizadorRed);
+			red.classList.toggle('sin-red', !enLinea);
+			redTitulo.textContent = enLinea ? 'En línea' : 'Sin conexión';
+			redSub.textContent = enLinea
+					? 'Conexión restaurada. Ya puede continuar.'
+					: 'Los cambios no se guardarán hasta que vuelva la red.';
+			red.classList.add('show');
+			temporizadorRed = setTimeout(function () { red.classList.remove('show'); }, enLinea ? 3200 : 6000);
+		}
+
+		function alCambiarRed() {
+			var ahora = navigator.onLine;
+			if (ahora === estadoAnterior) return;
+			estadoAnterior = ahora;
+			avisarRed(ahora);
+		}
+
+		window.addEventListener('online', alCambiarRed);
+		window.addEventListener('offline', alCambiarRed);
+		if (reintentar) reintentar.addEventListener('click', function () { location.reload(); });
+	})();
+</script>
+
+</body>
+
+</html>

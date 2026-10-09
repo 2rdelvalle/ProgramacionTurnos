@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="es" th:replace="~{fragments/layout :: pagina('Turnos y horarios', 'turnos', ~{::contenido})}">
+<body>
+<div th:fragment="contenido" class="op-cat">
+
+	<!--
+		Catálogo doble: los turnos del personal (código, nombre y horario) y
+		las horas que el grupo repite al programar (los botones del formulario).
+
+		Antes estaba sembrado a fuego con la instalación: si la operación
+		cambiaba el horario de un turno, había que editar la base. Ahora es
+		una pantalla, y un turno nuevo queda disponible de inmediato en el
+		selector del perfil del colaborador.
+
+		Edición por ?editar=id y no por ruta: el alta y la corrección
+		comparten el mismo formulario para que no se cambie en uno y se
+		olvide en el otro.
+
+		Colores por función:
+		- Alta / edición de turno → oro.
+		- Listado de turnos y horarios rápidos → cian.
+	-->
+	<style>
+		/* =================================================================
+		   Turnos y horarios · estilos locales — heredados de aptitudes
+		   ================================================================= */
+		.op-cat { animation: none; }
+		.op-cat .tarjeta { animation: mdqSube .42s var(--curva) .08s backwards; }
+		.op-cat .tarjeta--alta   { border-top: 3px solid var(--oro-600); }
+		.op-cat .tarjeta--config { border-top: 3px solid #0369a1; }
+
+		/* ---- Rejilla interna de formularios ---- */
+		.op-cat .rejilla-campos {
+			display: grid;
+			grid-template-columns: repeat(2, 1fr);
+			gap: 1rem 1.125rem;
+		}
+		.op-cat .rejilla-campos .campo--ancho { grid-column: 1 / -1; }
+		@media (max-width: 760px) { .op-cat .rejilla-campos { grid-template-columns: 1fr; } }
+
+		.op-cat .bloque-form__cuerpo .campo { margin-bottom: 0; }
+
+		/* ---- Código en mayúsculas (columna de la tabla) ---- */
+		.op-cat .operacion-codigo {
+			display: inline-block;
+			font-size: .6875rem;
+			font-weight: 800;
+			letter-spacing: .05em;
+			color: var(--cian);
+			text-transform: uppercase;
+		}
+
+		/* ---- Horario legible en tabla: 07:00 → 15:00 ---- */
+		.op-cat .turno-horario {
+			font-variant-numeric: tabular-nums;
+			font-weight: 700;
+			color: var(--tinta);
+			white-space: nowrap;
+		}
+		.op-cat .turno-horario .flecha { color: var(--cian); padding: 0 .25rem; }
+
+		/* ---- Alta de horario rápido en línea: etiqueta + hora + botón ---- */
+		.op-cat .horario-alta {
+			display: flex;
+			flex-wrap: wrap;
+			gap: .75rem;
+			align-items: flex-end;
+			padding: 1.125rem;
+			background: var(--cianiza-suave, #f0f9ff);
+			border: 1px solid var(--cianiza, #e0f2fe);
+			border-radius: var(--radio, 14px);
+			margin-bottom: 1.125rem;
+		}
+		.op-cat .horario-alta .campo { flex: 1 1 10rem; margin-bottom: 0; }
+		.op-cat .horario-alta .boton { flex: 0 0 auto; }
+
+		/* ---- Nota vacía ---- */
+		.op-cat .vacio-nota {
+			display: block;
+			text-align: center;
+			color: var(--tinta-tenue);
+			font-style: italic;
+			padding: 1.75rem;
+			margin: 0;
+		}
+
+		/* ---- Fila de edición marcada ---- */
+		.op-cat tr.fila-editando td { background: color-mix(in srgb, var(--oro-600) 8%, transparent); }
+		.op-cat .bandera-editando {
+			display: inline-block;
+			font-size: .6875rem;
+			font-weight: 800;
+			text-transform: uppercase;
+			letter-spacing: .05em;
+			color: var(--oro-700, #a16207);
+		}
+
+		@media (max-width: 768px) {
+			.op-cat .campo input,
+			.op-cat .campo select { font-size: 16px; }
+			.op-cat .bloque-form .form-actions-bar {
+				flex-direction: column-reverse;
+				align-items: stretch;
+			}
+			.op-cat .bloque-form .form-actions-bar .boton {
+				width: 100%;
+				justify-content: center;
+			}
+			.op-cat .horario-alta { flex-direction: column; align-items: stretch; }
+		}
+	</style>
+
+	<!-- ======== PORTADA ======== -->
+	<section class="hero-inicio">
+		<div class="hero-inicio__decoracion"><i class="fas fa-clock"></i></div>
+		<div class="hero-inicio__contenido">
+			<span class="hero-inicio__etiqueta">
+				<i class="fas fa-clock"></i> Configuración
+			</span>
+			<h1>Turnos y horarios</h1>
+			<p>
+				Defina los turnos del personal y las horas que se repiten al
+				programar: con los segundos, los formularios ofrecen botones en
+				vez de pedir que se digite la hora a mano.
+			</p>
+		</div>
+	</section>
+
+	<!-- ======== ALTA / EDICIÓN DE TURNO ======== -->
+	<div class="tarjeta tarjeta--alta">
+		<div class="tarjeta__cabecera">
+			<span class="sec-icono sec-icono--oro" aria-hidden="true"><i class="fas fa-user-clock"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2 th:text="${editar != null} ? 'Editar turno' : 'Nuevo turno'">Nuevo turno</h2>
+				<p th:if="${editar == null}">Código, nombre y horario de la jornada. Se aplica a las personas que lo tengan asignado.</p>
+				<p th:if="${editar != null}">
+					Corrija los datos y guarde; el código debe ser único.
+					<a th:href="@{/turnos}">Volver a crear uno nuevo</a>
+				</p>
+			</div>
+			<span class="etiqueta etiqueta--alerta" th:if="${editar != null}">Modo edición</span>
+		</div>
+
+		<div class="tarjeta__cuerpo">
+			<form th:action="${editar != null} ? @{/turnos/{id}(id=${editar.id})} : @{/turnos}" method="post">
+				<div class="bloque-form">
+					<div class="bloque-form__cabecera">
+						<div class="bloque-form__icono"><i class="fas fa-clock"></i></div>
+						<div>
+							<h3>Datos del turno</h3>
+							<p>Si la fin es menor que el inicio, el turno cruza la medianoche (19:00 → 07:00).</p>
+						</div>
+					</div>
+					<div class="bloque-form__cuerpo">
+						<div class="rejilla-campos">
+							<label class="campo">
+								<span class="campo__etiqueta">Código</span>
+								<input type="text" name="codigo" placeholder="DIURNO" required maxlength="30"
+									   th:value="${editar?.codigo}">
+								<span class="campo__ayuda">Se guarda en mayúsculas; no se puede repetir.</span>
+							</label>
+							<label class="campo">
+								<span class="campo__etiqueta">Nombre</span>
+								<input type="text" name="nombre" placeholder="Turno diurno 07:00 – 15:00" required maxlength="80"
+									   th:value="${editar?.nombre}">
+							</label>
+							<label class="campo">
+								<span class="campo__etiqueta">Entrada</span>
+								<input type="time" name="horaInicio" required th:value="${editar?.horaInicio}">
+							</label>
+							<label class="campo">
+								<span class="campo__etiqueta">Salida</span>
+								<input type="time" name="horaFin" required th:value="${editar?.horaFin}">
+								<span class="campo__ayuda">Menor que la entrada si pasa de medianoche.</span>
+							</label>
+							<label class="campo campo--ancho">
+								<span class="campo__etiqueta">
+									<input type="checkbox" name="permiteDoceHoras"
+										   th:checked="${editar != null and editar.permiteDoceHoras}">
+									Admite propuestas de hasta 12 horas
+								</span>
+								<span class="campo__ayuda">Sin marcar, la duración máxima de una propuesta para quien tenga este turno es de 8 horas; con él, 12 (jornadas largas como 19:00 → 07:00 o la mañana que cierra a las 7 pm).</span>
+							</label>
+							<label class="campo campo--ancho" th:if="${editar != null}">
+								<span class="campo__etiqueta">
+									<input type="checkbox" name="activo" th:checked="${editar.activo}">
+									Turno activo (visible en los selectores)
+								</span>
+							</label>
+						</div>
+					</div>
+				</div>
+
+				<div class="form-actions-bar">
+					<a th:if="${editar != null}" th:href="@{/turnos}" class="boton boton--secundario">Cancelar</a>
+					<button type="submit" class="boton boton--primario">
+						<i class="fas fa-check"></i>
+						<span th:text="${editar != null} ? 'Guardar cambios' : 'Crear turno'">Crear turno</span>
+					</button>
+				</div>
+			</form>
+		</div>
+	</div>
+
+	<!-- ======== TURNOS REGISTRADOS ======== -->
+	<div class="tarjeta tarjeta--config">
+		<div class="tarjeta__cabecera">
+			<span class="sec-icono sec-icono--cian" aria-hidden="true"><i class="fas fa-users"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2>Turnos registrados</h2>
+				<p>Los que aparecen en el perfil del colaborador y en la programación.</p>
+			</div>
+			<span class="etiqueta etiqueta--info" th:text="${#lists.size(turnos)} + ' turno(s)'">0</span>
+		</div>
+
+		<div class="tabla-envoltura">
+			<table class="tabla">
+				<thead>
+				<tr>
+					<th>Código</th>
+					<th>Nombre</th>
+					<th>Horario</th>
+					<th>Estado</th>
+					<th class="tabla__acciones">Acción</th>
+				</tr>
+				</thead>
+				<tbody>
+				<tr th:each="turno : ${turnos}" th:classappend="${editar != null and editar.id == turno.id} ? 'fila-editando' : ''">
+					<td data-label="Código"><span class="operacion-codigo" th:text="${turno.codigo}">DIURNO</span></td>
+					<td class="celda-nombre" data-label="Nombre">
+						<span class="tabla__principal" th:text="${turno.nombre}">Turno diurno</span>
+						<span class="bandera-editando" th:if="${editar != null and editar.id == turno.id}">Editando</span>
+					</td>
+					<td data-label="Horario">
+						<span class="turno-horario">
+							<span th:text="${turno.horaInicio}">07:00</span>
+							<span class="flecha">→</span>
+							<span th:text="${turno.horaFin}">15:00</span>
+						</span>
+						<span class="etiqueta etiqueta--info" th:if="${turno.permiteDoceHoras}"
+							  title="Las propuestas de quien tenga este turno pueden durar hasta 12 horas">Hasta 12 h</span>
+					</td>
+					<td data-label="Estado">
+						<span class="etiqueta" th:classappend="${turno.activo} ? 'etiqueta--ok' : 'etiqueta--alerta'"
+							  th:text="${turno.activo} ? 'Activo' : 'Inactivo'">Activo</span>
+					</td>
+					<td class="tabla__acciones" data-label="Acción">
+						<a th:href="@{/turnos(editar=${turno.id})}" class="boton boton--secundario boton--chico">
+							<i class="fas fa-pen"></i> Editar
+						</a>
+						<form th:action="@{/turnos/{id}/eliminar(id=${turno.id})}" method="post" class="form-linea"
+							  th:attr="data-confirm=|¿Eliminar el turno ${turno.nombre}?|,data-confirm-peligro='true'">
+							<button type="submit" class="boton boton--peligro boton--chico">
+								<i class="fas fa-trash-can"></i> Eliminar
+							</button>
+						</form>
+					</td>
+				</tr>
+				<tr th:if="${#lists.isEmpty(turnos)}" class="tabla--vacia">
+					<td colspan="5" data-label="Aviso">
+						<strong>Sin turnos registrados</strong>
+						Cree el primero con el formulario de arriba.
+					</td>
+				</tr>
+				</tbody>
+			</table>
+		</div>
+	</div>
+
+	<!-- ======== HORARIOS RÁPIDOS ======== -->
+	<div class="tarjeta tarjeta--config">
+		<div class="tarjeta__cabecera">
+			<span class="sec-icono sec-icono--cian" aria-hidden="true"><i class="fas fa-bolt"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2>Horarios rápidos</h2>
+				<p>Las horas que el grupo repite: aparecen como botones en la programación y el ajuste.</p>
+			</div>
+			<span class="etiqueta etiqueta--info" th:text="${#lists.size(horarios)} + ' hora(s)'">0</span>
+		</div>
+
+		<div class="tarjeta__cuerpo">
+			<form th:action="@{/turnos/horarios}" method="post" class="horario-alta">
+				<label class="campo">
+					<span class="campo__etiqueta">Etiqueta</span>
+					<input type="text" name="etiqueta" placeholder="Salida 11:00 pm" required maxlength="60">
+					<span class="campo__ayuda">Lo que se lee en el botón.</span>
+				</label>
+				<label class="campo">
+					<span class="campo__etiqueta">Hora</span>
+					<input type="time" name="hora" required>
+				</label>
+				<button type="submit" class="boton boton--primario">
+					<i class="fas fa-plus"></i> Agregar hora
+				</button>
+			</form>
+
+			<div class="tabla-envoltura">
+				<table class="tabla">
+					<thead>
+					<tr>
+						<th>Etiqueta</th>
+						<th>Hora</th>
+						<th class="tabla__acciones">Acción</th>
+					</tr>
+					</thead>
+					<tbody>
+					<tr th:each="horario : ${horarios}">
+						<td data-label="Etiqueta" class="celda-nombre">
+							<span class="tabla__principal" th:text="${horario.etiqueta}">Ingreso 3:40 pm</span>
+						</td>
+						<td data-label="Hora">
+							<span class="turno-horario" th:text="${horario.hora}">15:40</span>
+						</td>
+						<td class="tabla__acciones" data-label="Acción">
+							<form th:action="@{/turnos/horarios/{id}/eliminar(id=${horario.id})}" method="post"
+								  class="form-linea"
+								  th:attr="data-confirm=|Quitar ${horario.etiqueta} de los botones rápidos?|,data-confirm-peligro='true'">
+								<button type="submit" class="boton boton--peligro boton--chico">
+									<i class="fas fa-trash-can"></i> Eliminar
+								</button>
+							</form>
+						</td>
+					</tr>
+					<tr th:if="${#lists.isEmpty(horarios)}" class="tabla--vacia">
+						<td colspan="3" data-label="Aviso">
+							<strong>Sin horas rápidas</strong>
+							Agregue la primera con el formulario de arriba.
+						</td>
+					</tr>
+					</tbody>
+				</table>
+			</div>
+		</div>
+	</div>
+
+</div>
+</body>
+</html>

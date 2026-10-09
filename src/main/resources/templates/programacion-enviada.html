@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="es" th:replace="~{fragments/layout :: pagina('Propuesta de extendido', 'nueva', ~{::contenido})}">
+
+<body>
+<div th:fragment="contenido" class="enviada">
+
+	<!--
+		Esta pantalla ya no trae su propio sistema de diseño. Antes definía
+		:root propio (que pisaba app.css globalmente mientras estaba abierta)
+		y una familia .corp-* completa. Ahora usa los componentes de app.css
+		(hero-inicio, tarjeta, etiqueta, boton, lista-datos) y solo declara
+		aquí lo que es propio de esta página.
+
+		En móvil:
+		- El hero se apila en una columna.
+		- La ficha de datos pasa a una sola columna.
+		- El pie con botones se apila y cada botón ocupa todo el ancho.
+	-->
+	<style>
+		.enviada { animation: none; }
+		.enviada .tarjeta { animation: mdqSube .42s var(--curva) .08s backwards; }
+
+		/* ---- Cabecera de tarjeta ---- */
+		.enviada .tarjeta__cabecera {
+			flex-wrap: wrap;
+			gap: .625rem;
+		}
+		.enviada .tarjeta__cabecera h2 {
+			font-size: 1rem;
+		}
+		.enviada .tarjeta__cabecera .meta {
+			margin: 0;
+			font-size: .8125rem;
+			color: var(--tinta-tenue);
+		}
+
+		/* ---- Rejilla de datos ---- */
+		.enviada .rejilla-datos {
+			display: grid;
+			grid-template-columns: repeat(3, 1fr);
+			gap: 1.25rem 1.75rem;
+			margin: 0;
+		}
+		@media (max-width: 760px) { .enviada .rejilla-datos { grid-template-columns: 1fr; gap: 1rem; } }
+
+		.enviada .rejilla-datos dt {
+			margin-bottom: .3125rem;
+			font-size: .65625rem;
+			font-weight: 800;
+			letter-spacing: .07em;
+			text-transform: uppercase;
+			color: var(--tinta-tenue);
+		}
+		.enviada .rejilla-datos dd {
+			margin: 0;
+			font-size: .875rem;
+			font-weight: 700;
+			color: var(--tinta);
+			line-height: 1.5;
+		}
+		.enviada .rejilla-datos .ancho { grid-column: 1 / -1; }
+
+		/* ---- Etiqueta "sin nivelar" ---- */
+		.enviada .marca-nivelacion {
+			margin-left: .375rem;
+			vertical-align: middle;
+		}
+
+		/* ---- Pie con acciones ---- */
+		.enviada .tarjeta__pie--acciones {
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			gap: .625rem;
+			flex-wrap: wrap;
+			padding-top: 1.125rem;
+			margin-top: 1.25rem;
+			border-top: 1px dashed var(--linea);
+		}
+		.enviada .tarjeta__pie--acciones--fin {
+			justify-content: flex-end;
+		}
+
+		.enviada .form-linea { display: inline-flex; margin: 0; }
+
+		/* =================================================================
+		   Móvil
+		   ================================================================= */
+		@media (max-width: 768px) {
+			.enviada .tarjeta__pie--acciones,
+			.enviada .tarjeta__pie--acciones--fin {
+				flex-direction: column;
+				align-items: stretch;
+			}
+			.enviada .tarjeta__pie--acciones .boton,
+			.enviada .form-linea,
+			.enviada .form-linea .boton { width: 100%; justify-content: center; }
+		}
+	</style>
+
+	<!-- ======== PORTADA ======== -->
+	<section class="hero-inicio">
+		<div class="hero-inicio__decoracion"><i class="fas fa-file-signature"></i></div>
+		<div class="hero-inicio__contenido">
+			<span class="hero-inicio__etiqueta">
+				<i class="fas fa-file-signature"></i> Propuesta original
+			</span>
+			<h1>Propuesta de extendido</h1>
+			<p>
+				Revise lo que va a enviar. Lo que se registre aquí queda como propuesta
+				original y no se modifica aunque después Talento Humano la ajuste.
+			</p>
+			<div class="hero-inicio__acciones">
+				<a th:href="@{/programaciones/nueva}" class="boton boton--fantasma">
+					<i class="fas fa-plus"></i> Proponer otra
+				</a>
+			</div>
+		</div>
+	</section>
+
+	<!-- ======== FICHA ======== -->
+	<div class="tarjeta">
+		<div class="tarjeta__cabecera">
+			<h2 th:text="${programacion.colaborador.nombreCompleto}">Persona</h2>
+			<p class="meta">
+				<span th:text="${programacion.colaborador.documento}">CC</span>
+				·
+				<span th:text="${grupo}">Área</span>
+			</p>
+		</div>
+
+		<div class="tarjeta__cuerpo">
+
+			<dl class="rejilla-datos">
+				<div>
+					<dt>Estado</dt>
+					<dd>
+						<span class="etiqueta etiqueta--gris" th:text="${programacion.estado}">BORRADOR</span>
+					</dd>
+				</div>
+
+				<div>
+					<dt>Tipo</dt>
+					<dd>
+						<span th:text="${programacion.tipo}">EXTENDIDO</span>
+						<span class="etiqueta etiqueta--alerta etiqueta--chico marca-nivelacion"
+							  th:if="${programacion.requeriaNivelacion}"
+							  title="Se eligió aun con la etiqueta de nivelación">
+							sin nivelar
+						</span>
+					</dd>
+				</div>
+
+				<div>
+					<dt>Operación</dt>
+					<dd th:text="${programacion.tipoOperacion != null ? programacion.tipoOperacion.nombre : 'Sin operación'}">
+						Operación
+					</dd>
+				</div>
+
+				<div>
+					<dt>Inicio</dt>
+					<dd th:text="${#temporals.format(programacion.inicioProgramado, 'dd/MM/yyyy HH:mm')}">
+						inicio
+					</dd>
+				</div>
+
+				<div>
+					<dt>Fin</dt>
+					<dd th:text="${#temporals.format(programacion.finProgramado, 'dd/MM/yyyy HH:mm')}">
+						fin
+					</dd>
+				</div>
+
+				<div>
+					<dt>Horas</dt>
+					<dd th:text="${#numbers.formatDecimal(programacion.horasProgramadas, 1, 'COMMA', 2, 'POINT')}">
+						0
+					</dd>
+				</div>
+
+				<div class="ancho">
+					<dt>Motivo</dt>
+					<dd th:text="${programacion.motivo}">motivo</dd>
+				</div>
+
+				<div class="ancho" th:if="${programacion.requeriaNivelacion || programacion.incumpleAptitud}">
+					<dt>Motivo de la excepción</dt>
+					<dd th:text="${programacion.motivoExcepcionCandidato}">motivo</dd>
+				</div>
+
+				<!--
+					El evento se muestra aunque no haya excepción. Una emergencia puede
+					haber saltado un choque sin que nadie quede fuera de aptitud, y el
+					evento es justamente lo que justifica el salto.
+				-->
+				<div class="ancho" th:if="${programacion.esEmergencia}">
+					<dt>Evento de la emergencia</dt>
+					<dd th:text="${programacion.referenciaEvento}">evento</dd>
+				</div>
+			</dl>
+
+			<div class="tarjeta__pie--acciones" th:if="${programacion.estado.name() == 'BORRADOR'}">
+				<a th:href="@{/programaciones}" class="boton boton--fantasma">
+					<i class="fas fa-arrow-left"></i> Volver al listado
+				</a>
+				<!--
+					Enviar saca la propuesta de las manos del coordinador y la pone en
+					la cola de Talento Humano. Si se arrepiente después puede cancelar
+					desde el listado, pero no desde acá, así que el data-confirm evita
+					el envío por error.
+				-->
+				<form th:action="@{/programaciones/{id}/enviar(id=${programacion.id})}" method="post"
+					  th:attr="data-confirm=|¿Enviar a Talento Humano la propuesta de ${programacion.colaborador.nombreCompleto}? Deja de ser editable por el coordinador.|"
+					  th:attrappend="data-confirm-ok='Sí, enviar'" class="form-linea">
+					<button type="submit" class="boton boton--primario">
+						<i class="fas fa-paper-plane"></i> Enviar a Talento Humano
+					</button>
+				</form>
+			</div>
+
+			<div class="tarjeta__pie--acciones tarjeta__pie--acciones--fin"
+				 th:unless="${programacion.estado.name() == 'BORRADOR'}">
+				<a th:href="@{/programaciones}" class="boton boton--primario">
+					<i class="fas fa-arrow-left"></i> Volver al listado
+				</a>
+			</div>
+
+		</div>
+	</div>
+
+</div>
+</body>
+
+</html>

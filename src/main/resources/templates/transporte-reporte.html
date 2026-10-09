@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Reporte de transporte</title>
+	<link rel="stylesheet" th:href="@{/vendor/fontawesome/css/all.min.css}">
+	<style>
+		:root {
+			--marca-900: #0b1929;
+			--marca-800: #12314f;
+			--marca-700: #1e3a5f;
+			--marca-600: #2c5282;
+			--cian:      #00a3e0;
+			--oro-500:   #f09a36;
+			--oro-600:   #d6852a;
+			--linea:     #e2e8f2;
+			--fondo:     #f4f7f9;
+			--tinta:     #1e293b;
+			--tinta-tenue: #64748b;
+		}
+
+		@page { size: A4 landscape; margin: 10mm; }
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			font-family: Arial, sans-serif;
+			color: #17202a;
+			background: var(--fondo);
+			background-image:
+					radial-gradient(circle at 10% 0%, rgba(0,163,224,.08), transparent 40%),
+					radial-gradient(circle at 90% 100%, rgba(240,154,54,.08), transparent 40%);
+		}
+
+		/* ---- Barra de herramientas ---- */
+		.toolbar {
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			gap: 16px;
+			flex-wrap: wrap;
+			padding: 16px 22px;
+			background: linear-gradient(135deg, var(--marca-700), var(--marca-600));
+			color: #fff;
+			margin-bottom: 22px;
+			box-shadow: 0 4px 18px rgba(17,36,52,.18);
+		}
+		.toolbar strong {
+			font-size: 16px;
+			font-weight: 800;
+			letter-spacing: -.2px;
+			display: flex;
+			align-items: center;
+			gap: 9px;
+		}
+		.toolbar strong i { color: var(--oro-500); }
+		.toolbar .acciones { display: flex; gap: 10px; flex-wrap: wrap; }
+
+		.btn-corp {
+			display: inline-flex;
+			align-items: center;
+			gap: 7px;
+			padding: 9px 16px;
+			border: 1.5px solid transparent;
+			border-radius: 11px;
+			font-size: 12.5px;
+			font-weight: 700;
+			font-family: inherit;
+			cursor: pointer;
+			transition: all .2s;
+			text-decoration: none;
+			white-space: nowrap;
+		}
+		.btn-oro {
+			background: var(--oro-500);
+			color: var(--marca-900);
+			box-shadow: 0 2px 8px rgba(240,154,54,.3);
+		}
+		.btn-oro:hover { background: var(--oro-600); color: var(--marca-900); transform: translateY(-1px); }
+
+		.btn-vidrio {
+			background: rgba(255,255,255,.1);
+			border-color: rgba(255,255,255,.3);
+			color: #fff;
+		}
+		.btn-vidrio:hover { background: rgba(255,255,255,.2); color: #fff; }
+
+		/* ---- Hoja del reporte ---- */
+		.reporte {
+			max-width: 1100px;
+			margin: 0 auto 24px;
+			background: #fff;
+			border: 1px solid var(--linea);
+			border-radius: 16px;
+			overflow: hidden;
+			box-shadow: 0 8px 28px rgba(17,36,52,.07);
+		}
+		.encabezado {
+			text-align: center;
+			padding: 12px 10px;
+			font-weight: bold;
+			font-style: italic;
+			font-size: 17px;
+			color: #fff;
+			background: linear-gradient(135deg, #173b63, #24578c);
+		}
+		table { width: 100%; border-collapse: collapse; }
+		th, td { border: 1px solid #d7dee6; padding: 7px 9px; }
+		th {
+			background: #f4f6f8;
+			text-transform: uppercase;
+			font-style: italic;
+			font-size: 12px;
+			letter-spacing: .4px;
+			color: #17202a;
+		}
+		td { font-size: 15px; }
+	.numero { width: 8%; text-align: center; }
+	.vivienda { width: 24%; }
+	.contacto { width: 23%; }
+		.pie {
+			text-align: center;
+			font-weight: bold;
+			font-style: italic;
+			padding: 9px;
+			border-top: 2px solid #17202a;
+			background: #fafbfc;
+		}
+		.vacia { text-align: center; font-style: italic; color: #55606b; }
+		.sin-salidas {
+			max-width: 1100px;
+			margin: 40px auto;
+			text-align: center;
+			font-style: italic;
+			color: var(--tinta-tenue);
+		}
+
+		/* ---- Móvil (por si se abre en el celular sin imprimir) ---- */
+		@media (max-width: 640px) {
+			.toolbar { padding: 14px 16px; }
+			.toolbar strong { font-size: 14px; }
+			.toolbar .acciones { width: 100%; }
+			.toolbar .acciones .btn-corp { flex: 1; justify-content: center; }
+
+			.reporte { border-radius: 12px; margin-bottom: 16px; }
+			.encabezado { font-size: 14px; padding: 10px 8px; }
+			th, td { padding: 6px 7px; }
+			td { font-size: 13.5px; }
+			th { font-size: 10.5px; letter-spacing: .3px; }
+			.numero, .vivienda, .contacto { width: auto; }
+		}
+
+		@media print {
+			body { background: #fff; }
+			.toolbar { display: none; }
+			.reporte { margin: 0 0 12mm; border: 0; border-radius: 0; box-shadow: none; }
+			.reporte + .reporte { page-break-after: always; }
+		}
+	</style>
+</head>
+<body>
+
+<div class="toolbar">
+	<strong>
+		<i class="fas fa-truck"></i>
+		Reporte de salidas · <span th:text="${#temporals.format(dia, 'dd/MM/yyyy')}">01/10/2026</span>
+	</strong>
+	<div class="acciones">
+		<a th:href="@{/transporte(dia=${dia})}" class="btn-corp btn-vidrio">
+			<i class="fas fa-arrow-left"></i> Volver
+		</a>
+		<button type="button" onclick="window.print()" class="btn-corp btn-oro">
+			<i class="fas fa-file-pdf"></i> PDF / Imprimir
+		</button>
+	</div>
+</div>
+
+<section class="reporte" th:each="viaje : ${salidas}">
+	<div class="encabezado"
+		 th:text="'INGRESO ' + ${#temporals.format(viaje.salida, 'HH:mm')} + ' PM ' + ${#temporals.format(dia, 'dd')} + ' DE ' + ${#temporals.format(dia, 'MMMM')} + ' DE ' + ${#temporals.format(dia, 'yyyy')}">
+		INGRESO 11:00 PM 01 DE OCTUBRE DE 2026
+	</div>
+	<table>
+		<thead>
+		<tr>
+			<th class="numero">#</th>
+			<th>Nombres</th>
+			<th class="vivienda">Lugar de vivienda</th>
+			<th>Recogida - destino</th>
+			<th class="contacto">Contacto</th>
+		</tr>
+		</thead>
+		<tbody>
+		<tr th:each="pasajero, indice : ${pasajeros[viaje.id]}">
+			<td class="numero" th:text="${indice.count}">1</td>
+			<td th:text="${pasajero.colaborador.nombreCompleto}">Jorge Barbosa</td>
+			<!--
+				Dónde vive la persona es lo que permite al conductor saber si le
+				coge de camino. Antes el reporte no lo traía y había que ir a
+				consultar el perfil por separado.
+			-->
+			<td class="vivienda" th:text="${pasajero.colaborador.lugarResidencia != null and !#strings.isEmpty(pasajero.colaborador.lugarResidencia) ? pasajero.colaborador.lugarResidencia + (pasajero.colaborador.ubicacionResidencia != null and !#strings.isEmpty(pasajero.colaborador.ubicacionResidencia) ? ' · ' + pasajero.colaborador.ubicacionResidencia : '') : 'Sin registro'}">
+				Barrio Los Calamares
+			</td>
+			<td th:text="${viaje.destino.nombre + (viaje.destino.zona != null ? ' · ' + viaje.destino.zona : '')}">LOS CALAMARES</td>
+			<td th:text="${pasajero.colaborador.celular ?: 'Sin contacto'}">300 5496196</td>
+		</tr>
+		<tr th:if="${#lists.isEmpty(pasajeros[viaje.id])}">
+			<td colspan="5" class="vacia">No hay pasajeros asignados.</td>
+		</tr>
+		</tbody>
+	</table>
+	<div class="pie"
+		 th:text="${viaje.vehiculo.placa + ' · ' + (viaje.vehiculo.conductor ?: 'Conductor pendiente') + (viaje.vehiculo.telefonoConductor != null ? ' · ' + viaje.vehiculo.telefonoConductor : '')}">
+		NZU 776 · Conductor pendiente
+	</div>
+</section>
+
+<p th:if="${#lists.isEmpty(salidas)}" class="sin-salidas">
+	No hay salidas asignadas para este día.
+</p>
+
+</body>
+</html>

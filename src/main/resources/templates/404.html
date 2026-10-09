@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>No encontrado · Mardique</title>
+	<link rel="stylesheet" th:href="@{/vendor/fontawesome/css/all.min.css}">
+	<link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+
+<body class="error-pagina">
+
+<div class="error-caja">
+	<div class="error-caja__codigo">404</div>
+	<h1>No encontramos lo que buscaba</h1>
+	<p>
+		El registro puede haber sido eliminado, o el enlace puede estar mal escrito.
+	</p>
+	<div class="error-caja__acciones">
+		<a th:href="@{/}" class="boton boton--primario">
+			<i class="fas fa-house"></i> Volver al inicio
+		</a>
+	</div>
+</div>
+
+</body>
+
+</html>

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="es" th:replace="~{fragments/layout :: pagina('Notificaciones', 'notificaciones-sms', ~{::contenido})}">
+<body>
+<div th:fragment="contenido" class="sms-band">
+
+	<!--
+		La bandeja de la cola de SMS: lo que quedó para enviar, con estado,
+		intentos y último error. Es la cara visible del proceso programado que
+		reintenta cada minuto; si un mensaje se quedó FALLIDO, aquí se ve por
+		qué sin tocar la base.
+
+		El mensaje no lleva datos sensibles (ni salario ni documento) por
+		diseño; el botón de WhatsApp abre wa.me con ese mismo texto para avisar
+		por la vía gratuita.
+	-->
+	<style>
+		.sms-band { animation: none; }
+		.sms-band .tarjeta { animation: mdqSube .42s var(--curva) .08s backwards; }
+		.sms-band .filtros .campo { flex: 1 1 12rem; }
+		.sms-band .tabla .mensaje { display: block; max-width: 34rem; white-space: normal; line-height: 1.5; font-size: .8125rem; }
+		.sms-band .tabla .tenue { font-size: .75rem; }
+		.sms-band .tabla--vacia td { white-space: normal; line-height: 1.7; text-align: center; }
+		.sms-band .tabla--vacia strong { color: var(--tinta-media); }
+		.sms-band .pie-paginas { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: 1rem; font-size: .8125rem; color: var(--tinta-media); }
+
+		@media (max-width: 768px) {
+			.sms-band .tabla tbody tr { display: flex; flex-direction: column; }
+			.sms-band .tabla tbody td { display: flex; justify-content: space-between; gap: 1rem; }
+			.sms-band .tabla .mensaje { max-width: none; text-align: right; }
+		}
+	</style>
+
+	<!-- ======== PORTADA ======== -->
+	<section class="hero-inicio">
+		<div class="hero-inicio__decoracion"><i class="fas fa-comment-sms"></i></div>
+		<div class="hero-inicio__contenido">
+			<span class="hero-inicio__etiqueta">
+				<i class="fas fa-comment-sms"></i> Cola de notificaciones
+			</span>
+			<h1>Notificaciones SMS</h1>
+			<p>Mensajes dejados para enviar, con su estado y sus reintentos. La cola reintenta solo cada minuto.</p>
+		</div>
+	</section>
+
+	<!-- ======== FILTROS + TABLA ======== -->
+	<div class="tarjeta">
+		<div class="tarjeta__cabecera">
+			<span class="sec-icono sec-icono--azul" aria-hidden="true"><i class="fas fa-inbox"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2>Bandeja</h2>
+				<p><span th:text="${total}">0</span> mensaje(s) · mostrando la página actual de 50.</p>
+			</div>
+		</div>
+
+		<form class="filtros" th:action="@{/notificaciones/sms}" method="get">
+			<div class="campo">
+				<label class="campo__etiqueta" for="filtro-estado">Estado</label>
+				<select id="filtro-estado" name="estado">
+					<option value="">Todos</option>
+					<option value="PENDIENTE" th:selected="${estado == 'PENDIENTE'}">Pendientes</option>
+					<option value="ENVIADO" th:selected="${estado == 'ENVIADO'}">Enviados</option>
+					<option value="FALLIDO" th:selected="${estado == 'FALLIDO'}">Fallidos</option>
+				</select>
+			</div>
+			<div class="filtros__fin">
+				<button type="submit" class="boton"><i class="fas fa-filter"></i> Consultar</button>
+			</div>
+		</form>
+
+		<div class="tabla-envoltura">
+			<table class="tabla">
+				<thead>
+				<tr>
+					<th>Creado</th>
+					<th>Colaborador</th>
+					<th>Tipo</th>
+					<th>Celular</th>
+					<th>Mensaje</th>
+					<th>Estado</th>
+					<th class="tabla__num">Intentos</th>
+					<th>Detalle</th>
+					<th>Acción</th>
+				</tr>
+				</thead>
+				<tbody>
+				<tr th:each="sms : ${mensajes}">
+					<td data-label="Creado"
+					    th:text="${sms.createdAt != null ? #temporals.format(sms.createdAt, 'dd/MM/yyyy HH:mm') : '—'}">07/10/2026 18:00</td>
+					<td data-label="Colaborador">
+						<span class="tabla__principal" th:text="${sms.colaborador.nombreCompleto}">Nombre</span>
+						<small class="tenue" th:if="${sms.programacion != null}">
+							<span th:text="${sms.programacion.tipo}">EXTENDIDO</span>
+							· <span th:text="${#temporals.format(sms.programacion.inicioEfectivo, 'dd/MM HH:mm')}">07/10 18:00</span>
+						</small>
+					</td>
+					<td data-label="Tipo">
+						<span class="etiqueta etiqueta--info" th:text="${sms.tipo}">CONFIRMACION</span>
+					</td>
+					<td data-label="Celular" th:text="${sms.celularDestino}">3000000000</td>
+					<td data-label="Mensaje"><span class="mensaje" th:text="${sms.mensaje}">Mardique: …</span></td>
+					<td data-label="Estado">
+						<span class="etiqueta"
+						      th:classappend="${sms.estado.name() == 'ENVIADO' ? 'etiqueta--ok' : (sms.estado.name() == 'FALLIDO') ? 'etiqueta--error' : 'etiqueta--info'}"
+						      th:text="${sms.estado}">PENDIENTE</span>
+					</td>
+					<td class="tabla__num" data-label="Intentos" th:text="${sms.intentos}">0</td>
+					<td data-label="Detalle">
+						<span class="tenue" th:if="${sms.ultimoError != null}" th:text="${sms.ultimoError}">error</span>
+						<!--
+							Un ENVIADO simulado no es un envío: el id del proveedor empezado
+							por FAKE delata al puerto de desarrollo y el texto de al lado
+							impide confundirlo con una entrega real. El real, además, deja
+							el SID de Twilio para poder rastrearlo en la consola.
+						-->
+						<span class="tenue"
+							  th:if="${sms.ultimoError == null and sms.idMensajeProveedor != null and #strings.startsWith(sms.idMensajeProveedor, 'FAKE-')}">
+							simulado · no llegó a ningún teléfono
+						</span>
+						<span class="tenue"
+							  th:if="${sms.ultimoError == null and sms.enviadoAt != null and (sms.idMensajeProveedor == null or !#strings.startsWith(sms.idMensajeProveedor, 'FAKE-'))}"
+							  th:text="'enviado ' + ${#temporals.format(sms.enviadoAt, 'dd/MM HH:mm')}">enviado</span>
+						<span class="tenue"
+							  th:if="${sms.ultimoError == null and sms.idMensajeProveedor != null and !#strings.startsWith(sms.idMensajeProveedor, 'FAKE-')}"
+							  th:text="'SID ' + ${sms.idMensajeProveedor}">SID SM...</span>
+						<span class="tenue" th:if="${sms.ultimoError == null and sms.enviadoAt == null}">—</span>
+					</td>
+					<td data-label="Acción">
+						<!--
+							La cola automática se rinde al tope de intentos: este botón
+							vuelve a poner el mensaje en cola con las cuentas a cero,
+							para cuando ya se corrigió el celular o el proveedor volvió.
+						-->
+						<form th:if="${sms.estado.name() == 'FALLIDO'}"
+							  th:action="@{/notificaciones/sms/{id}/reintentar(id=${sms.id})}" method="post"
+							  th:attr="data-confirm=|¿Reintentar el envío a ${sms.celularDestino}?|" data-confirm-ok='Sí, reintentar'>
+							<input type="hidden" name="estado" th:value="${estado}">
+							<button type="submit" class="boton boton--chico boton--contorno">
+								<i class="fas fa-rotate-right"></i> Reintentar
+							</button>
+						</form>
+						<span class="tenue" th:if="${sms.estado.name() != 'FALLIDO'}">—</span>
+					</td>
+				</tr>
+
+				<tr th:if="${#lists.isEmpty(mensajes)}" class="tabla--vacia">
+					<td colspan="9" data-label="Aviso">
+						<strong>Bandeja vacía</strong><br>
+						Todavía no hay mensajes con este filtro.
+					</td>
+				</tr>
+				</tbody>
+			</table>
+		</div>
+
+		<div class="pie-paginas" th:if="${haySiguiente}">
+			<span>Mostrando 50 mensajes de esta página.</span>
+			<a class="boton boton--chico" th:href="@{/notificaciones/sms(estado=${estado}, pagina=${pagina + 1})}">
+				<i class="fas fa-arrow-right"></i> Ver anteriores
+			</a>
+		</div>
+	</div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="es" th:replace="~{fragments/layout :: pagina('Ajustar propuesta', 'revision', ~{::contenido})}">
+
+<body>
+<div th:fragment="contenido" class="ajuste">
+
+	<!--
+		Esta pantalla usa los componentes de app.css (hero-inicio, tarjeta,
+		alerta, campo, boton) más los bloques del sistema visual:
+		panel-identidad, bloque-form, form-actions-bar, sec-icono.
+
+		Colores por función:
+		- Tarjeta del ajuste → oro (acción principal: aprobar con ajuste).
+		- Bloque de motivo del ajuste → bloque-form--oro (mismo color, refuerza).
+		- Resto de bloques → azul por defecto.
+
+		En móvil:
+		- El hero se apila en una columna.
+		- El panel de identidad pasa a una columna con la meta debajo.
+		- Las rejillas de campos pasan a una columna.
+		- Los campos suben a 16px para que iOS no haga zoom al enfocar.
+		- El pie se apila y cada botón ocupa todo el ancho.
+	-->
+	<style>
+		.ajuste { animation: none; }
+		.ajuste .tarjeta { animation: mdqSube .42s var(--curva) .08s backwards; }
+
+		/* Acento oro: es la acción de aprobar con ajuste */
+		.ajuste .tarjeta--decision { border-top: 3px solid var(--oro-600); }
+
+		/* ---- Panel de identidad ---- */
+		.ajuste .panel-identidad { margin-bottom: 1.5rem; }
+
+		/* ---- Rejilla de campos dentro de bloques ---- */
+		.ajuste .rejilla-2 {
+			display: grid;
+			grid-template-columns: repeat(2, 1fr);
+			gap: 1rem 1.125rem;
+		}
+		@media (max-width: 760px) { .ajuste .rejilla-2 { grid-template-columns: 1fr; } }
+
+		/* Anular el margin-bottom de los campos dentro del cuerpo de un bloque
+		   (el bloque ya tiene gap entre hijos). */
+		.ajuste .bloque-form__cuerpo .campo { margin-bottom: 0; }
+
+		/* ---- Chips de hora rápida ---- */
+		/* Mismos botones que en la propuesta: cada chip escribe su hora en el
+		   datetime-local de su campo, conservando la fecha ya escrita. */
+		.ajuste .chips-horas {
+			display: flex;
+			flex-wrap: wrap;
+			gap: .375rem;
+			margin-top: .375rem;
+		}
+		.ajuste .chip-hora {
+			display: inline-block;
+			border: 1px solid var(--linea-fuerte);
+			background: var(--superficie, #fff);
+			color: var(--tinta-media);
+			border-radius: 999px;
+			padding: .125rem .625rem;
+			font-size: .6875rem;
+			font-weight: 700;
+			line-height: 1.5;
+			text-decoration: none;
+			cursor: pointer;
+			transition: border-color .15s ease, color .15s ease, background .15s ease;
+		}
+		.ajuste .chip-hora:hover,
+		.ajuste .chip-hora:focus-visible {
+			border-color: #0ea5e9;
+			color: #0369a1;
+			background: #f0f9ff;
+			outline: none;
+		}
+		.ajuste .chip-hora--mas {
+			border-style: dashed;
+			color: var(--tinta-tenue);
+			font-style: normal;
+		}
+
+		/* =================================================================
+		   Móvil
+		   ================================================================= */
+		@media (max-width: 768px) {
+			.ajuste .campo input,
+			.ajuste .campo textarea { font-size: 16px; }
+
+			/* Barra de acciones apilada */
+			.ajuste .form-actions-bar {
+				flex-direction: column-reverse;
+				align-items: stretch;
+			}
+			.ajuste .form-actions-bar .boton { width: 100%; justify-content: center; }
+			.ajuste .form-actions-bar__inicio { margin-right: 0; }
+		}
+	</style>
+
+	<!-- ======== PORTADA ======== -->
+	<section class="hero-inicio">
+		<div class="hero-inicio__decoracion"><i class="fas fa-sliders"></i></div>
+		<div class="hero-inicio__contenido">
+			<span class="hero-inicio__etiqueta">
+				<i class="fas fa-sliders"></i> Aprobación con ajuste
+			</span>
+			<h1>Ajustar propuesta</h1>
+			<p>
+				Corrija las horas y apruebe. La propuesta original se conserva: el ajuste
+				queda aparte, con su motivo, que es lo que permite reconstruir después por
+				qué alguien salió antes.
+			</p>
+		</div>
+	</section>
+
+	<!-- ======== PANEL DE IDENTIDAD ======== -->
+	<section class="panel-identidad">
+		<div class="panel-identidad__marca">
+			<div class="panel-identidad__avatar" aria-hidden="true"
+				 th:text="${#strings.toUpperCase(#strings.substring(programacion.colaborador.nombreCompleto, 0, 1))}">N</div>
+			<div class="panel-identidad__info">
+				<h3 th:text="${programacion.colaborador.nombreCompleto}">Colaborador</h3>
+				<p th:text="'Documento ' + ${programacion.colaborador.documento} + ' · ' + ${programacion.area.nombre}">
+					Documento · Área
+				</p>
+			</div>
+		</div>
+		<dl class="panel-identidad__meta">
+			<div>
+				<dt>Propuesto por</dt>
+				<dd th:text="${programacion.solicitante != null ? programacion.solicitante.nombreCompleto : '—'}">
+					—
+				</dd>
+			</div>
+			<div>
+				<dt>Propuesto</dt>
+				<dd>
+					<span th:text="${#temporals.format(programacion.inicioProgramado, 'dd/MM HH:mm')}
+							+ ' → ' + ${#temporals.format(programacion.finProgramado, 'dd/MM HH:mm')}">
+						tramo
+					</span>
+					<small th:text="${#numbers.formatDecimal(programacion.horasProgramadas, 1, 'COMMA', 2, 'POINT')} + ' h'">
+						0 h
+					</small>
+				</dd>
+			</div>
+		</dl>
+	</section>
+
+	<!-- ======== REGLAS DE COMPATIBILIDAD ======== -->
+	<!--
+		El revisor necesita saber si la persona cumple las reglas antes de ajustar.
+		Antes esta pantalla no mostraba nada de la aptitud ni la disponibilidad, y se
+		ajustaba a ciegas. Estos valores ya están en la propuesta: solo se leen.
+	-->
+	<div class="bloque-form" style="margin-bottom: 1rem;">
+		<div class="bloque-form__cabecera">
+			<div class="bloque-form__icono"><i class="fas fa-clipboard-check"></i></div>
+			<div>
+				<h3>Reglas de compatibilidad</h3>
+				<p>Lo que el sistema evaluó al proponer a esta persona.</p>
+			</div>
+		</div>
+		<div class="bloque-form__cuerpo">
+			<div class="rejilla-2">
+				<label class="campo">
+					<span class="campo__etiqueta">Aptitud</span>
+					<input type="text" readonly
+						   th:value="${programacion.incumpleAptitud} ? 'No cumple la aptitud de la operación' : 'Cumple la aptitud'">
+				</label>
+				<label class="campo">
+					<span class="campo__etiqueta">Nivelación</span>
+					<input type="text" readonly
+						   th:value="${programacion.requeriaNivelacion} ? 'Requiere nivelación' : 'No requiere nivelación'">
+				</label>
+				<label class="campo">
+					<span class="campo__etiqueta">Emergencia</span>
+					<input type="text" readonly
+						   th:value="${programacion.esEmergencia} ? 'Sí, es una emergencia' : 'No es emergencia'">
+				</label>
+				<label class="campo" th:if="${programacion.esEmergencia}">
+					<span class="campo__etiqueta">Evento</span>
+					<input type="text" th:value="${programacion.referenciaEvento}" readonly>
+				</label>
+			</div>
+			<label class="campo" th:if="${programacion.motivoExcepcionCandidato != null}"
+				   style="margin-top: 1rem;">
+				<span class="campo__etiqueta">Motivo de la excepción</span>
+				<input type="text" th:value="${programacion.motivoExcepcionCandidato}" readonly>
+			</label>
+		</div>
+	</div>
+
+	<!-- ======== AJUSTE ======== -->
+	<div class="tarjeta tarjeta--decision">
+		<div class="tarjeta__cabecera">
+			<span class="sec-icono sec-icono--oro" aria-hidden="true"><i class="fas fa-sliders"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2>Ajuste de la propuesta</h2>
+				<p>Corrija las horas. El valor original queda intacto en la bitácora.</p>
+			</div>
+		</div>
+
+		<div class="tarjeta__cuerpo">
+
+			<!-- Aviso: el ajuste no sobrescribe lo original -->
+			<div class="alerta alerta--info">
+				<span class="alerta__icono"><i class="fas fa-lock"></i></span>
+				<div>
+					<strong>Esto no borra lo que propuso el coordinador</strong>
+					Se guarda el ajuste como un movimiento aparte con su motivo. Ambos quedan
+					en la bitácora de auditoría.
+				</div>
+			</div>
+
+			<!-- Motivo original del coordinador -->
+			<div class="bloque-form" style="margin-bottom: 1rem;">
+				<div class="bloque-form__cabecera">
+					<div class="bloque-form__icono"><i class="fas fa-comment-dots"></i></div>
+					<div>
+						<h3>Motivo del coordinador</h3>
+						<p>Lo que el proponente escribió al enviar. Solo lectura.</p>
+					</div>
+				</div>
+				<div class="bloque-form__cuerpo">
+					<div style="font-size: .875rem; color: var(--tinta-media); line-height: 1.6;"
+						 th:text="${programacion.motivo}">motivo</div>
+				</div>
+			</div>
+
+			<!-- Formulario de ajuste -->
+			<form th:action="@{/programaciones/{id}/ajustar(id=${programacion.id})}"
+				  th:object="${formulario}" method="post">
+
+				<!-- Bloque 1: nuevo tramo -->
+				<div class="bloque-form">
+					<div class="bloque-form__cabecera">
+						<div class="bloque-form__icono"><i class="fas fa-clock"></i></div>
+						<div>
+							<h3>Nuevo tramo</h3>
+							<p>Ajuste las horas de inicio y fin. Deben ser posteriores a la fecha de la propuesta.</p>
+						</div>
+					</div>
+					<div class="bloque-form__cuerpo">
+					<div class="rejilla-2">
+						<label class="campo">
+							<span class="campo__etiqueta">Inicio ajustado</span>
+							<input type="datetime-local" th:field="*{inicio}" th:errorclass="campo--error">
+							<span class="chips-horas" th:if="${!#lists.isEmpty(horariosRapidos)}"
+								  title="Horas guardadas en Turnos y horarios">
+								<button type="button" class="chip-hora" th:each="rapido : ${horariosRapidos}"
+										th:attr="data-hora=${#temporals.format(rapido.hora, 'HH:mm')}"
+										th:title="${rapido.etiqueta}" th:text="${rapido.etiqueta}">15:40</button>
+								<a class="chip-hora chip-hora--mas" th:href="@{/turnos}" target="_blank"
+								   rel="noopener" title="Agregar o quitar horas rápidas">+ Agregar</a>
+							</span>
+							<span class="campo__error" th:if="${#fields.hasErrors('inicio')}" th:errors="*{inicio}">
+								Error
+							</span>
+						</label>
+						<label class="campo">
+							<span class="campo__etiqueta">Fin ajustado</span>
+							<input type="datetime-local" th:field="*{fin}" th:errorclass="campo--error">
+							<span class="chips-horas" th:if="${!#lists.isEmpty(horariosRapidos)}"
+								  title="Horas guardadas en Turnos y horarios">
+								<button type="button" class="chip-hora" th:each="rapido : ${horariosRapidos}"
+										th:attr="data-hora=${#temporals.format(rapido.hora, 'HH:mm')}"
+										th:title="${rapido.etiqueta}" th:text="${rapido.etiqueta}">23:56</button>
+								<a class="chip-hora chip-hora--mas" th:href="@{/turnos}" target="_blank"
+								   rel="noopener" title="Agregar o quitar horas rápidas">+ Agregar</a>
+							</span>
+							<span class="campo__error" th:if="${#fields.hasErrors('fin')}" th:errors="*{fin}">
+								Error
+							</span>
+						</label>
+					</div>
+					</div>
+				</div>
+
+				<!-- Bloque 2: motivo del ajuste -->
+				<div class="bloque-form bloque-form--oro">
+					<div class="bloque-form__cabecera">
+						<div class="bloque-form__icono"><i class="fas fa-pen"></i></div>
+						<div>
+							<h3>Motivo del ajuste</h3>
+							<p>Es lo primero que se lee cuando alguien pregunta por qué cambió su horario. Sin esto el ajuste no se puede defender.</p>
+						</div>
+					</div>
+					<div class="bloque-form__cuerpo">
+						<label class="campo">
+							<span class="campo__etiqueta">Por qué se ajusta</span>
+							<textarea th:field="*{motivo}" rows="3" th:errorclass="campo--error"
+									  placeholder="Por qué se cambia lo que propuso el coordinador"></textarea>
+							<span class="campo__error" th:if="${#fields.hasErrors('motivo')}" th:errors="*{motivo}">
+								Error
+							</span>
+						</label>
+					</div>
+				</div>
+
+				<!-- Bloque 3: comentario opcional -->
+				<div class="bloque-form">
+					<div class="bloque-form__cabecera">
+						<div class="bloque-form__icono"><i class="fas fa-comment"></i></div>
+						<div>
+							<h3>Comentario para el personal</h3>
+							<p>Opcional. Se muestra al colaborador al notificarle el cambio.</p>
+						</div>
+					</div>
+					<div class="bloque-form__cuerpo">
+						<label class="campo">
+							<span class="campo__etiqueta">Comentario</span>
+							<input type="text" th:field="*{comentario}" th:errorclass="campo--error"
+								   placeholder="Opcional">
+							<span class="campo__error" th:if="${#fields.hasErrors('comentario')}" th:errors="*{comentario}">
+								Error
+							</span>
+						</label>
+					</div>
+				</div>
+
+				<div class="form-actions-bar">
+					<div class="form-actions-bar__inicio">
+						<a th:href="@{/programaciones/revision}" class="boton boton--fantasma">
+							<i class="fas fa-xmark"></i> Cancelar
+						</a>
+					</div>
+					<button type="submit" class="boton boton--primario">
+						<i class="fas fa-sliders"></i> Aprobar con ajuste
+					</button>
+				</div>
+
+			</form>
+
+		</div>
+	</div>
+
+	<script th:src="@{/js/chips-horas.js}" defer></script>
+
+</div>
+</body>
+
+</html>

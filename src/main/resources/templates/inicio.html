@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="es" th:replace="~{fragments/layout :: pagina('Inicio', 'inicio', ~{::contenido})}">
+
+<body>
+<div th:fragment="contenido" class="inicio">
+
+	<!--
+		Esta pantalla ya no trae su propio sistema de diseño. Antes definía
+		:root propio (que pisaba app.css globalmente mientras estaba abierta)
+		y una familia .corp-* completa. Ahora usa los componentes de app.css
+		(hero-inicio, tarjeta) y solo declara aquí lo que es propio de esta
+		página: el grid de indicadores.
+
+		En móvil:
+		- El hero se apila en una columna.
+		- Los indicadores pasan a una sola columna, con el mismo patrón visual
+		  que en escritorio.
+		- El botón de acción del hero se hace a todo el ancho.
+	-->
+	<style>
+		.inicio { animation: none; }
+
+		/* ---- Grid de indicadores ---- */
+		.inicio .kpis {
+			display: grid;
+			grid-template-columns: repeat(4, 1fr);
+			gap: 1.5rem;
+			margin-bottom: 1.75rem;
+		}
+		@media (max-width: 1200px) { .inicio .kpis { grid-template-columns: repeat(2, 1fr); } }
+		@media (max-width: 760px)  { .inicio .kpis { grid-template-columns: 1fr; gap: 1rem; } }
+
+		/* ---- Indicador ---- */
+		.inicio .kpi {
+			background: var(--superficie);
+			border: 1px solid var(--linea);
+			border-radius: 18px;
+			padding: 1.5rem 1.375rem;
+			position: relative;
+			overflow: hidden;
+			box-shadow: var(--sombra-2);
+			transition: transform .28s var(--curva), box-shadow .28s var(--curva), border-color .28s var(--curva);
+			animation: mdqSube .42s var(--curva) backwards;
+		}
+		.inicio .kpi:nth-child(1) { animation-delay: .04s; }
+		.inicio .kpi:nth-child(2) { animation-delay: .10s; }
+		.inicio .kpi:nth-child(3) { animation-delay: .16s; }
+		.inicio .kpi:nth-child(4) { animation-delay: .22s; }
+
+		.inicio .kpi::before {
+			content: '';
+			position: absolute;
+			top: 0; left: 0; right: 0;
+			height: 3px;
+			background: linear-gradient(90deg, var(--oro-500), var(--cian));
+			opacity: 0;
+			transition: opacity .28s var(--curva);
+		}
+		.inicio .kpi:hover {
+			transform: translateY(-2px);
+			box-shadow: var(--sombra-3);
+			border-color: rgba(240, 154, 54, .28);
+		}
+		.inicio .kpi:hover::before { opacity: 1; }
+
+		.inicio .kpi__rotulo {
+			font-size: .6875rem;
+			font-weight: 800;
+			color: var(--tinta-tenue);
+			text-transform: uppercase;
+			letter-spacing: .07em;
+			display: flex;
+			align-items: center;
+			gap: .5rem;
+			margin-bottom: .75rem;
+		}
+		.inicio .kpi__rotulo i { color: var(--cian); font-size: .8125rem; }
+
+		.inicio .kpi__valor {
+			font-size: 2rem;
+			font-weight: 800;
+			color: var(--marca-800);
+			line-height: 1.05;
+			letter-spacing: -.03em;
+			font-variant-numeric: tabular-nums;
+		}
+
+		.inicio .kpi__detalle {
+			font-size: .75rem;
+			color: var(--tinta-tenue);
+			margin-top: .5rem;
+			line-height: 1.5;
+		}
+
+		/* Indicador con pendiente: filo dorado visible siempre */
+		.inicio .kpi--alerta {
+			border-color: rgba(240, 154, 54, .45);
+			background: linear-gradient(180deg, #fffbf5, var(--superficie));
+		}
+		.inicio .kpi--alerta::before { opacity: 1; }
+		.inicio .kpi--alerta .kpi__valor { color: var(--oro-600); }
+
+		/* ---- Botón del hero ---- */
+		.inicio .hero-inicio__accion {
+			margin-top: 1rem;
+			display: inline-flex;
+			align-items: center;
+			gap: .5rem;
+			padding: .6875rem 1.125rem;
+			border-radius: 11px;
+			background: rgba(255, 255, 255, .1);
+			border: 1px solid rgba(255, 255, 255, .24);
+			color: #fff;
+			font-size: .8125rem;
+			font-weight: 700;
+			text-decoration: none;
+			transition: background .2s, border-color .2s;
+		}
+		.inicio .hero-inicio__accion:hover {
+			background: rgba(255, 255, 255, .18);
+			border-color: rgba(255, 255, 255, .4);
+			color: #fff;
+		}
+
+		@media (max-width: 760px) {
+			.inicio .kpi__valor { font-size: 1.75rem; }
+			.inicio .hero-inicio__accion { width: 100%; justify-content: center; }
+		}
+	</style>
+
+	<!-- ======== PORTADA ======== -->
+	<section class="hero-inicio">
+		<div class="hero-inicio__decoracion"><i class="fas fa-calendar-days"></i></div>
+		<div class="hero-inicio__contenido">
+			<span class="hero-inicio__etiqueta">
+				<i class="fas fa-circle-check"></i>
+				<span th:text="${principalActual.tieneAlcanceUniversal()} ? 'Alcance universal' : 'Alcance por área'">Alcance</span>
+			</span>
+			<h1>Panel de extendidos</h1>
+			<p th:if="${principalActual.tieneAlcanceUniversal()}">
+				Su rol tiene alcance universal: los números de abajo abarcan toda la planta.
+			</p>
+			<p th:unless="${principalActual.tieneAlcanceUniversal()}">
+				Estos números son solo de las áreas que tiene asignadas. Si algo falta, no es un
+				error de la pantalla: es el filtro de alcance funcionando.
+			</p>
+
+			<a th:href="@{/colaboradores}" class="hero-inicio__accion">
+				<i class="fas fa-users"></i> Ver colaboradores
+			</a>
+		</div>
+	</section>
+
+	<!-- ======== INDICADORES ======== -->
+	<div class="kpis">
+		<div class="kpi">
+			<div class="kpi__rotulo"><i class="fas fa-users"></i> Colaboradores</div>
+			<div class="kpi__valor" th:text="${totalColaboradores}">0</div>
+			<div class="kpi__detalle" th:text="${#lists.size(areas)} + ' área(s) en alcance'">0</div>
+		</div>
+
+		<div class="kpi" th:classappend="${porRevisar > 0} ? 'kpi--alerta' : ''">
+			<div class="kpi__rotulo"><i class="fas fa-hourglass-half"></i> Por revisar</div>
+			<div class="kpi__valor" th:text="${porRevisar}">0</div>
+			<div class="kpi__detalle">Enviadas o en revisión de TH</div>
+		</div>
+
+		<div class="kpi">
+			<div class="kpi__rotulo"><i class="fas fa-clock"></i> Horas programadas</div>
+			<div class="kpi__valor" th:text="${#numbers.formatDecimal(horas, 1, 'COMMA', 1, 'POINT')}">
+				0
+			</div>
+			<div class="kpi__detalle" th:text="${totalProgramaciones} + ' programacion(es)'">0</div>
+		</div>
+
+		<div class="kpi">
+			<div class="kpi__rotulo"><i class="fas fa-shield-halved"></i> Alcance</div>
+			<div class="kpi__valor" th:text="${principalActual.tieneAlcanceUniversal()} ? 'Total' : 'Parcial'">
+				—
+			</div>
+			<div class="kpi__detalle"
+				 th:text="${principalActual.tieneAlcanceUniversal()} ? 'Toda la planta' : 'Solo áreas asignadas'">
+				—
+			</div>
+		</div>
+	</div>
+
+</div>
+</body>
+
+</html>

@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="es" th:replace="~{fragments/layout :: pagina('Programaciones', 'programaciones', ~{::contenido})}">
+
+<body>
+<div th:fragment="contenido" class="progs">
+
+	<!--
+		Ronda 6: el botón "Asignar masivamente" se mudó a Proponer extendido
+		(programacion-form.html), donde vive el flujo del coordinador. Aquí
+		solo queda el filtro, que es lo que se viene a hacer en esta pantalla.
+	-->
+	<style>
+		.progs { animation: none; }
+		.progs .tarjeta { animation: mdqSube .42s var(--curva) .08s backwards; }
+		.progs .tarjeta--listado { border-top: 3px solid var(--marca-500); }
+		.progs .filtros .campo { flex: 1 1 14rem; }
+
+		.progs .persona {
+			display: flex;
+			align-items: center;
+			gap: .625rem;
+			min-width: 0;
+		}
+		.progs .inicial {
+			flex: none;
+			display: grid;
+			place-items: center;
+			width: 2.25rem;
+			height: 2.25rem;
+			border-radius: 50%;
+			background: linear-gradient(135deg, var(--marca-600), var(--marca-500));
+			color: #fff;
+			font-size: .8125rem;
+			font-weight: 800;
+			box-shadow: 0 2px 8px rgba(30, 58, 95, .25);
+			text-transform: uppercase;
+		}
+
+		.progs .tabla thead th.tabla__num { text-align: right; }
+
+		.progs .codigo-area {
+			display: block;
+			margin-top: .125rem;
+			font-size: .6875rem;
+			font-weight: 800;
+			letter-spacing: .05em;
+			color: var(--cian);
+		}
+
+		.progs .tabla--vacia td {
+			white-space: normal;
+			line-height: 1.7;
+			text-align: center;
+		}
+		.progs .tabla--vacia strong {
+			display: block;
+			margin-bottom: .25rem;
+			color: var(--tinta-media);
+		}
+
+		.progs .accion-fallo {
+			display: block;
+			margin-top: .25rem;
+			font-size: .75rem;
+			font-weight: 700;
+			color: var(--error-700);
+		}
+
+		.progs .form-cola {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: .375rem;
+		}
+		.progs .form-cola .cola-hora {
+			font-size: .8125rem;
+			font-variant-numeric: tabular-nums;
+			padding: .3rem .4rem;
+			border: 1px solid var(--linea);
+			border-radius: .5rem;
+			background: #fff;
+		}
+
+		@media (max-width: 768px) {
+			.progs .filtros .campo,
+			.progs .filtros__fin { width: 100%; min-width: 0; }
+			.progs .filtros__fin { margin-left: 0; }
+			.progs .filtros__fin .boton { flex: 1; }
+
+			.progs .tabla tbody tr { display: flex; flex-direction: column; }
+
+			.progs .tabla tbody td.celda-nombre {
+				order: -1;
+				display: block;
+				padding: .875rem .875rem .75rem;
+				text-align: left;
+				background: var(--marca-050);
+				border-bottom: 1px solid var(--linea);
+			}
+			.progs .tabla tbody td.celda-nombre::before { content: none; }
+			.progs .celda-nombre .persona { font-size: 1rem; }
+			.progs .celda-nombre .inicial { width: 2.5rem; height: 2.5rem; font-size: .9375rem; }
+
+			.progs .tabla tbody tr.tabla--vacia td {
+				display: block;
+				text-align: center;
+			}
+			.progs .tabla tbody tr.tabla--vacia td::before { content: none; }
+		}
+	</style>
+
+	<!-- ======== PORTADA ======== -->
+	<section class="hero-inicio">
+		<div class="hero-inicio__decoracion"><i class="fas fa-calendar-days"></i></div>
+		<div class="hero-inicio__contenido">
+			<span class="hero-inicio__etiqueta">
+				<i class="fas fa-list"></i> Extendidos y festivos
+			</span>
+			<h1>Programaciones de extendido</h1>
+			<p>
+				Extendidos, sábados, domingos y festivos de las áreas que tiene en alcance. Las
+				fechas mostradas son las efectivas: si Talento Humano ajustó una propuesta, se ve el
+				ajuste, y el valor original queda en la fila de abajo.
+			</p>
+		</div>
+	</section>
+
+	<!-- ======== FILTROS + TABLA ======== -->
+	<div class="tarjeta tarjeta--listado">
+
+		<div class="tarjeta__cabecera">
+			<span class="sec-icono sec-icono--azul" aria-hidden="true"><i class="fas fa-calendar-check"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2>Programaciones</h2>
+				<p>Extendidos, festivos y ajustes aplicados. Use los filtros para acotar el listado.</p>
+			</div>
+		</div>
+
+		<form class="filtros" th:action="@{/programaciones}" method="get">
+			<div class="campo">
+				<label class="campo__etiqueta" for="filtro-estado">Estado</label>
+				<select id="filtro-estado" name="estado">
+					<option value="">Todos</option>
+					<option th:each="estado : ${estados}" th:value="${estado.name()}" th:text="${estado}"
+							th:selected="${estado == estadoSeleccionado}">ESTADO</option>
+				</select>
+			</div>
+
+			<div class="campo campo--buscar">
+				<label class="campo__etiqueta" for="filtro-q">Buscar</label>
+				<input id="filtro-q" type="search" name="q" th:value="${busqueda}"
+					   placeholder="Nombre o documento">
+			</div>
+
+			<div class="campo">
+				<label class="campo__etiqueta" for="filtro-dia">Día</label>
+				<input id="filtro-dia" type="date" name="dia" th:value="${dia}">
+			</div>
+
+			<div class="filtros__fin">
+				<span class="etiqueta"
+					  th:with="conteo=${estadoSeleccionado != null ? porEstado[estadoSeleccionado] : totalElementos}"
+					  th:text="${conteo} + ' ' + (${estadoSeleccionado != null} ? 'en ese estado' : 'en total')">0 en total</span>
+				<a th:href="@{/programaciones}" class="boton boton--fantasma">
+					<i class="fas fa-eraser"></i> Limpiar
+				</a>
+				<button type="submit" class="boton">
+					<i class="fas fa-filter"></i> Filtrar
+				</button>
+			</div>
+		</form>
+
+		<div class="tabla-envoltura">
+			<table class="tabla">
+				<thead>
+				<tr>
+					<th>Colaborador</th>
+					<th>Tipo</th>
+					<th class="tabla__num">Inicio</th>
+					<th class="tabla__num">Fin</th>
+					<th class="tabla__num">Horas</th>
+					<th>Estado</th>
+					<th>Área</th>
+					<th>Acción</th>
+				</tr>
+				</thead>
+				<tbody>
+				<tr th:each="p : ${programaciones}">
+					<td class="celda-nombre" data-label="Colaborador">
+						<div class="persona">
+								<span class="inicial" aria-hidden="true"
+									  th:text="${#strings.toUpperCase(#strings.substring(p.colaboradorNombre, 0, 1))}">N</span>
+							<span>
+									<span class="tabla__principal" th:text="${p.colaboradorNombre}">Nombre</span>
+									<span class="tabla__secundario" th:text="${p.colaboradorDocumento}">CC</span>
+								</span>
+						</div>
+					</td>
+					<td data-label="Tipo">
+						<span th:text="${p.tipo}">EXTENDIDO</span>
+						<span class="etiqueta etiqueta--alerta etiqueta--chico"
+							  th:if="${p.esEmergencia}"
+							  th:title="${p.referenciaEvento != null ? 'Evento: ' + p.referenciaEvento : 'Emergencia sin evento'}">
+								emergencia
+							</span>
+						<span class="etiqueta etiqueta--alerta etiqueta--chico"
+							  th:if="${p.requeriaNivelacion}"
+							  title="Se eligió aun con la etiqueta de nivelación">
+								sin nivelar
+							</span>
+						<span class="etiqueta etiqueta--error etiqueta--chico"
+							  th:if="${p.incumpleAptitud}"
+							  th:title="${p.motivoExcepcionCandidato != null ? p.motivoExcepcionCandidato : 'Se eligió sin la aptitud de la operación'}">
+								sin aptitud
+							</span>
+					</td>
+					<td class="tabla__num" data-label="Inicio">
+						<span th:text="${#temporals.format(p.inicioEfectivo, 'dd/MM/yyyy HH:mm')}">fecha</span>
+						<span class="tabla__secundario" th:if="${p.fueAjustada}"
+							  th:text="'Propuesto: ' + ${#temporals.format(p.inicioProgramado, 'dd/MM/yyyy HH:mm')}">
+								propuesto
+							</span>
+					</td>
+					<td class="tabla__num" data-label="Fin"
+						th:text="${#temporals.format(p.finEfectivo, 'dd/MM/yyyy HH:mm')}">
+						fecha
+					</td>
+					<td class="tabla__num" data-label="Horas">
+							<span th:text="${#numbers.formatDecimal(p.horasEfectivas, 1, 'COMMA', 2, 'POINT')}">
+								0
+							</span>
+						<span class="tabla__secundario" th:if="${p.fueAjustada}"
+							  th:text="'Propuesto: ' + ${#numbers.formatDecimal(p.horasProgramadas, 1, 'COMMA', 2, 'POINT')}">
+								propuesto
+							</span>
+					</td>
+					<td data-label="Estado">
+							<span class="etiqueta"
+								  th:classappend="${p.estado == 'APROBADA' or p.estado == 'EJECUTADA' or p.estado == 'CERRADA'} ? 'etiqueta--ok'
+											: (${p.estado == 'RECHAZADA' or p.estado == 'CANCELADA'} ? 'etiqueta--error'
+												: (${p.estado == 'ENVIADA' or p.estado == 'EN_REVISION_TH'} ? 'etiqueta--alerta' : 'etiqueta--gris'))"
+								  th:text="${p.estado}">BORRADOR</span>
+					</td>
+					<td data-label="Área">
+						<span th:text="${p.areaNombre}">Área</span>
+						<span class="codigo-area" th:text="${p.areaCodigo}">OPE</span>
+					</td>
+					<td data-label="Acción">
+						<span class="accion-fallo"
+							  th:if="${errorNotificacionId != null and errorNotificacionId == p.id}"
+							  th:text="${error}">No se pudo notificar</span>
+
+						<span class="etiqueta etiqueta--ok"
+							  th:if="${p.estado == 'NOTIFICADA' or p.estado == 'EJECUTADA' or p.estado == 'CERRADA'}">
+							<i class="fas fa-check"></i> Notificado
+						</span>
+
+						<form th:if="${p.estado == 'APROBADA' or p.estado == 'AJUSTADA'}"
+							  sec:authorize="hasAnyRole('TALENTO_HUMANO','ADMIN')"
+							  th:action="@{/programaciones/{id}/notificar(id=${p.id})}" method="post"
+							  th:attr="data-confirm=|¿Notificar a ${p.colaboradorNombre}? El SMS queda en cola con el horario del turno.|"
+							  th:attrappend="data-confirm-ok='Sí, notificar'">
+							<input type="hidden" name="origen" value="listado">
+							<input type="hidden" name="q" th:if="${busqueda != null and !#strings.isEmpty(busqueda)}"
+								   th:value="${busqueda}">
+							<input type="hidden" name="dia" th:if="${dia != null}" th:value="${dia}">
+							<input type="hidden" name="pagina" th:if="${pagina > 0}" th:value="${pagina}">
+							<button type="submit" class="boton boton--primario boton--chico">
+								<i class="fas fa-paper-plane"></i> Notificar
+							</button>
+						</form>
+
+						<form th:if="${p.estado == 'APROBADA' or p.estado == 'AJUSTADA' or p.estado == 'NOTIFICADA' or p.estado == 'EJECUTADA'}"
+							  sec:authorize="hasAnyRole('COORD_OPERACIONES','COORD_AREA')"
+							  th:action="@{/programaciones/{id}/extender(id=${p.id})}" method="post"
+							  class="form-cola"
+							  th:attr="data-confirm=|¿Agregar la cola del turno de ${p.colaboradorNombre} hasta la hora del reloj? Por defecto queda hasta las ${#temporals.format(p.finEfectivo.plusHours(2), 'HH:mm')}.|"
+							  th:attrappend="data-confirm-ok='Sí, agregar'">
+							<input type="time" name="hasta" required class="cola-hora"
+								   th:value="${#temporals.format(p.finEfectivo.plusHours(2), 'HH:mm')}"
+								   aria-label="Hora de fin de la cola">
+							<button type="submit" class="boton boton--contorno boton--chico"
+									title="Agregar el tramo que sigue al turno, hasta la hora indicada">
+								<i class="fas fa-forward-step"></i> Cola
+							</button>
+						</form>
+					</td>
+				</tr>
+
+				<tr th:if="${#lists.isEmpty(programaciones)}" class="tabla--vacia">
+					<td colspan="8" data-label="Aviso">
+						<strong>No hay programaciones</strong>
+						<span th:if="${estadoSeleccionado != null}">Ninguna en estado</span>
+						<span th:unless="${estadoSeleccionado != null}">
+								No hay programaciones en las áreas de su alcance.
+							</span>
+					</td>
+				</tr>
+				</tbody>
+			</table>
+		</div>
+
+		<div class="tarjeta__pie paginacion">
+			<span th:text="${#lists.size(programaciones)} + ' programacion(es) en pantalla'">0</span>
+
+			<nav class="paginacion__navegacion" aria-label="Páginas del listado">
+				<a class="boton boton--chico boton--fantasma" th:if="${hayAnterior}"
+				   th:href="@{/programaciones(pagina=${pagina - 1}, estado=${estadoSeleccionado}, q=${busqueda}, dia=${dia})}">
+					<i class="fas fa-angle-left"></i> Anterior
+				</a>
+				<span class="paginacion__actual">
+					Página <strong th:text="${pagina + 1}">1</strong> de
+					<strong th:text="${totalPaginas}">1</strong>
+				</span>
+				<a class="boton boton--chico boton--fantasma" th:if="${haySiguiente}"
+				   th:href="@{/programaciones(pagina=${pagina + 1}, estado=${estadoSeleccionado}, q=${busqueda}, dia=${dia})}">
+					Siguiente <i class="fas fa-angle-right"></i>
+				</a>
+			</nav>
+		</div>
+	</div>
+
+</div>
+</body>
+
+</html>

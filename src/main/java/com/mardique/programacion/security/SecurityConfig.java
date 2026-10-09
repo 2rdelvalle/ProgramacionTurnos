@@ -1,0 +1,65 @@
+package com.mardique.programacion.security;
+
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+
+@Configuration
+@EnableMethodSecurity
+public class SecurityConfig {
+
+	@Bean
+	public PasswordEncoder passwordEncoder() {
+		return new BCryptPasswordEncoder();
+	}
+
+	@Bean
+	public SecurityFilterChain filtroDeSeguridad(HttpSecurity http) throws Exception {
+
+		// Handler plano: para Thymeleaf server-side es el más estable.
+		// Con el Xor por defecto hay que sincronizar bien la cookie y el
+		// input hidden; con el plano, lo que se pinta es lo que se valida.
+		CsrfTokenRequestAttributeHandler csrfHandler = new CsrfTokenRequestAttributeHandler();
+
+		http
+				.authorizeHttpRequests(pedidos -> pedidos
+						.requestMatchers("/login", "/css/**", "/js/**", "/vendor/**", "/images/**",
+								"/favicon.ico", "/error", "/403")
+						.permitAll()
+						.anyRequest().authenticated())
+
+				// Token CSRF en cookie XSRF-TOKEN (no usa HttpSession, así
+				// que el render de /login tras el logout ya no intenta crear
+				// una sesión sobre una respuesta comprometida).
+				.csrf(csrf -> csrf
+						.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+						.csrfTokenRequestHandler(csrfHandler))
+
+				.formLogin(acceso -> acceso
+						.loginPage("/login")
+						.defaultSuccessUrl("/", true)
+						.permitAll())
+
+				.logout(salida -> salida
+						.logoutUrl("/logout")
+						.logoutSuccessHandler((req, res, auth) -> {
+							res.setStatus(HttpServletResponse.SC_FOUND);
+							res.setHeader("Location", req.getContextPath() + "/login?salir");
+						})
+						.invalidateHttpSession(true)
+						.clearAuthentication(true)
+						.deleteCookies("JSESSIONID")
+						.permitAll())
+
+				.exceptionHandling(errores -> errores.accessDeniedPage("/403"));
+
+		return http.build();
+	}
+}

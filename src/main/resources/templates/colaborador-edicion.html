@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="es" th:replace="~{fragments/layout :: pagina('Gestionar colaborador', 'colaboradores', ~{::contenido})}">
+
+<body>
+<div th:fragment="contenido" class="colab-edit">
+
+	<!--
+		Esta pantalla usa los componentes de app.css (hero-inicio, tarjeta,
+		tabla, boton, campo, detalle) más los bloques del sistema visual:
+		panel-identidad, bloque-form, form-actions-bar, sec-icono.
+
+		Colores por función:
+		- Información del colaborador → verde (persona).
+		- Salario → oro (registro sensible, se guarda por vigencia).
+		- Aptitudes y habilitaciones → cian (configuración).
+
+		Estructura:
+		- Hero sobrio con el propósito de la pantalla.
+		- panel-identidad con avatar grande + nombre + documento.
+		- Tarjeta "Información" con 3 bloques temáticos.
+		- Tarjeta "Salario" plegada.
+		- Tarjeta "Aptitudes" plegada con bloque-form + tabla.
+
+		En móvil:
+		- El hero se apila en una columna.
+		- El panel de identidad pasa a una columna.
+		- Las rejillas internas pasan a una sola columna.
+		- La tabla de aptitudes se convierte en tarjetas.
+		- Los botones al pie se apilan al 100%.
+		- Los inputs miden 16px para que iOS no haga zoom al enfocar.
+	-->
+	<style>
+		.colab-edit { animation: none; }
+		.colab-edit .tarjeta { animation: mdqSube .42s var(--curva) .08s backwards; }
+
+		/* Acentos por función */
+		.colab-edit .tarjeta--persona { border-top: 3px solid var(--ok-700); }
+		.colab-edit .tarjeta--salario { border-top: 3px solid var(--oro-600); }
+		.colab-edit .tarjeta--config  { border-top: 3px solid #0369a1; }
+
+		/* ---- Panel de identidad ---- */
+		.colab-edit .panel-identidad { margin-bottom: 1.5rem; }
+		.colab-edit .panel-identidad__avatar { font-size: 1.375rem; }
+
+		/* ---- Rejillas internas de los bloques ---- */
+		.colab-edit .rejilla-2 {
+			display: grid;
+			grid-template-columns: repeat(2, 1fr);
+			gap: 1rem 1.125rem;
+		}
+		.colab-edit .rejilla-4 {
+			display: grid;
+			grid-template-columns: repeat(4, 1fr);
+			gap: 1rem;
+			align-items: end;
+		}
+
+		/* ---- Casilla de activo ---- */
+		.colab-edit .check {
+			display: flex;
+			align-items: center;
+			gap: .625rem;
+			padding: .8125rem 1rem;
+			border: 1.5px solid var(--linea-fuerte);
+			border-radius: var(--radio-mini);
+			background: var(--superficie);
+			cursor: pointer;
+			transition: border-color .2s ease, background .2s ease;
+			font-size: .875rem;
+			font-weight: 700;
+			color: var(--tinta);
+		}
+		.colab-edit .check:hover { border-color: var(--oro-500); background: #fffbf5; }
+		.colab-edit .check input {
+			width: 1.125rem;
+			height: 1.125rem;
+			accent-color: var(--oro-600);
+			flex: none;
+			cursor: pointer;
+		}
+
+		/* ---- Formulario en línea dentro de la tabla ---- */
+		.colab-edit .form-linea { display: inline-flex; margin: 0; }
+
+		/* ---- Aviso de lista vacía ---- */
+		.colab-edit .tabla--vacia td {
+			white-space: normal;
+			line-height: 1.7;
+			text-align: center;
+		}
+		.colab-edit .tabla--vacia strong { color: var(--tinta-media); }
+
+		/* Anular el margin-bottom de los campos dentro del cuerpo de un bloque */
+		.colab-edit .bloque-form__cuerpo .campo { margin-bottom: 0; }
+
+		/* =================================================================
+		   Móvil
+		   ================================================================= */
+		@media (max-width: 900px) {
+			.colab-edit .rejilla-4 { grid-template-columns: 1fr 1fr; }
+		}
+
+		@media (max-width: 768px) {
+			.colab-edit .rejilla-2,
+			.colab-edit .rejilla-4 { grid-template-columns: 1fr; }
+
+			.colab-edit .campo input,
+			.colab-edit .campo select,
+			.colab-edit .campo textarea { font-size: 16px; }
+
+			.colab-edit .panel-identidad { padding: 1rem; }
+			.colab-edit .panel-identidad__avatar {
+				width: 2.75rem;
+				height: 2.75rem;
+				font-size: 1rem;
+				border-radius: 13px;
+			}
+
+			.colab-edit .tabla tbody tr { display: flex; flex-direction: column; }
+
+			.colab-edit .tabla tbody td.celda-nombre {
+				order: -1;
+				display: block;
+				padding: .875rem .875rem .75rem;
+				text-align: left;
+				background: var(--marca-050);
+				border-bottom: 1px solid var(--linea);
+			}
+			.colab-edit .tabla tbody td.celda-nombre::before { content: none; }
+			.colab-edit .tabla tbody td.celda-nombre .tabla__principal { font-size: 1rem; }
+
+			.colab-edit .tabla tbody td.celda-accion {
+				order: 1;
+				display: block;
+				padding: .875rem;
+				text-align: left;
+				background: #fafcff;
+			}
+			.colab-edit .tabla tbody td.celda-accion::before {
+				display: block;
+				margin-bottom: .625rem;
+			}
+			.colab-edit .form-linea,
+			.colab-edit .form-linea .boton { width: 100%; }
+			.colab-edit .form-linea .boton { justify-content: center; }
+
+			.colab-edit .tabla tbody tr.tabla--vacia td { display: block; text-align: center; }
+			.colab-edit .tabla tbody tr.tabla--vacia td::before { content: none; }
+
+			.colab-edit .form-actions-bar {
+				flex-direction: column-reverse;
+				align-items: stretch;
+			}
+			.colab-edit .form-actions-bar .boton { width: 100%; justify-content: center; }
+			.colab-edit .form-actions-bar__inicio { margin-right: 0; }
+		}
+
+		@media (max-width: 480px) {
+			.colab-edit .tarjeta__cabecera h2 { font-size: 1.0625rem; }
+		}
+	</style>
+
+	<!-- ======== PORTADA ======== -->
+	<section class="hero-inicio">
+		<div class="hero-inicio__decoracion"><i class="fas fa-user-gear"></i></div>
+		<div class="hero-inicio__contenido">
+			<span class="hero-inicio__etiqueta">
+				<i class="fas fa-id-badge"></i> Gestión de colaborador
+			</span>
+			<h1>Editar perfil</h1>
+			<p>
+				Actualice los datos personales, registre el salario vigente y administre
+				las aptitudes y habilitaciones del colaborador.
+			</p>
+		</div>
+	</section>
+
+	<!-- ======== PANEL DE IDENTIDAD ======== -->
+	<section class="panel-identidad">
+		<div class="panel-identidad__marca">
+			<div class="panel-identidad__avatar" aria-hidden="true"
+				 th:text="${#strings.toUpperCase(#strings.substring(gestion.nombreCompleto(), 0, 1))}">N</div>
+			<div class="panel-identidad__info">
+				<h3 th:text="${gestion.nombreCompleto()}">Nombre del colaborador</h3>
+				<p th:text="'Documento ' + ${gestion.documento}">Documento</p>
+				<div class="panel-identidad__etiquetas">
+					<span class="etiqueta etiqueta--info">
+						<i class="fas fa-hashtag"></i>
+						<span th:text="'Colaborador ' + ${gestion.id}">ID</span>
+					</span>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<!-- ======== INFORMACIÓN ======== -->
+	<div class="tarjeta tarjeta--persona">
+		<div class="tarjeta__cabecera">
+			<span class="sec-icono sec-icono--verde" aria-hidden="true"><i class="fas fa-address-card"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2>Información del colaborador</h2>
+				<p>Estos datos se usan para seleccionar personal, coordinar transporte y enviar confirmaciones.</p>
+			</div>
+		</div>
+
+		<div class="tarjeta__cuerpo">
+			<form th:action="@{/colaboradores/{id}(id=${gestion.id})}" th:object="${formulario}" method="post">
+
+				<!-- Bloque 1: datos personales -->
+				<div class="bloque-form">
+					<div class="bloque-form__cabecera">
+						<div class="bloque-form__icono"><i class="fas fa-user"></i></div>
+						<div>
+							<h3>Datos personales</h3>
+							<p>Identificación y nombres legales que aparecen en el acta.</p>
+						</div>
+					</div>
+					<div class="bloque-form__cuerpo">
+						<div class="rejilla-2">
+							<label class="campo">
+								<span class="campo__etiqueta">Documento</span>
+								<input type="text" th:field="*{documento}" th:errorclass="campo--error" required>
+								<span class="campo__error" th:errors="*{documento}"></span>
+							</label>
+							<label class="campo">
+								<span class="campo__etiqueta">Nombres</span>
+								<input type="text" th:field="*{nombres}" th:errorclass="campo--error" required>
+								<span class="campo__error" th:errors="*{nombres}"></span>
+							</label>
+							<label class="campo">
+								<span class="campo__etiqueta">Apellidos</span>
+								<input type="text" th:field="*{apellidos}" th:errorclass="campo--error" required>
+								<span class="campo__error" th:errors="*{apellidos}"></span>
+							</label>
+							<label class="campo">
+								<span class="campo__etiqueta">Fecha de ingreso</span>
+								<input type="date" th:field="*{fechaIngreso}">
+							</label>
+						</div>
+					</div>
+				</div>
+
+				<!-- Bloque 2: contacto y ubicación -->
+				<div class="bloque-form">
+					<div class="bloque-form__cabecera">
+						<div class="bloque-form__icono"><i class="fas fa-phone"></i></div>
+						<div>
+							<h3>Contacto y ubicación</h3>
+							<p>Cómo ubicar al colaborador para coordinar turnos y transporte.</p>
+						</div>
+					</div>
+					<div class="bloque-form__cuerpo">
+						<div class="rejilla-2">
+							<label class="campo">
+								<span class="campo__etiqueta">Celular</span>
+								<input type="tel" th:field="*{celular}" placeholder="Para confirmaciones SMS">
+								<span class="campo__ayuda">Dato personal protegido; no se muestra a coordinadores.</span>
+							</label>
+							<label class="campo">
+								<span class="campo__etiqueta">Lugar de residencia</span>
+								<input type="text" th:field="*{lugarResidencia}" placeholder="Barrio, municipio o zona">
+							</label>
+							<label class="campo">
+								<span class="campo__etiqueta">Ubicación / dirección</span>
+								<input type="text" th:field="*{ubicacionResidencia}" placeholder="Dirección o referencia de recogida">
+							</label>
+						</div>
+					</div>
+				</div>
+
+				<!-- Bloque 3: asignación -->
+				<div class="bloque-form">
+					<div class="bloque-form__cabecera">
+						<div class="bloque-form__icono"><i class="fas fa-briefcase"></i></div>
+						<div>
+							<h3>Asignación</h3>
+							<p>Área, cargo y turno para el que está habilitado el colaborador.</p>
+						</div>
+					</div>
+					<div class="bloque-form__cuerpo">
+						<div class="rejilla-2">
+							<label class="campo">
+								<span class="campo__etiqueta">Área</span>
+								<select th:field="*{areaId}" required>
+									<option th:each="area : ${gestion.areas}" th:value="${area.id}" th:text="${area.nombre}">Área</option>
+								</select>
+							</label>
+							<label class="campo">
+								<span class="campo__etiqueta">Cargo</span>
+								<select th:field="*{cargoId}" required>
+									<option th:each="cargo : ${gestion.cargos}" th:value="${cargo.id}" th:text="${cargo.nombre}">Cargo</option>
+								</select>
+							</label>
+							<label class="campo">
+								<span class="campo__etiqueta">Turno</span>
+								<select th:field="*{turnoId}">
+									<option value="">Sin turno</option>
+									<option th:each="turno : ${gestion.turnos}" th:value="${turno.id}" th:text="${turno.nombre}">Turno</option>
+								</select>
+							</label>
+						</div>
+
+						<label class="check">
+							<input type="checkbox" th:field="*{activo}">
+							<span>Colaborador activo para programación</span>
+						</label>
+					</div>
+				</div>
+
+				<!-- Pie del formulario -->
+				<div class="form-actions-bar">
+					<div class="form-actions-bar__inicio">
+						<a th:href="@{/colaboradores}" class="boton boton--fantasma">
+							<i class="fas fa-arrow-left"></i> Volver
+						</a>
+					</div>
+					<button type="submit" class="boton boton--primario">
+						<i class="fas fa-floppy-disk"></i> Guardar perfil
+					</button>
+				</div>
+
+			</form>
+		</div>
+	</div>
+
+	<!-- ======== SALARIO ======== -->
+	<!--
+		Tarjeta aparte con su propio formulario: guardarla no debe enviar los
+		datos personales junto con el sueldo. El valor actual se muestra arriba
+		para que no haya que adivinar si se está reemplazando un registro o
+		creando el primero.
+
+		Llegó a ser un menú desplegable porque casi nunca se toca: al abrir la
+		ficha solo interesaba el perfil, y dos tarjetas más empujaban la tabla
+		de aptitudes fuera de pantalla.
+	-->
+	<details class="tarjeta detalle tarjeta--salario">
+		<summary class="tarjeta__cabecera detalle__cabecera">
+			<span class="sec-icono sec-icono--oro" aria-hidden="true"><i class="fas fa-money-bill-wave"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2>Salario</h2>
+				<p>Se guarda por vigencia: el valor nuevo sustituye al anterior desde la fecha que indique.</p>
+			</div>
+			<span class="detalle__flecha" aria-hidden="true"><i class="fas fa-chevron-down"></i></span>
+		</summary>
+
+		<div class="tarjeta__cuerpo">
+			<form th:action="@{/colaboradores/{id}/salario(id=${gestion.id})}" method="post">
+				<div class="bloque-form">
+					<div class="bloque-form__cabecera">
+						<div class="bloque-form__icono"><i class="fas fa-money-bill-wave"></i></div>
+						<div>
+							<h3>Salario vigente</h3>
+							<p th:if="${salarioActual != null}">
+								Actual:
+								<strong th:text="'$' + ${#numbers.formatDecimal(salarioActual.salarioBase, 1, 'COMMA', 0, 'POINT')}">$0</strong>
+								desde <span th:text="${#temporals.format(salarioActual.vigenciaDesde, 'dd/MM/yyyy')}">fecha</span>.
+							</p>
+							<p th:unless="${salarioActual != null}">
+								Todavía no hay salario registrado para este colaborador.
+							</p>
+						</div>
+					</div>
+					<div class="bloque-form__cuerpo">
+						<div class="rejilla-2">
+							<label class="campo">
+								<span class="campo__etiqueta">Salario base</span>
+								<input type="number" name="salarioBase" min="0" step="0.01" required
+									   th:value="${salarioActual != null ? salarioActual.salarioBase : ''}"
+									   placeholder="Valor mensual">
+							</label>
+							<label class="campo">
+								<span class="campo__etiqueta">Vigente desde</span>
+								<input type="date" name="vigenciaDesde" required
+									   th:value="${salarioActual != null ? salarioActual.vigenciaDesde : ''}">
+							</label>
+						</div>
+					</div>
+				</div>
+
+				<div class="form-actions-bar">
+					<div class="form-actions-bar__inicio">
+						<a th:href="@{/colaboradores}" class="boton boton--fantasma">
+							<i class="fas fa-arrow-left"></i> Volver
+						</a>
+					</div>
+					<button type="submit" class="boton boton--primario">
+						<i class="fas fa-floppy-disk"></i> Guardar salario
+					</button>
+				</div>
+			</form>
+		</div>
+	</details>
+
+	<!-- ======== APTITUDES ======== -->
+	<!--
+		Igual que el salario: un desplegable. La tabla de aptitudes es lo que
+		más crece y no tiene sentido tenerla abierta cada vez que se entra a
+		corregir un teléfono.
+	-->
+	<details class="tarjeta detalle tarjeta--config">
+		<summary class="tarjeta__cabecera detalle__cabecera">
+			<span class="sec-icono sec-icono--cian" aria-hidden="true"><i class="fas fa-certificate"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2>Aptitudes y habilitaciones</h2>
+				<p>Defina qué operaciones puede realizar y durante qué periodo.</p>
+			</div>
+			<span class="detalle__flecha" aria-hidden="true"><i class="fas fa-chevron-down"></i></span>
+		</summary>
+
+		<div class="tarjeta__cuerpo">
+
+			<form th:action="@{/colaboradores/{id}/aptitudes(id=${gestion.id})}" method="post">
+				<div class="bloque-form">
+					<div class="bloque-form__cabecera">
+						<div class="bloque-form__icono"><i class="fas fa-plus"></i></div>
+						<div>
+							<h3>Agregar nueva aptitud</h3>
+							<p>La vigencia «Hasta» es opcional: sin fecha, la aptitud no vence.</p>
+						</div>
+					</div>
+					<div class="bloque-form__cuerpo">
+						<div class="rejilla-4">
+							<label class="campo">
+								<span class="campo__etiqueta">Aptitud</span>
+								<select name="habilitacionId" required>
+									<option value="">Seleccione</option>
+									<option th:each="aptitud : ${gestion.disponibles}" th:value="${aptitud.id}"
+											th:text="${aptitud.nombre}">Aptitud</option>
+								</select>
+							</label>
+							<label class="campo">
+								<span class="campo__etiqueta">Desde</span>
+								<input type="date" name="vigenteDesde" required>
+							</label>
+							<label class="campo">
+								<span class="campo__etiqueta">Hasta</span>
+								<input type="date" name="vigenteHasta">
+							</label>
+							<div class="campo">
+								<button type="submit" class="boton boton--primario boton--bloque">
+									<i class="fas fa-plus"></i> Agregar
+								</button>
+							</div>
+						</div>
+					</div>
+				</div>
+			</form>
+
+			<div class="tabla-envoltura" style="margin-top: 1rem;">
+				<table class="tabla">
+					<thead>
+					<tr>
+						<th>Aptitud</th>
+						<th>Desde</th>
+						<th>Hasta</th>
+						<th>Acción</th>
+					</tr>
+					</thead>
+					<tbody>
+					<tr th:each="aptitud : ${gestion.aptitudes}">
+						<td class="celda-nombre" data-label="Aptitud">
+							<span class="tabla__principal" th:text="${aptitud.nombre}">Aptitud</span>
+						</td>
+						<td data-label="Desde" th:text="${aptitud.vigenteDesde}">2026-01-01</td>
+						<td data-label="Hasta" th:text="${aptitud.vigenteHasta ?: 'Sin vencimiento'}">Sin vencimiento</td>
+						<td class="celda-accion" data-label="Acción">
+							<form th:action="@{/colaboradores/{id}/aptitudes/{asignacionId}/retirar(id=${gestion.id}, asignacionId=${aptitud.id})}"
+								  method="post" class="form-linea">
+								<button type="submit" class="boton boton--peligro boton--chico">
+									<i class="fas fa-trash-can"></i> Retirar
+								</button>
+							</form>
+						</td>
+					</tr>
+					<tr th:if="${#lists.isEmpty(gestion.aptitudes)}" class="tabla--vacia">
+						<td colspan="4" data-label="Aviso">
+							<strong>Sin aptitudes registradas</strong><br>
+							Agregue la primera con el formulario de arriba.
+						</td>
+					</tr>
+					</tbody>
+				</table>
+			</div>
+
+		</div>
+	</details>
+
+</div>
+</body>
+
+</html>

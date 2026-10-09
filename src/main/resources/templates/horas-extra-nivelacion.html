@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es" th:replace="~{fragments/layout :: pagina('Nivelación', 'horas-nivelacion', ~{::contenido})}">
+<body>
+<div th:fragment="contenido" class="he-niv">
+
+	<!--
+		El supuesto sueldo de la quincena: salario base + valor de las horas
+		extra ejecutadas. No es nómina — no paga ni modifica nada — y comparte
+		los componentes de app.css con el acumulado (hero, tarjeta, filtros,
+		tabla, etiqueta).
+
+		La cifra más ancha es el supuesto sueldo, al final, después de ver el
+		salario y las horas que lo forman. En móvil la tabla se convierte en
+		una tarjeta por colaborador, igual que en el acumulado.
+	-->
+	<style>
+		.he-niv { animation: none; }
+		.he-niv .tarjeta { animation: mdqSube .42s var(--curva) .08s backwards; }
+
+		/* Acento verde: es una cifra de cierre, no un listado de control */
+		.he-niv .tarjeta--nivelacion { border-top: 3px solid var(--ok-700, #15803d); }
+
+		.he-niv .filtros .campo { flex: 1 1 12rem; }
+
+		/* Persona: inicial + nombre, como en el acumulado */
+		.he-niv .persona { display: flex; align-items: center; gap: .625rem; min-width: 0; }
+		.he-niv .inicial {
+			flex: none;
+			display: grid;
+			place-items: center;
+			width: 2.25rem;
+			height: 2.25rem;
+			border-radius: 50%;
+			background: linear-gradient(135deg, var(--marca-600), var(--marca-500));
+			color: #fff;
+			font-size: .8125rem;
+			font-weight: 800;
+			box-shadow: 0 2px 8px rgba(30, 58, 95, .25);
+		}
+		.he-niv .persona__detalle {
+			display: block;
+			font-size: .75rem;
+			color: var(--tinta-media);
+			margin-top: .125rem;
+		}
+
+		.he-niv .tabla thead th.tabla__num { text-align: right; }
+		.he-niv .cifra { color: var(--marca-600); font-weight: 800; }
+		.he-niv .cifra--sueldo { color: var(--ok-700, #15803d); }
+
+		.he-niv .tabla--vacia td { white-space: normal; line-height: 1.7; text-align: center; }
+		.he-niv .tabla--vacia strong { color: var(--tinta-media); }
+
+		.he-niv .boton--excel i { margin-right: .375rem; }
+
+		/* Móvil: una tarjeta por colaborador */
+		@media (max-width: 768px) {
+			.he-niv .tabla tbody tr { display: flex; flex-direction: column; }
+
+			.he-niv .tabla tbody td.celda-nombre {
+				order: -1;
+				display: block;
+				padding: .875rem .875rem .75rem;
+				text-align: left;
+				background: var(--marca-050);
+				border-bottom: 1px solid var(--linea);
+			}
+			.he-niv .tabla tbody td.celda-nombre::before { content: none; }
+			.he-niv .celda-nombre .persona { font-size: 1rem; }
+			.he-niv .celda-nombre .inicial { width: 2.5rem; height: 2.5rem; font-size: .9375rem; }
+
+			.he-niv .tabla tbody tr.tabla--vacia td { display: block; text-align: center; }
+			.he-niv .tabla tbody tr.tabla--vacia td::before { content: none; }
+		}
+	</style>
+
+	<!-- ======== PORTADA ======== -->
+	<section class="hero-inicio">
+		<div class="hero-inicio__decoracion"><i class="fas fa-balance-scale"></i></div>
+		<div class="hero-inicio__contenido">
+			<span class="hero-inicio__etiqueta">
+				<i class="fas fa-balance-scale"></i> Supuesto sueldo con horas extra
+			</span>
+			<h1>Nivelación de horas extra</h1>
+			<p>Salario base, horas de la quincena y su valor. Solo informa para nivelar en teoría: no modifica nada.</p>
+		</div>
+	</section>
+
+	<!-- ======== FILTROS + TABLA ======== -->
+	<div class="tarjeta tarjeta--nivelacion">
+
+		<div class="tarjeta__cabecera">
+			<span class="sec-icono sec-icono--azul" aria-hidden="true"><i class="fas fa-scale-balanced"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2 th:text="${etiqueta}">1a quincena de octubre de 2026</h2>
+				<p>Quien trabajó extra en la quincena, con su sueldo supuesto y la marca de nivelación.</p>
+			</div>
+		</div>
+
+		<form class="filtros" th:action="@{/horas-extra/nivelacion}" method="get">
+			<div class="campo">
+				<label class="campo__etiqueta" for="filtro-mes">Mes</label>
+				<input id="filtro-mes" type="month" name="mes" th:value="${periodo}" required>
+			</div>
+			<div class="campo">
+				<label class="campo__etiqueta" for="filtro-quincena">Quincena</label>
+				<select id="filtro-quincena" name="quincena">
+					<option value="1" th:selected="${quincena == 1}">1a (día 1 al 15)</option>
+					<option value="2" th:selected="${quincena == 2}">2a (día 16 al fin de mes)</option>
+				</select>
+			</div>
+
+			<div class="filtros__fin">
+				<button type="submit" class="boton">
+					<i class="fas fa-filter"></i> Consultar
+				</button>
+				<a class="boton boton--excel"
+				   th:href="@{/horas-extra/nivelacion/exportar(mes=${periodo}, quincena=${quincena})}">
+					<i class="fas fa-file-excel"></i> Exportar Excel
+				</a>
+			</div>
+		</form>
+
+		<div class="tabla-envoltura">
+			<table class="tabla">
+				<thead>
+				<tr>
+					<th>Colaborador</th>
+					<th class="tabla__num">Salario base</th>
+					<th class="tabla__num">Horas extra</th>
+					<th class="tabla__num">Valor h. extra</th>
+					<th class="tabla__num">Supuesto sueldo</th>
+					<th>Nivelación</th>
+					<th>Detalle</th>
+				</tr>
+				</thead>
+				<tbody>
+				<tr th:each="fila : ${filas}">
+					<td class="celda-nombre" data-label="Colaborador">
+						<div class="persona">
+								<span class="inicial" aria-hidden="true"
+									  th:text="${#strings.toUpperCase(#strings.substring(fila.nombreCompleto, 0, 1))}">N</span>
+							<span>
+								<span class="tabla__principal" th:text="${fila.nombreCompleto}">Nombre</span>
+								<small class="persona__detalle"
+									   th:unless="${#strings.isEmpty(fila.desgloseHoras())}"
+									   th:text="${fila.desgloseHoras()}">6.00 diurnas · 2.00 nocturnas</small>
+							</span>
+						</div>
+					</td>
+					<td class="tabla__num" data-label="Salario base">
+						<strong th:if="${fila.salarioBase != null}"
+								th:text="'$' + ${#numbers.formatDecimal(fila.salarioBase, 1, 'COMMA', 0, 'POINT')}">$0</strong>
+						<span class="sin-registro" th:unless="${fila.salarioBase != null}">Sin registro</span>
+					</td>
+					<td class="tabla__num cifra" data-label="Horas extra"
+						th:text="${#numbers.formatDecimal(fila.horasEjecutadas, 1, 'COMMA', 2, 'POINT')}">0.00</td>
+					<td class="tabla__num" data-label="Valor h. extra">
+						<span th:if="${fila.valorHorasExtra != null}"
+							  th:text="'$' + ${#numbers.formatDecimal(fila.valorHorasExtra, 1, 'COMMA', 2, 'POINT')}">$0.00</span>
+						<span class="sin-registro" th:unless="${fila.valorHorasExtra != null}">Sin parámetros</span>
+					</td>
+					<td class="tabla__num" data-label="Supuesto sueldo">
+						<strong class="cifra cifra--sueldo" th:if="${fila.supuestoSueldo != null}"
+								th:text="'$' + ${#numbers.formatDecimal(fila.supuestoSueldo, 1, 'COMMA', 2, 'POINT')}">$0.00</strong>
+						<span class="sin-registro" th:unless="${fila.supuestoSueldo != null}">—</span>
+					</td>
+					<td data-label="Nivelación">
+							<span class="etiqueta"
+								  th:classappend="${fila.requiereNivelacion} ? 'etiqueta--alerta' : 'etiqueta--ok'"
+								  th:text="${fila.requiereNivelacion} ? 'Requiere nivelación' : 'En rango'">En rango</span>
+					</td>
+					<td data-label="Detalle">
+						<a class="boton boton--chico boton--contorno"
+						   th:href="@{/horas-extra/perfil/{id}(id=${fila.colaboradorId})}">
+							<i class="fas fa-id-badge"></i> Más detalle
+						</a>
+					</td>
+				</tr>
+
+				<tr th:if="${#lists.isEmpty(filas)}" class="tabla--vacia">
+					<td colspan="7" data-label="Aviso">
+						<strong>Sin horas en la quincena</strong><br>
+						<span th:text="${aviso}">
+							No hay horas ejecutadas en la quincena seleccionada.
+						</span>
+					</td>
+				</tr>
+				</tbody>
+			</table>
+		</div>
+	</div>
+
+</div>
+</body>
+</html>

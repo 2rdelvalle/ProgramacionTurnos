@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="es" th:replace="~{fragments/layout :: pagina('Asignar masivamente', 'programaciones', ~{::contenido})}">
+<body>
+<div th:fragment="contenido" class="masiva">
+
+	<!--
+		Asignación masiva: varias personas, un solo tramo.
+
+		Dos formularios y ninguna anidación. Uno de filtros (GET a esta misma
+		pantalla, F5 inocuo) y el de envío (GET a /programaciones/nueva con
+		masivo=1 e ids), donde los checkbox viajan colgados por el atributo
+		form. El resultado no guarda nada: deja las fichas rellenas en el
+		formulario de propuesta.
+
+		Ronda 6: el área también se congela cuando el usuario solo tiene una.
+	-->
+	<style>
+		.masiva { animation: none; }
+		.masiva .tarjeta { animation: mdqSube .42s var(--curva) .08s backwards; }
+		.masiva .tarjeta--listado { border-top: 3px solid var(--marca-500); }
+
+		.masiva .filtros .campo { flex: 1 1 14rem; }
+
+		.masiva .parametros {
+			display: grid;
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+			gap: 1rem 1.125rem;
+		}
+		.masiva .parametros .campo--ancho { grid-column: 1 / -1; }
+		@media (max-width: 860px) { .masiva .parametros { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+		@media (max-width: 560px) { .masiva .parametros { grid-template-columns: 1fr; } }
+
+		.masiva .nota-lote {
+			margin: 1rem 0 0;
+			font-size: .8125rem;
+			color: var(--tinta-tenue);
+		}
+
+		.masiva .tabla .celda-sel { width: 2.5rem; text-align: center; }
+		.masiva .tabla .celda-sel input { width: 1.05rem; height: 1.05rem; cursor: pointer; }
+		.masiva .tabla--vacia td { white-space: normal; text-align: center; }
+
+		.masiva .pie-seleccion {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			justify-content: space-between;
+			gap: .75rem;
+			padding-top: 1rem;
+		}
+		.masiva .pie-seleccion .cuenta {
+			font-size: .875rem;
+			color: var(--tinta-media);
+		}
+
+		/* Área congelada por rol */
+		.masiva .campo--congelado {
+			display: block;
+			padding: .6875rem .9375rem;
+			border: 1.5px solid var(--linea);
+			border-radius: var(--radio-mini);
+			background: var(--fondo-2, #f8fafc);
+			color: var(--tinta-media);
+			font-size: .875rem;
+			font-weight: 700;
+			cursor: not-allowed;
+		}
+
+		@media (max-width: 768px) {
+			.masiva .filtros .campo,
+			.masiva .filtros__fin { width: 100%; min-width: 0; }
+			.masiva .filtros__fin { margin-left: 0; }
+			.masiva .filtros__fin .boton { flex: 1; }
+			.masiva .parametros .campo input,
+			.masiva .parametros .campo select { font-size: 16px; }
+			.masiva .pie-seleccion { flex-direction: column-reverse; align-items: stretch; }
+			.masiva .pie-seleccion .boton { width: 100%; justify-content: center; }
+		}
+	</style>
+
+	<!-- ======== PORTADA ======== -->
+	<section class="hero-inicio">
+		<div class="hero-inicio__decoracion"><i class="fas fa-user-group"></i></div>
+		<div class="hero-inicio__contenido">
+			<span class="hero-inicio__etiqueta">
+				<i class="fas fa-user-group"></i> Extendidos y festivos
+			</span>
+			<h1>Asignación masiva</h1>
+			<p>
+				Marque a quiénes le va a programar, ponga la fecha y el tramo una sola vez, y el
+				formulario llega con una ficha por persona. Puede corregir cada ficha antes de
+				enviar el lote: aquí solo se prepara, no se guarda.
+			</p>
+			<div class="hero-inicio__acciones">
+				<a th:href="@{/programaciones/nueva}" class="boton boton--fantasma">
+					<i class="fas fa-arrow-left"></i> Volver a proponer
+				</a>
+			</div>
+		</div>
+	</section>
+
+	<!-- ======== FILTROS (form A) ======== -->
+	<form class="filtros" th:action="@{/programaciones/masivo}" method="get">
+
+		<!-- Una sola área: congelada -->
+		<th:block th:if="${#lists.size(areas) == 1}">
+			<input type="hidden" name="areaId" th:value="${areas[0].id}">
+			<div class="campo">
+				<span class="campo__etiqueta">Área</span>
+				<div class="campo--congelado" th:text="${areas[0].nombre} + ' (' + ${areas[0].codigo} + ')'">Operaciones (OPE)</div>
+			</div>
+		</th:block>
+
+		<!-- Varias áreas: selector normal -->
+		<div class="campo" th:unless="${#lists.size(areas) == 1}">
+			<label class="campo__etiqueta" for="filtro-area">Área</label>
+			<select id="filtro-area" name="areaId">
+				<option th:each="area : ${areas}" th:value="${area.id}"
+						th:text="${area.nombre} + ' (' + ${area.codigo} + ')'"
+						th:selected="${area.id == areaElegida}">Área</option>
+			</select>
+		</div>
+
+		<div class="campo campo--buscar">
+			<label class="campo__etiqueta" for="filtro-q">Buscar</label>
+			<input id="filtro-q" type="search" name="q" th:value="${q}" placeholder="Nombre o documento">
+		</div>
+
+		<div class="filtros__fin">
+			<a th:href="@{/programaciones}" class="boton boton--fantasma">
+				<i class="fas fa-arrow-left"></i> Volver
+			</a>
+			<button type="submit" class="boton">
+				<i class="fas fa-filter"></i> Filtrar
+			</button>
+		</div>
+	</form>
+
+	<!-- ======== SELECCIÓN Y PARÁMETROS (form B) ======== -->
+	<form id="seleccion-form" th:action="@{/programaciones/nueva}" method="get">
+		<input type="hidden" name="masivo" value="1">
+
+		<div class="tarjeta tarjeta--listado">
+			<div class="tarjeta__cabecera">
+				<span class="sec-icono sec-icono--azul" aria-hidden="true"><i class="fas fa-sliders"></i></span>
+				<div class="tarjeta__titulo-grupo">
+					<h2>Parámetros del bloque</h2>
+					<p>Lo mismo para todas las personas marcadas: fecha, tramo y motivo.</p>
+				</div>
+			</div>
+			<div class="tarjeta__cuerpo">
+				<div class="parametros">
+					<label class="campo">
+						<span class="campo__etiqueta">Fecha</span>
+						<input type="date" name="fecha" th:value="${fechaDeManana}" required>
+					</label>
+					<label class="campo">
+						<span class="campo__etiqueta">Inicio</span>
+						<input type="time" name="horaInicio" value="07:00" required>
+					</label>
+					<label class="campo">
+						<span class="campo__etiqueta">Fin</span>
+						<input type="time" name="horaFin" value="19:00" required>
+						<span class="campo__ayuda">Si la fin es menor que la inicio, cruza la medianoche.</span>
+					</label>
+					<label class="campo">
+						<span class="campo__etiqueta">Motivo</span>
+						<input type="text" name="motivo" maxlength="500" required
+							   placeholder="Carga especial del día...">
+					</label>
+				</div>
+				<p class="nota-lote" th:text="'Hasta ' + ${maxLote} + ' personas por envío.'">
+					Hasta 100 personas por envío.
+				</p>
+			</div>
+		</div>
+
+		<div class="tarjeta tarjeta--listado">
+			<div class="tarjeta__cabecera">
+				<span class="sec-icono sec-icono--azul" aria-hidden="true"><i class="fas fa-users"></i></span>
+				<div class="tarjeta__titulo-grupo">
+					<h2>Personas</h2>
+					<p>Marque a quienes entran en el tramo; el orden en el formulario sigue el de aquí.</p>
+				</div>
+				<span class="etiqueta etiqueta--info" th:text="${#lists.size(gente)} + ' en pantalla'">0</span>
+			</div>
+
+			<div class="tabla-envoltura">
+				<table class="tabla">
+					<thead>
+					<tr>
+						<th class="celda-sel">
+							<input type="checkbox" id="marcar-todos" title="Seleccionar todas las de la pantalla">
+						</th>
+						<th>Colaborador</th>
+						<th>Cargo</th>
+						<th>Turno</th>
+						<th>Área</th>
+					</tr>
+					</thead>
+					<tbody>
+					<tr th:each="fila : ${gente}">
+						<td class="celda-sel" data-label="Elegir">
+							<input type="checkbox" name="ids" th:value="${fila.id}"
+								   th:attr="aria-label='Programar a ' + ${fila.nombreCompleto}">
+						</td>
+						<td class="celda-nombre" data-label="Colaborador">
+							<span class="tabla__principal" th:text="${fila.nombreCompleto}">Nombre</span>
+							<span class="tabla__secundario" th:text="${fila.documento}">CC</span>
+						</td>
+						<td data-label="Cargo" th:text="${fila.cargoNombre} ?: '—'">Cargo</td>
+						<td data-label="Turno" th:text="${fila.turnoNombre} ?: 'Sin turno'">Turno</td>
+						<td data-label="Área">
+							<span th:text="${fila.areaNombre}">Área</span>
+							<span class="codigo-area" th:text="${fila.areaCodigo}">OPE</span>
+						</td>
+					</tr>
+					<tr th:if="${#lists.isEmpty(gente)}" class="tabla--vacia">
+						<td colspan="5" data-label="Aviso">
+							<strong>Sin personal en pantalla</strong>
+							Cambie el área o quite la búsqueda.
+						</td>
+					</tr>
+					</tbody>
+				</table>
+			</div>
+
+			<div class="tarjeta__cuerpo">
+				<div class="pie-seleccion">
+					<span class="cuenta" id="cuenta-seleccion">0 persona(s) marcada(s)</span>
+					<button type="submit" class="boton boton--primario" id="boton-preparar">
+						<i class="fas fa-file-circle-plus"></i> Preparar fichas
+					</button>
+				</div>
+			</div>
+		</div>
+	</form>
+
+	<script>
+		(function () {
+			var todos = document.getElementById('marcar-todos');
+			var cajas = document.querySelectorAll('#seleccion-form input[name="ids"]');
+			var cuenta = document.getElementById('cuenta-seleccion');
+
+			function actualizar() {
+				var marcadas = 0;
+				for (var i = 0; i < cajas.length; i++) {
+					if (cajas[i].checked) marcadas++;
+				}
+				cuenta.textContent = marcadas + ' persona(s) marcada(s)';
+			}
+
+			if (todos) {
+				todos.addEventListener('change', function () {
+					for (var i = 0; i < cajas.length; i++) cajas[i].checked = todos.checked;
+					actualizar();
+				});
+			}
+			for (var i = 0; i < cajas.length; i++) cajas[i].addEventListener('change', actualizar);
+		})();
+	</script>
+
+</div>
+</body>
+</html>

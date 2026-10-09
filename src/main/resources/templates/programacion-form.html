@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="es" th:replace="~{fragments/layout :: pagina('Proponer extendido', 'nueva', ~{::contenido})}">
+
+<body>
+<div th:fragment="contenido" class="prop-form">
+
+	<!--
+		Esta pantalla usa los componentes de app.css (hero-inicio, tarjeta,
+		alerta, campo, boton) más los bloques del sistema visual:
+		bloque-form, selector-pills, form-actions-bar.
+
+		Nota sobre los iconos: cada ficha es un .bloque-form con su propio
+		.bloque-form__icono (pill cuadrado con degradado). Ese icono ya cumple
+		la función del .sec-icono, así que aquí no se añade otro encima: la
+		ficha no tiene un <h2> con <i> que reemplazar, tiene un <h3> dentro
+		de la cabecera del bloque, que es donde vive el número de propuesta
+		(el data-parte="numero" que lote.js reescribe).
+
+		Ronda 6:
+		- El aviso de duración ya no bloquea: se muestra suave y sin rojo.
+		- El área se congela cuando el usuario solo tiene una (COORD_AREA /
+		  COORD_OPERACIONES): se pinta como texto y se envía por hidden.
+		- El botón "Asignar masivamente" se muda aquí, junto a la portada.
+
+		En móvil:
+		- El hero se apila en una columna.
+		- Cada ficha mantiene su cabecera pero los campos pasan a 1 columna.
+		- Los inputs suben a 16px para que iOS no haga zoom al enfocar.
+		- El selector de tipo se estira al 100% y las opciones se reparten.
+		- El pie se invierte y los botones ocupan todo el ancho.
+	-->
+	<style>
+		.prop-form { animation: none; }
+		.prop-form .tarjeta { animation: mdqSube .42s var(--curva) .08s backwards; }
+
+		/* ---- Aviso superior ---- */
+		.prop-form .aviso { margin-bottom: 1.5rem; }
+
+		/* ---- Preparar rápido: día completo y repetir un día ---- */
+		.prop-form .atajos {
+			display: grid;
+			grid-template-columns: repeat(2, 1fr);
+			gap: 1.125rem;
+		}
+		.prop-form .atajo {
+			display: flex;
+			flex-wrap: wrap;
+			gap: .75rem;
+			align-items: flex-end;
+			padding: 1rem;
+			border: 1px solid var(--linea-fuerte);
+			border-radius: var(--radio-mini, 10px);
+			background: var(--fondo-2, #f8fafc);
+		}
+		.prop-form .atajo__titulo {
+			flex: 1 1 100%;
+			margin: 0 0 .25rem;
+			font-size: .875rem;
+			font-weight: 800;
+			color: var(--tinta);
+			display: flex;
+			align-items: center;
+			gap: .5rem;
+		}
+		.prop-form .atajo__titulo i { color: #0ea5e9; }
+		.prop-form .atajo .campo { flex: 1 1 9rem; margin-bottom: 0; }
+		.prop-form .atajo .boton { flex: 0 0 auto; }
+		@media (max-width: 760px) { .prop-form .atajos { grid-template-columns: 1fr; } }
+
+		/* ---- Chips de hora rápida ---- */
+		.prop-form .chips-horas {
+			display: flex;
+			flex-wrap: wrap;
+			gap: .375rem;
+			margin-top: .375rem;
+		}
+		.prop-form .chip-hora {
+			display: inline-block;
+			border: 1px solid var(--linea-fuerte);
+			background: var(--superficie, #fff);
+			color: var(--tinta-media);
+			border-radius: 999px;
+			padding: .125rem .625rem;
+			font-size: .6875rem;
+			font-weight: 700;
+			line-height: 1.5;
+			text-decoration: none;
+			cursor: pointer;
+			transition: border-color .15s ease, color .15s ease, background .15s ease;
+		}
+		.prop-form .chip-hora:hover,
+		.prop-form .chip-hora:focus-visible {
+			border-color: #0ea5e9;
+			color: #0369a1;
+			background: #f0f9ff;
+			outline: none;
+		}
+		.prop-form .chip-hora--mas {
+			border-style: dashed;
+			color: var(--tinta-tenue);
+			font-style: normal;
+		}
+
+		/* ---- Área congelada por rol ---- */
+		/* Cuando el usuario solo tiene un área en su alcance, el campo
+		   se pinta como lectura. El valor viaja en un <input type="hidden">
+		   porque un <select disabled> no se envía al servidor; el hidden
+		   lleva el mismo name que el select original, así que lote.js
+		   y el binding de Spring siguen funcionando igual. */
+		.prop-form .campo--congelado {
+			display: block;
+			padding: .6875rem .9375rem;
+			border: 1.5px solid var(--linea);
+			border-radius: var(--radio-mini);
+			background: var(--fondo-2, #f8fafc);
+			color: var(--tinta-media);
+			font-size: .875rem;
+			font-weight: 700;
+			cursor: not-allowed;
+		}
+
+		/* ---- Contenedor de fichas ---- */
+		.prop-form .fichas {
+			display: flex;
+			flex-direction: column;
+			gap: 1.75rem;
+			margin-bottom: 1.5rem;
+		}
+		.prop-form .ficha { animation: none; }
+		.prop-form .ficha > .bloque-form__cabecera .boton { flex: none; }
+		.prop-form .bloque-form__cuerpo .campo { margin-bottom: 0; }
+		.prop-form .bloque-form--oro { margin-top: .5rem; }
+		.prop-form .campo .selector-pills { width: 100%; }
+
+		/* ---- Aviso suave de duración ---- */
+		/* No bloquea el guardado: es la advertencia de que la propuesta
+		   supera el turno de reloj de la persona. Naranja suave, sin rojo de
+		   error, y sin asterisco de obligatorio. Se cierra solo cuando la
+		   duración vuelve a estar dentro del turno. */
+		.prop-form .aviso-duracion {
+			display: flex;
+			align-items: flex-start;
+			gap: .5rem;
+			margin-top: .5rem;
+			padding: .625rem .8125rem;
+			border: 1px solid var(--alerta-borde, #fde68a);
+			border-left: 3px solid #ca8a04;
+			border-radius: var(--radio-mini);
+			background: var(--alerta-100, #fef9c3);
+			color: #713f12;
+			font-size: .8125rem;
+			font-weight: 600;
+			line-height: 1.5;
+		}
+		.prop-form .aviso-duracion::before {
+			content: "\f071";
+			font-family: "Font Awesome 6 Free";
+			font-weight: 900;
+			color: #ca8a04;
+			flex: none;
+		}
+
+		/* ---- Casilla de emergencia ---- */
+		.prop-form .emergencia {
+			display: flex;
+			align-items: center;
+			gap: .625rem;
+			padding: .8125rem 1rem;
+			border: 1.5px solid var(--linea-fuerte);
+			border-radius: var(--radio-mini);
+			background: var(--superficie);
+			cursor: pointer;
+			transition: border-color .2s ease, background .2s ease;
+		}
+		.prop-form .emergencia:hover {
+			border-color: var(--oro-500);
+			background: #fffbf5;
+		}
+		.prop-form .emergencia input[type="checkbox"] {
+			width: 1.125rem;
+			height: 1.125rem;
+			accent-color: var(--oro-600);
+			flex: none;
+			cursor: pointer;
+		}
+		.prop-form .emergencia span {
+			font-size: .875rem;
+			font-weight: 700;
+			color: var(--tinta);
+		}
+
+		.prop-form .ficha--emergencia {
+			border-color: var(--oro-500);
+			box-shadow: 0 0 0 3px rgba(240, 154, 54, .12);
+		}
+
+		/* ---- Botón "agregar otro" ---- */
+		.prop-form .agregar {
+			display: flex;
+			align-items: center;
+			gap: 1rem;
+			flex-wrap: wrap;
+			margin-bottom: 2rem;
+		}
+		.prop-form .agregar__pista {
+			margin: 0;
+			font-size: .8125rem;
+			color: var(--tinta-tenue);
+			font-style: italic;
+		}
+		.prop-form .agregar__pista--listo {
+			color: var(--ok-700);
+			font-style: normal;
+			font-weight: 600;
+		}
+
+		/* =================================================================
+		   Móvil
+		   ================================================================= */
+		@media (max-width: 768px) {
+			.prop-form .campo input,
+			.prop-form .campo select,
+			.prop-form .campo textarea { font-size: 16px; }
+
+			.prop-form .ficha > .bloque-form__cabecera {
+				flex-wrap: wrap;
+			}
+			.prop-form .ficha > .bloque-form__cabecera .boton {
+				width: 100%;
+				justify-content: center;
+			}
+
+			.prop-form .form-actions-bar {
+				flex-direction: column-reverse;
+				align-items: stretch;
+			}
+			.prop-form .form-actions-bar .boton,
+			.prop-form .form-actions-bar__inicio .boton {
+				width: 100%;
+				justify-content: center;
+			}
+			.prop-form .form-actions-bar__inicio {
+				margin-right: 0;
+				width: 100%;
+			}
+
+			.prop-form .agregar { flex-direction: column; align-items: stretch; }
+			.prop-form .agregar .boton { width: 100%; justify-content: center; }
+			.prop-form .agregar__pista { text-align: center; }
+		}
+	</style>
+
+	<!-- ======== PORTADA ======== -->
+	<section class="hero-inicio">
+		<div class="hero-inicio__decoracion"><i class="fas fa-user-clock"></i></div>
+		<div class="hero-inicio__contenido">
+			<span class="hero-inicio__etiqueta">
+				<i class="fas fa-calendar-plus"></i> Solicitud de extendido
+			</span>
+			<h1 th:text="${tituloFormulario}">Proponer extendido</h1>
+			<p>
+				Registre a quién se le extiende el turno y por qué. Puede agregar
+				varias personas en el mismo envío: llene la primera, pulse
+				<i class="fas fa-plus"></i> y siga con la siguiente. Quedan como
+				borrador hasta que las envíe a revisión.
+			</p>
+			<div class="hero-inicio__acciones" sec:authorize="hasAnyRole('COORD_OPERACIONES','COORD_AREA')">
+				<a th:href="@{/programaciones/masivo}" class="boton boton--fantasma">
+					<i class="fas fa-user-group"></i> Asignar masivamente
+				</a>
+				<a th:href="@{/operaciones}" class="boton boton--fantasma" sec:authorize="hasRole('COORD_OPERACIONES')">
+					<i class="fas fa-gears"></i> Configurar operaciones y aptitudes
+				</a>
+			</div>
+		</div>
+	</section>
+
+	<!-- ======== AVISO ======== -->
+	<div class="alerta alerta--info aviso">
+		<span class="alerta__icono"><i class="fas fa-circle-info"></i></span>
+		<div>
+			<strong>La propuesta no es la aprobación</strong>
+			Al enviarla, Talento Humano la revisa y puede aprobarla, ajustarla o
+			rechazarla. Lo que usted escriba aquí es lo que queda registrado como
+			propuesta original.
+		</div>
+	</div>
+
+	<div class="alerta alerta--ok aviso" th:if="${notaPreparacion}" role="status">
+		<span class="alerta__icono"><i class="fas fa-circle-check"></i></span>
+		<div>
+			<strong>Formulario preparado</strong>
+			<span th:text="${notaPreparacion}">N fichas preparadas.</span>
+		</div>
+	</div>
+
+	<!--
+		Preparar rápido: los dos atajos de carga, como formularios GET
+		independientes. El área también se congela si el usuario solo tiene una.
+	-->
+	<div class="tarjeta tarjeta--atajo">
+		<div class="tarjeta__cabecera">
+			<span class="sec-icono sec-icono--cian" aria-hidden="true"><i class="fas fa-wand-magic-sparkles"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2>Preparar rápido</h2>
+				<p>Cargue varias fichas de una vez y corrija lo que haga falta antes de enviar.</p>
+			</div>
+		</div>
+		<div class="tarjeta__cuerpo">
+			<div class="atajos">
+				<form class="atajo" th:action="@{/programaciones/nueva}" method="get">
+					<p class="atajo__titulo"><i class="fas fa-people-group"></i> Día completo</p>
+
+					<!-- Una sola área: congelada -->
+					<th:block th:if="${#lists.size(areas) == 1}">
+						<input type="hidden" name="areaId" th:value="${areas[0].id}">
+						<div class="campo">
+							<span class="campo__etiqueta">Área</span>
+							<div class="campo--congelado" th:text="${areas[0].nombre}">Operaciones</div>
+						</div>
+					</th:block>
+
+					<!-- Varias áreas: selector normal -->
+					<label class="campo" th:unless="${#lists.size(areas) == 1}">
+						<span class="campo__etiqueta">Área</span>
+						<select name="areaId" required>
+							<option value="">Seleccione…</option>
+							<option th:each="area : ${areas}" th:value="${area.id}" th:text="${area.nombre}">Área</option>
+						</select>
+					</label>
+
+					<label class="campo">
+						<span class="campo__etiqueta">Día</span>
+						<input type="date" name="fecha" required th:value="${#temporals.format(fechaDeManana, 'yyyy-MM-dd')}">
+					</label>
+					<button type="submit" class="boton boton--secundario">
+						<i class="fas fa-calendar-day"></i> Cargar el área
+					</button>
+				</form>
+
+				<form class="atajo" th:action="@{/programaciones/nueva}" method="get">
+					<p class="atajo__titulo"><i class="fas fa-clone"></i> Repetir día</p>
+					<label class="campo">
+						<span class="campo__etiqueta">Copiar del día</span>
+						<input type="date" name="repetirDesde" required>
+					</label>
+					<label class="campo">
+						<span class="campo__etiqueta">Al día</span>
+						<input type="date" name="repetirPara" required>
+					</label>
+					<button type="submit" class="boton boton--secundario">
+						<i class="fas fa-copy"></i> Copiar fichas
+					</button>
+				</form>
+			</div>
+		</div>
+	</div>
+
+	<!-- ======== FORMULARIO ======== -->
+	<form th:action="@{${accion}}" th:object="${formulario}" method="post"
+		  class="formulario" id="formulario-lote">
+
+		<div class="fichas" id="fichas">
+
+			<article class="ficha bloque-form bloque-form--ficha"
+					 th:each="ficha, it : *{extendidos}"
+					 th:attr="data-indice=${it.index}">
+
+				<header class="bloque-form__cabecera">
+					<div class="bloque-form__icono"><i class="fas fa-user-clock"></i></div>
+					<div>
+						<h3 data-parte="numero">Propuesta <span th:text="${it.count}">1</span></h3>
+						<p>Complete los datos del extendido. Puede elegir cualquier persona del área.</p>
+					</div>
+					<button type="button" class="boton boton--peligro boton--chico"
+							th:attr="data-accion=quitar" hidden>
+						<i class="fas fa-trash-can"></i> Quitar
+					</button>
+				</header>
+
+				<div class="bloque-form__cuerpo">
+
+					<!-- Área + Persona -->
+					<div class="rejilla rejilla--2">
+						<label class="campo">
+							<span class="campo__etiqueta">Área</span>
+
+							<!-- Una sola área: congelada. El hidden mantiene el name
+							     extendidos[N].areaId que necesitan lote.js y Spring. -->
+							<th:block th:if="${#lists.size(areas) == 1}">
+								<input type="hidden" th:field="*{extendidos[__${it.index}__].areaId}">
+								<div class="campo--congelado" th:text="${areas[0].nombre}">Operaciones</div>
+							</th:block>
+
+							<!-- Varias áreas: selector normal -->
+							<select th:unless="${#lists.size(areas) == 1}"
+									th:field="*{extendidos[__${it.index}__].areaId}"
+									th:errorclass="campo--error" required>
+								<option value="">Seleccione…</option>
+								<option th:each="area : ${areas}" th:value="${area.id}"
+										th:text="${area.nombre}">Área</option>
+							</select>
+
+							<span class="campo__error"
+								  th:if="${#fields.hasErrors('extendidos[' + __${it.index}__ + '].areaId')}"
+								  th:errors="*{extendidos[__${it.index}__].areaId}">Error</span>
+						</label>
+
+						<label class="campo">
+							<span class="campo__etiqueta">Persona</span>
+							<select th:field="*{extendidos[__${it.index}__].colaboradorId}"
+									th:errorclass="campo--error" required>
+								<option value="">Seleccione…</option>
+								<optgroup th:each="area : ${areas}" th:label="${area.nombre}">
+									<option th:each="persona : ${colaboradores}"
+											th:if="${persona.area.id == area.id}"
+											th:value="${persona.id}"
+											th:attr="data-minutos-turno=${minutosTurnoPorColaborador[persona.id]}"
+											th:text="${persona.nombreCompleto} + ' · ' + ${persona.documento}">Persona</option>
+								</optgroup>
+							</select>
+							<span class="compatibilidad" data-compatibilidad>Seleccione área, operación y fecha para ordenar candidatos.</span>
+							<span class="campo__error"
+								  th:if="${#fields.hasErrors('extendidos[' + __${it.index}__ + '].colaboradorId')}"
+								  th:errors="*{extendidos[__${it.index}__].colaboradorId}">Error</span>
+						</label>
+					</div>
+
+					<!-- Fecha + Operación -->
+					<div class="rejilla rejilla--2">
+						<label class="campo">
+							<span class="campo__etiqueta">Fecha</span>
+							<input type="date" th:field="*{extendidos[__${it.index}__].fecha}"
+								   th:errorclass="campo--error" required>
+							<span class="campo__error"
+								  th:if="${#fields.hasErrors('extendidos[' + __${it.index}__ + '].fecha')}"
+								  th:errors="*{extendidos[__${it.index}__].fecha}">Error</span>
+						</label>
+
+						<label class="campo">
+							<span class="campo__etiqueta">Operación</span>
+							<select th:field="*{extendidos[__${it.index}__].tipoOperacionId}">
+								<option value="">Sin operación asociada</option>
+								<option th:each="tipo : ${tiposOperacion}" th:value="${tipo.id}"
+										th:text="${tipo.nombre}">Op</option>
+							</select>
+						</label>
+					</div>
+
+					<!-- Tipo: grupo de pills en vez de <select> -->
+					<div class="campo">
+						<span class="campo__etiqueta">Tipo de extendido</span>
+						<div class="selector-pills selector-pills--ancho">
+							<label class="selector-pills__pill" th:each="uno : ${tiposProgramacion}">
+								<input type="radio"
+									   th:field="*{extendidos[__${it.index}__].tipo}"
+									   th:value="${uno}">
+								<span th:text="${uno}">TIPO</span>
+							</label>
+						</div>
+						<span class="campo__error"
+							  th:if="${#fields.hasErrors('extendidos[' + __${it.index}__ + '].tipo')}"
+							  th:errors="*{extendidos[__${it.index}__].tipo}">Error</span>
+					</div>
+
+					<!-- Horas -->
+					<div class="rejilla rejilla--2">
+						<label class="campo">
+							<span class="campo__etiqueta">Hora de inicio</span>
+							<input type="time" th:field="*{extendidos[__${it.index}__].horaInicio}"
+								   th:errorclass="campo--error" required>
+							<span class="chips-horas" th:if="${!#lists.isEmpty(horariosRapidos)}"
+								  title="Horas guardadas en Turnos y horarios">
+								<button type="button" class="chip-hora" th:each="rapido : ${horariosRapidos}"
+										th:attr="data-hora=${#temporals.format(rapido.hora, 'HH:mm')}"
+										th:title="${rapido.etiqueta}" th:text="${rapido.etiqueta}">15:40</button>
+								<a class="chip-hora chip-hora--mas" th:href="@{/turnos}" target="_blank"
+								   rel="noopener" title="Agregar o quitar horas rápidas">+ Agregar</a>
+							</span>
+							<span class="campo__error"
+								  th:if="${#fields.hasErrors('extendidos[' + __${it.index}__ + '].horaInicio')}"
+								  th:errors="*{extendidos[__${it.index}__].horaInicio}">Error</span>
+						</label>
+						<label class="campo">
+							<span class="campo__etiqueta">Hora de fin</span>
+							<input type="time" th:field="*{extendidos[__${it.index}__].horaFin}"
+								   th:errorclass="campo--error" required>
+							<span class="chips-horas" th:if="${!#lists.isEmpty(horariosRapidos)}"
+								  title="Horas guardadas en Turnos y horarios">
+								<button type="button" class="chip-hora" th:each="rapido : ${horariosRapidos}"
+										th:attr="data-hora=${#temporals.format(rapido.hora, 'HH:mm')}"
+										th:title="${rapido.etiqueta}" th:text="${rapido.etiqueta}">23:56</button>
+								<a class="chip-hora chip-hora--mas" th:href="@{/turnos}" target="_blank"
+								   rel="noopener" title="Agregar o quitar horas rápidas">+ Agregar</a>
+							</span>
+							<span class="campo__error"
+								  th:if="${#fields.hasErrors('extendidos[' + __${it.index}__ + '].horaFin')}"
+								  th:errors="*{extendidos[__${it.index}__].horaFin}">Error</span>
+						</label>
+					</div>
+
+					<!--
+						Aviso suave de duración. Lo llena el JS de abajo cuando
+						la propuesta dura más que el turno de reloj de la
+						persona. NO bloquea el guardado: es solo una advertencia
+						para que el coordinador sepa por qué son más horas que
+						las del turno (porque la jornada de la operación tiene
+						una distribución especial en Colombia, con almuerzo
+						descontado y sin sábado).
+					-->
+					<div class="aviso-duracion"
+						 data-parte="aviso-duracion"
+						 role="status"
+						 hidden></div>
+
+					<!--
+						Día en que termina: opcional, solo para turnos de más de un
+						día (alguien que entra el 7 a las 14:00 y sale el 9 a las
+						02:00). Sin este campo ese turno no se podía proponer de una
+						vez: la regla histórica solo corre el fin al día siguiente.
+					-->
+					<label class="campo">
+						<span class="campo__etiqueta">Termina el día (opcional)</span>
+						<input type="date" th:field="*{extendidos[__${it.index}__].fechaFin}"
+							   th:errorclass="campo--error">
+						<span class="campo__ayuda">Si se deja vacía y la hora de fin no es posterior a la de inicio, el turno termina al día siguiente.</span>
+						<span class="campo__error"
+							  th:if="${#fields.hasErrors('extendidos[' + __${it.index}__ + '].fechaFin')}"
+							  th:errors="*{extendidos[__${it.index}__].fechaFin}">Error</span>
+					</label>
+
+					<!-- Motivo -->
+					<label class="campo">
+						<span class="campo__etiqueta">Motivo</span>
+						<textarea th:field="*{extendidos[__${it.index}__].motivo}" rows="2"
+								  th:errorclass="campo--error" required
+								  placeholder="Por qué se necesita que esta persona se quede"></textarea>
+						<span class="campo__error"
+							  th:if="${#fields.hasErrors('extendidos[' + __${it.index}__ + '].motivo')}"
+							  th:errors="*{extendidos[__${it.index}__].motivo}">Error</span>
+					</label>
+
+					<!--
+						Bloque de excepción: lo abre lote.js cuando la persona
+						elegida necesita una explicación. El bloque nunca se borra
+						del DOM, ni aunque siga oculto: si el servidor lo rechaza,
+						el mensaje queda escrito adentro y por eso el mismo script
+						lo vuelve a mostrar.
+					-->
+					<div class="bloque-form bloque-form--oro" data-excepcion hidden>
+						<div class="bloque-form__cabecera">
+							<div class="bloque-form__icono"><i class="fas fa-triangle-exclamation"></i></div>
+							<div>
+								<h3>Motivo de la excepción</h3>
+								<p>Esta persona no cumple todos los requisitos de la operación o requiere nivelación. Explique por qué se elige.</p>
+							</div>
+						</div>
+						<div class="bloque-form__cuerpo">
+							<label class="campo">
+								<span class="campo__etiqueta">Por qué se elige a esta persona</span>
+								<textarea th:field="*{extendidos[__${it.index}__].motivoExcepcionCandidato}"
+										  rows="2" th:errorclass="campo--error"
+										  placeholder="No cumple la aptitud de la operación, o requiere nivelación"></textarea>
+								<span class="campo__error"
+									  th:if="${#fields.hasErrors('extendidos[' + __${it.index}__ + '].motivoExcepcionCandidato')}"
+									  th:errors="*{extendidos[__${it.index}__].motivoExcepcionCandidato}">Error</span>
+							</label>
+						</div>
+					</div>
+
+					<!--
+						Bloque de emergencia: la casilla está siempre visible,
+						el campo del evento lo destapa lote.js cuando se marca.
+					-->
+					<div class="bloque-form bloque-form--oro">
+						<div class="bloque-form__cabecera">
+							<div class="bloque-form__icono"><i class="fas fa-bolt"></i></div>
+							<div>
+								<h3>Emergencia</h3>
+								<p>Marque si el extendido responde a una emergencia operativa. Requiere registrar el evento que la originó.</p>
+							</div>
+						</div>
+						<div class="bloque-form__cuerpo">
+							<label class="emergencia">
+								<input type="checkbox" th:field="*{extendidos[__${it.index}__].esEmergencia}"
+									   data-parte="emergencia">
+								<span>Es una emergencia operativa</span>
+							</label>
+
+							<label class="campo" data-referencia hidden>
+								<span class="campo__etiqueta">Evento que originó la emergencia</span>
+								<input type="text" maxlength="100"
+									   th:field="*{extendidos[__${it.index}__].referenciaEvento}"
+									   th:errorclass="campo--error"
+									   placeholder="Cierre de inventario, derrame en patio…">
+								<span class="campo__error"
+									  th:if="${#fields.hasErrors('extendidos[' + __${it.index}__ + '].referenciaEvento')}"
+									  th:errors="*{extendidos[__${it.index}__].referenciaEvento}">Error</span>
+							</label>
+						</div>
+					</div>
+
+				</div>
+			</article>
+
+		</div>
+
+		<div class="agregar">
+			<button type="button" class="boton boton--contorno" id="agregar-ficha" disabled>
+				<i class="fas fa-plus"></i> Agregar otro extendido
+			</button>
+			<p class="agregar__pista" id="pista-agregar" role="status">
+				Complete la propuesta actual para poder agregar otra.
+			</p>
+		</div>
+
+		<div class="form-actions-bar">
+			<div class="form-actions-bar__inicio">
+				<a th:href="@{/programaciones}" class="boton boton--fantasma">
+					<i class="fas fa-xmark"></i> Cancelar
+				</a>
+			</div>
+			<button type="submit" class="boton boton--primario" id="guardar-lote">
+				<i class="fas fa-floppy-disk"></i>
+				<span data-parte="guardar">Guardar propuesta</span>
+			</button>
+		</div>
+
+	</form>
+
+	<script th:src="@{/js/lote.js}" defer></script>
+	<script th:src="@{/js/chips-horas.js}" defer></script>
+
+	<!--
+		Aviso suave de duración. Se apoya en el data-minutos-turno que cada
+		option de persona lleva (minutos de reloj del turno, 0 si no tiene).
+		Cuando la propuesta dura más que el turno, se pinta el aviso; cuando
+		vuelve a estar en rango, se esconde. Nunca bloquea: el submit sigue
+		disparándose con el botón Guardar como siempre.
+	-->
+	<script>
+		(function () {
+			'use strict';
+			var form = document.getElementById('formulario-lote');
+			if (!form) return;
+
+			function minutosDe(texto) {
+				if (!texto) return 0;
+				var partes = texto.split(':');
+				if (partes.length < 2) return 0;
+				return parseInt(partes[0], 10) * 60 + parseInt(partes[1], 10);
+			}
+
+			function formatoHoras(min) {
+				var h = Math.floor(min / 60);
+				var m = min % 60;
+				if (m === 0) return h + ' h';
+				return h + ' h ' + m + ' min';
+			}
+
+			function revisar(ficha) {
+				var persona = ficha.querySelector('[name$=".colaboradorId"]');
+				var inicio = ficha.querySelector('[name$=".horaInicio"]');
+				var fin = ficha.querySelector('[name$=".horaFin"]');
+				var aviso = ficha.querySelector('[data-parte="aviso-duracion"]');
+				if (!aviso || !inicio || !fin) return;
+
+				var opcion = persona && persona.selectedOptions.length ? persona.selectedOptions[0] : null;
+				var minTurno = opcion && opcion.dataset.minutosTurno
+						? parseInt(opcion.dataset.minutosTurno, 10) : 0;
+
+				var m1 = minutosDe(inicio.value);
+				var m2 = minutosDe(fin.value);
+				if (!m1 || !m2) {
+					aviso.hidden = true;
+					return;
+				}
+				if (m2 <= m1) m2 += 24 * 60;
+				var duracion = m2 - m1;
+
+				if (minTurno > 0 && duracion > minTurno) {
+					aviso.hidden = false;
+					aviso.textContent = 'La propuesta dura ' + formatoHoras(duracion)
+							+ ', más que el turno de la persona (' + formatoHoras(minTurno)
+							+ '). Puede guardarla igual: esto es solo un aviso.';
+				} else {
+					aviso.hidden = true;
+					aviso.textContent = '';
+				}
+			}
+
+			function revisarTodas() {
+				var fichas = form.querySelectorAll('.ficha');
+				for (var i = 0; i < fichas.length; i++) revisar(fichas[i]);
+			}
+
+			form.addEventListener('input', function (evento) {
+				var ficha = evento.target.closest('.ficha');
+				if (ficha) revisar(ficha);
+			});
+			form.addEventListener('change', function (evento) {
+				var ficha = evento.target.closest('.ficha');
+				if (ficha) revisar(ficha);
+			});
+
+			revisarTodas();
+		})();
+	</script>
+
+</div>
+</body>
+
+</html>

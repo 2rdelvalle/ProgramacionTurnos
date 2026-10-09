@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es" th:replace="~{fragments/layout :: pagina('Aptitudes y cursos', 'aptitudes', ~{::contenido})}">
+<body>
+<div th:fragment="contenido" class="op-cat">
+
+	<!--
+		Catálogo de cursos y aptitudes: alta de aptitud y listado de las
+		registradas. Era parte de /operaciones (operaciones-catalogo.html);
+		se mudó a su propia pantalla para que cada catálogo se vea por su
+		lado. Los requisitos por operación siguen en la pantalla de
+		Operaciones, que es donde se asocian.
+
+		Colores por función:
+		- Alta (nuevo curso) → oro (nuevos registros).
+		- Listado (aptitudes registradas) → cian.
+
+		Estructura:
+		- Hero con la etiqueta "Configuración".
+		- Tarjeta "Nuevo curso / aptitud" con su bloque-form.
+		- Tabla de aptitudes y cursos registrados.
+
+		En móvil:
+		- El hero se apila en una columna.
+		- Los inputs miden 16px para que iOS no haga zoom al enfocar.
+	-->
+	<style>
+		/* =================================================================
+		   Aptitudes y cursos · estilos locales — copiados de operaciones
+		   ================================================================= */
+		.op-cat { animation: none; }
+		.op-cat .tarjeta { animation: mdqSube .42s var(--curva) .08s backwards; }
+
+		/* Acentos por función */
+		.op-cat .tarjeta--alta   { border-top: 3px solid var(--oro-600); }
+		.op-cat .tarjeta--config { border-top: 3px solid #0369a1; }
+
+		/* ---- Rejilla interna de formularios ---- */
+		.op-cat .rejilla-campos {
+			display: grid;
+			grid-template-columns: repeat(2, 1fr);
+			gap: 1rem 1.125rem;
+		}
+		.op-cat .rejilla-campos .campo--ancho { grid-column: 1 / -1; }
+		@media (max-width: 760px) { .op-cat .rejilla-campos { grid-template-columns: 1fr; } }
+
+		/* Anular el margin-bottom de los campos dentro del cuerpo de un bloque
+		   (el bloque ya tiene gap entre hijos). */
+		.op-cat .bloque-form__cuerpo .campo { margin-bottom: 0; }
+
+		/* ---- Código en mayúsculas (columna de la tabla) ---- */
+		.op-cat .operacion-codigo {
+			display: inline-block;
+			font-size: .6875rem;
+			font-weight: 800;
+			letter-spacing: .05em;
+			color: var(--cian);
+			text-transform: uppercase;
+		}
+
+		/* ---- Nota vacía ---- */
+		.op-cat .vacio-nota {
+			display: block;
+			text-align: center;
+			color: var(--tinta-tenue);
+			font-style: italic;
+			padding: 1.75rem;
+			margin: 0;
+		}
+
+		/* =================================================================
+		   Móvil
+		   ================================================================= */
+		@media (max-width: 768px) {
+			/* Los inputs a 16px para que iOS no haga zoom al enfocar */
+			.op-cat .campo input,
+			.op-cat .campo select { font-size: 16px; }
+
+			/* Barra de acciones del bloque: botón a todo el ancho */
+			.op-cat .bloque-form .form-actions-bar {
+				flex-direction: column-reverse;
+				align-items: stretch;
+			}
+			.op-cat .bloque-form .form-actions-bar .boton {
+				width: 100%;
+				justify-content: center;
+			}
+		}
+	</style>
+
+	<!-- ======== PORTADA ======== -->
+	<section class="hero-inicio">
+		<div class="hero-inicio__decoracion"><i class="fas fa-graduation-cap"></i></div>
+		<div class="hero-inicio__contenido">
+			<span class="hero-inicio__etiqueta">
+				<i class="fas fa-graduation-cap"></i> Configuración
+			</span>
+			<h1>Aptitudes y cursos</h1>
+			<p>
+				Registre los cursos y autorizaciones que habilitan al personal.
+				Después asócielos a cada operación desde la pantalla de
+				Operaciones.
+			</p>
+		</div>
+	</section>
+
+	<!-- ======== ALTA ======== -->
+	<div class="tarjeta tarjeta--alta">
+		<div class="tarjeta__cabecera">
+			<span class="sec-icono sec-icono--oro" aria-hidden="true"><i class="fas fa-certificate"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2>Nuevo curso / aptitud</h2>
+				<p>Registre el curso o autorización que habilita al personal.</p>
+			</div>
+		</div>
+
+		<div class="tarjeta__cuerpo">
+			<form th:action="@{/operaciones/aptitudes}" method="post">
+				<div class="bloque-form">
+					<div class="bloque-form__cabecera">
+						<div class="bloque-form__icono"><i class="fas fa-graduation-cap"></i></div>
+						<div>
+							<h3>Datos de la aptitud</h3>
+							<p>La descripción aparece en el perfil del colaborador y en la validación de candidatos.</p>
+						</div>
+					</div>
+					<div class="bloque-form__cuerpo">
+						<div class="rejilla-campos">
+							<label class="campo">
+								<span class="campo__etiqueta">Código</span>
+								<input type="text" name="codigo" placeholder="VOLQUETA" required>
+							</label>
+							<label class="campo">
+								<span class="campo__etiqueta">Nombre</span>
+								<input type="text" name="nombre" placeholder="Manejo de volqueta" required>
+							</label>
+							<label class="campo campo--ancho">
+								<span class="campo__etiqueta">Descripción</span>
+								<input type="text" name="descripcion" placeholder="Curso o autorización requerida">
+								<span class="campo__ayuda">Explique brevemente qué habilita esta aptitud.</span>
+							</label>
+						</div>
+					</div>
+				</div>
+
+				<div class="form-actions-bar">
+					<button type="submit" class="boton boton--primario">
+						<i class="fas fa-plus"></i> Crear aptitud
+					</button>
+				</div>
+			</form>
+		</div>
+	</div>
+
+	<!-- ======== APTITUDES REGISTRADAS ======== -->
+	<!--
+		Los cursos y aptitudes también se tienen que poder quitar: un curso que ya no
+		se dicta no puede seguir apareciendo en el catálogo ni en el perfil.
+	-->
+	<div class="tarjeta tarjeta--config">
+		<div class="tarjeta__cabecera">
+			<span class="sec-icono sec-icono--cian" aria-hidden="true"><i class="fas fa-certificate"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2>Aptitudes y cursos registrados</h2>
+				<p>Habilitaciones que se pueden exigir a una operación o asignar a una persona.</p>
+			</div>
+			<span class="etiqueta etiqueta--info"
+				  th:text="${#lists.size(habilitaciones)} + ' aptitud(es)'">0</span>
+		</div>
+
+		<div class="tabla-envoltura">
+			<table class="tabla">
+				<thead>
+				<tr>
+					<th>Código</th>
+					<th>Nombre</th>
+					<th>Descripción</th>
+					<th class="tabla__acciones">Acción</th>
+				</tr>
+				</thead>
+				<tbody>
+				<tr th:each="aptitud : ${habilitaciones}">
+					<td data-label="Código"><span class="operacion-codigo" th:text="${aptitud.codigo}">VOLQUETA</span></td>
+					<td class="celda-nombre" data-label="Nombre">
+						<span class="tabla__principal" th:text="${aptitud.nombre}">Manejo de volqueta</span>
+					</td>
+					<td data-label="Descripción" th:text="${aptitud.descripcion ?: 'Sin descripción'}">Descripción</td>
+					<td class="tabla__acciones" data-label="Acción">
+						<form th:action="@{/operaciones/aptitudes/{id}/eliminar(id=${aptitud.id})}"
+							  method="post" class="form-linea"
+							  th:attr="data-confirm=|¿Eliminar la aptitud ${aptitud.nombre}? Se quitará de las operaciones que la exigen y de las personas que la tengan.|,data-confirm-peligro='true'">
+							<button type="submit" class="boton boton--peligro boton--chico">
+								<i class="fas fa-trash-can"></i> Eliminar
+							</button>
+						</form>
+					</td>
+				</tr>
+				<tr th:if="${#lists.isEmpty(habilitaciones)}" class="tabla--vacia">
+					<td colspan="4" data-label="Aviso">
+						<strong>Sin aptitudes registradas</strong>
+						Cree la primera con el formulario de arriba.
+					</td>
+				</tr>
+				</tbody>
+			</table>
+		</div>
+	</div>
+
+</div>
+</body>
+</html>

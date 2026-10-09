@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="es" th:replace="~{fragments/layout :: pagina('Rechazar propuesta', 'revision', ~{::contenido})}">
+
+<body>
+<div th:fragment="contenido" class="prop-rechazo">
+
+	<!--
+		Esta pantalla usa los componentes de app.css (hero-inicio, tarjeta,
+		campo, boton) más los bloques del sistema visual:
+		panel-identidad, bloque-form, form-actions-bar, sec-icono.
+
+		Colores: rechazar es una acción destructiva. Se define localmente
+		un acento rojo (tarjeta--peligro + sec-icono--peligro) porque los
+		4 colores del sistema (azul/cian/verde/oro) no comunican bien ese
+		carácter. El botón también es .boton--peligro y el bloque-form usa
+		bloque-form--peligro.
+
+		En móvil:
+		- El hero se apila en una columna.
+		- El panel de identidad pasa a una columna con la meta debajo.
+		- El campo de motivo sube a 16px para que iOS no haga zoom.
+		- El pie se apila y cada botón ocupa todo el ancho.
+	-->
+	<style>
+		.prop-rechazo { animation: none; }
+		.prop-rechazo .tarjeta { animation: mdqSube .42s var(--curva) .08s backwards; }
+
+		/* Acento rojo: acción destructiva */
+		.prop-rechazo .tarjeta--peligro { border-top: 3px solid var(--error-700); }
+
+		/* Icono de sección en rojo, mismo formato que los .sec-icono del sistema */
+		.prop-rechazo .sec-icono--peligro {
+			background: linear-gradient(135deg, #b91c1c, #ef4444);
+			box-shadow: 0 3px 10px rgba(239, 68, 68, .25);
+		}
+
+		/* ---- Panel de identidad ---- */
+		.prop-rechazo .panel-identidad { margin-bottom: 1.5rem; }
+
+		/* Anular el margin-bottom de los campos dentro del cuerpo de un bloque */
+		.prop-rechazo .bloque-form__cuerpo .campo { margin-bottom: 0; }
+
+		/* =================================================================
+		   Móvil
+		   ================================================================= */
+		@media (max-width: 768px) {
+			.prop-rechazo .campo textarea { font-size: 16px; }
+
+			.prop-rechazo .form-actions-bar {
+				flex-direction: column-reverse;
+				align-items: stretch;
+			}
+			.prop-rechazo .form-actions-bar .boton {
+				width: 100%;
+				justify-content: center;
+			}
+			.prop-rechazo .form-actions-bar__inicio { margin-right: 0; }
+		}
+	</style>
+
+	<!-- ======== PORTADA ======== -->
+	<section class="hero-inicio">
+		<div class="hero-inicio__decoracion"><i class="fas fa-ban"></i></div>
+		<div class="hero-inicio__contenido">
+			<span class="hero-inicio__etiqueta">
+				<i class="fas fa-ban"></i> Rechazo con motivo
+			</span>
+			<h1>Rechazar propuesta</h1>
+			<p>
+				El motivo es obligatorio y se le muestra al coordinador. Sin una razón
+				escrita, el rechazo solo genera otra ronda de preguntas.
+			</p>
+		</div>
+	</section>
+
+	<!-- ======== PANEL DE IDENTIDAD ======== -->
+	<section class="panel-identidad">
+		<div class="panel-identidad__marca">
+			<div class="panel-identidad__avatar" aria-hidden="true"
+				 th:text="${#strings.toUpperCase(#strings.substring(programacion.colaborador.nombreCompleto, 0, 1))}">N</div>
+			<div class="panel-identidad__info">
+				<h3 th:text="${programacion.colaborador.nombreCompleto}">Colaborador</h3>
+				<p th:text="'Documento ' + ${programacion.colaborador.documento} + ' · ' + ${programacion.area.nombre}">
+					Documento · Área
+				</p>
+			</div>
+		</div>
+		<dl class="panel-identidad__meta">
+			<div>
+				<dt>Tramo efectivo</dt>
+				<dd>
+					<span th:text="${#temporals.format(programacion.inicioEfectivo, 'dd/MM HH:mm')}
+							+ ' → ' + ${#temporals.format(programacion.finEfectivo, 'dd/MM HH:mm')}">
+						tramo
+					</span>
+				</dd>
+			</div>
+		</dl>
+	</section>
+
+	<!-- ======== REGLAS DE COMPATIBILIDAD ======== -->
+	<!--
+		Igual que en el ajuste: el revisor tiene que ver por qué se propuso a esta
+		persona antes de rechazarla. Si fue una emergencia o una excepción, el
+		rechazo se lee de otra manera.
+	-->
+	<div class="bloque-form" style="margin-bottom: 1.5rem;">
+		<div class="bloque-form__cabecera">
+			<div class="bloque-form__icono"><i class="fas fa-clipboard-check"></i></div>
+			<div>
+				<h3>Reglas de compatibilidad</h3>
+				<p>Lo que el sistema evaluó al proponer a esta persona.</p>
+			</div>
+		</div>
+		<div class="bloque-form__cuerpo">
+			<div class="rejilla-2">
+				<label class="campo">
+					<span class="campo__etiqueta">Aptitud</span>
+					<input type="text" readonly
+						   th:value="${programacion.incumpleAptitud} ? 'No cumple la aptitud de la operación' : 'Cumple la aptitud'">
+				</label>
+				<label class="campo">
+					<span class="campo__etiqueta">Nivelación</span>
+					<input type="text" readonly
+						   th:value="${programacion.requeriaNivelacion} ? 'Requiere nivelación' : 'No requiere nivelación'">
+				</label>
+				<label class="campo">
+					<span class="campo__etiqueta">Emergencia</span>
+					<input type="text" readonly
+						   th:value="${programacion.esEmergencia} ? 'Sí, es una emergencia' : 'No es emergencia'">
+				</label>
+				<label class="campo" th:if="${programacion.esEmergencia}">
+					<span class="campo__etiqueta">Evento</span>
+					<input type="text" th:value="${programacion.referenciaEvento}" readonly>
+				</label>
+			</div>
+			<label class="campo" th:if="${programacion.motivoExcepcionCandidato != null}"
+				   style="margin-top: 1rem;">
+				<span class="campo__etiqueta">Motivo de la excepción</span>
+				<input type="text" th:value="${programacion.motivoExcepcionCandidato}" readonly>
+			</label>
+		</div>
+	</div>
+
+	<!-- ======== MOTIVO ======== -->
+	<div class="tarjeta tarjeta--peligro">
+		<div class="tarjeta__cabecera">
+			<span class="sec-icono sec-icono--peligro" aria-hidden="true"><i class="fas fa-ban"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2>Motivo del rechazo</h2>
+				<p>El coordinador recibirá este mensaje. Sea específico: qué hay que corregir, o por qué no procede.</p>
+			</div>
+		</div>
+
+		<div class="tarjeta__cuerpo">
+			<!--
+				El rechazo cierra la propuesta y vuelve al coordinador, así que
+				data-confirm avisa antes de enviar. El motivo ya es obligatorio en el
+				propio formulario: la confirmación solo evita el envío por error, no
+				suplanta la validación.
+			-->
+			<form th:action="@{/programaciones/{id}/rechazar(id=${programacion.id})}" method="post"
+				  th:attr="data-confirm=|¿Rechazar la propuesta de ${programacion.colaborador.nombreCompleto}? Volverá al coordinador con el motivo que escribas.|"
+				  th:attrappend="data-confirm-peligro='true',data-confirm-ok='Sí, rechazar'">
+
+				<div class="bloque-form bloque-form--peligro">
+					<div class="bloque-form__cabecera">
+						<div class="bloque-form__icono"><i class="fas fa-circle-exclamation"></i></div>
+						<div>
+							<h3>Explicación del rechazo</h3>
+							<p>Queda registrado en la bitácora de auditoría con su nombre.</p>
+						</div>
+					</div>
+					<div class="bloque-form__cuerpo">
+						<label class="campo">
+							<span class="campo__etiqueta">Motivo</span>
+							<textarea name="motivo" rows="4" required
+									  placeholder="Qué hay que corregir, o por qué no procede"></textarea>
+							<span class="campo__ayuda">Aparecerá en la ficha del coordinador al recibir la propuesta de vuelta.</span>
+						</label>
+					</div>
+				</div>
+
+				<div class="form-actions-bar">
+					<div class="form-actions-bar__inicio">
+						<a th:href="@{/programaciones/revision}" class="boton boton--fantasma">
+							<i class="fas fa-arrow-left"></i> Cancelar
+						</a>
+					</div>
+					<button type="submit" class="boton boton--peligro">
+						<i class="fas fa-xmark"></i> Rechazar propuesta
+					</button>
+				</div>
+
+			</form>
+		</div>
+	</div>
+
+</div>
+</body>
+
+</html>

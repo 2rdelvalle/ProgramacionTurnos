@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org"
+	  th:replace="~{fragments/layout :: pagina('Auditoría', 'auditoria', ~{::contenido})}">
+<body>
+<div th:fragment="contenido" class="audit">
+
+	<!--
+		Esta pantalla usa los componentes de app.css (hero-inicio, tarjeta,
+		tabla, etiqueta, tenue) más el acento de color propio de la tarjeta
+		(tarjeta--bitacora = azul, porque es un listado de movimientos).
+
+		La cabecera lleva un sec-icono--azul y un tarjeta__titulo-grupo. La
+		barrilla dorada del h2 se oculta automáticamente porque app.css tiene
+		una regla :has(.sec-icono) que lo hace.
+
+		En móvil la tabla se convierte en una tarjeta por movimiento: la
+		fecha encabeza la tarjeta, el actor va con avatar para escanear
+		rápido, y la acción sale como etiqueta de color según su tipo.
+	-->
+	<style>
+		.audit { animation: none; }
+		.audit .tarjeta { animation: mdqSube .42s var(--curva) .08s backwards; }
+
+		/* Acento azul: la tarjeta es un listado de movimientos */
+		.audit .tarjeta--bitacora { border-top: 3px solid var(--marca-500); }
+
+		/* ---- Contador del hero ---- */
+		.audit .hero-inicio__stats {
+			display: inline-flex;
+			align-items: center;
+			gap: .5rem;
+			margin-top: 1rem;
+			padding: .375rem .875rem;
+			border-radius: 50px;
+			background: rgba(255, 255, 255, .08);
+			border: 1px solid rgba(255, 255, 255, .14);
+			font-size: .75rem;
+			font-weight: 700;
+			color: rgba(255, 255, 255, .85);
+			letter-spacing: .02em;
+		}
+		.audit .hero-inicio__stats strong {
+			color: var(--oro-500);
+			font-size: .875rem;
+		}
+
+		/* ---- Actor: avatar + nombre ---- */
+		.audit .actor {
+			display: flex;
+			align-items: center;
+			gap: .625rem;
+			min-width: 0;
+		}
+		.audit .avatar {
+			flex: none;
+			display: grid;
+			place-items: center;
+			width: 2.25rem;
+			height: 2.25rem;
+			border-radius: 50%;
+			background: linear-gradient(135deg, var(--marca-600), var(--marca-500));
+			color: #fff;
+			font-size: .75rem;
+			font-weight: 800;
+			box-shadow: 0 2px 8px rgba(30, 58, 95, .25);
+			text-transform: uppercase;
+		}
+		.audit .avatar--sistema {
+			background: linear-gradient(135deg, #94a3b8, #64748b);
+		}
+		.audit .actor__nombre {
+			font-weight: 700;
+			color: var(--tinta);
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+
+		/* ---- Entidad ---- */
+		.audit .entidad {
+			display: block;
+			font-weight: 600;
+		}
+		.audit .entidad__id {
+			display: block;
+			margin-top: .125rem;
+			font-size: .6875rem;
+			font-weight: 800;
+			letter-spacing: .05em;
+			color: var(--cian);
+		}
+
+		/* ---- Acción: etiqueta con ícono ---- */
+		.audit .accion {
+			display: inline-flex;
+			align-items: center;
+			gap: .375rem;
+			white-space: nowrap;
+		}
+		.audit .accion i { font-size: .75rem; }
+
+		/* ---- Fecha ---- */
+		.audit .fecha {
+			display: block;
+			white-space: nowrap;
+			font-variant-numeric: tabular-nums;
+			font-weight: 600;
+			color: var(--tinta-media);
+		}
+		.audit .fecha__hora {
+			display: block;
+			margin-top: .125rem;
+			font-size: .75rem;
+			color: var(--tinta-tenue);
+			font-weight: 500;
+			font-variant-numeric: tabular-nums;
+		}
+
+		/* ---- Aviso de lista vacía ---- */
+		.audit .tabla--vacia td {
+			white-space: normal;
+			line-height: 1.7;
+			text-align: center;
+		}
+		.audit .tabla--vacia strong { color: var(--tinta-media); }
+
+		/* =================================================================
+		   Móvil: una tarjeta por movimiento
+		   ================================================================= */
+		@media (max-width: 768px) {
+			.audit .tabla tbody tr { display: flex; flex-direction: column; }
+
+			/* La fecha encabeza la tarjeta y muestra acción al otro lado */
+			.audit .tabla tbody td.celda-fecha {
+				order: -1;
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: .75rem;
+				padding: .875rem .875rem .75rem;
+				text-align: left;
+				background: var(--marca-050);
+				border-bottom: 1px solid var(--linea);
+			}
+			.audit .tabla tbody td.celda-fecha::before { content: none; }
+			.audit .tabla tbody td.celda-fecha .fecha { font-size: .9375rem; }
+			.audit .tabla tbody td.celda-fecha .fecha__hora { margin-top: 0; }
+
+			/* Aviso de lista vacía: centrado y sin etiqueta */
+			.audit .tabla tbody tr.tabla--vacia td {
+				display: block;
+				text-align: center;
+			}
+			.audit .tabla tbody tr.tabla--vacia td::before { content: none; }
+
+			/* Avatar ligeramente más grande para tacto */
+			.audit .avatar { width: 2.5rem; height: 2.5rem; font-size: .875rem; }
+		}
+
+		@media (max-width: 480px) {
+			.audit .hero-inicio__stats { font-size: .6875rem; padding: .3125rem .75rem; }
+		}
+	</style>
+
+	<!-- ======== PORTADA ======== -->
+	<section class="hero-inicio">
+		<div class="hero-inicio__decoracion"><i class="fas fa-clipboard-list"></i></div>
+		<div class="hero-inicio__contenido">
+			<span class="hero-inicio__etiqueta">
+				<i class="fas fa-shield-halved"></i> Registro de movimientos
+			</span>
+			<h1>Bitácora de auditoría</h1>
+			<p th:if="${principalActual.tieneAlcanceUniversal()}">
+				Quién hizo qué, sobre qué entidad, con el valor anterior y el nuevo, el motivo y la
+				fecha. Los valores sensibles se guardan ocultos.
+			</p>
+			<p th:unless="${principalActual.tieneAlcanceUniversal()}">
+				Solo ve los movimientos hechos por usted. La bitácora completa es de
+				Talento Humano, Administración y Auditoría.
+			</p>
+			<span class="hero-inicio__stats" th:if="${total > 0}">
+				<i class="fas fa-list-check"></i>
+				<strong th:text="${total}">0</strong> entrada(s) registrada(s)
+			</span>
+		</div>
+	</section>
+
+	<!-- ======== MOVIMIENTOS ======== -->
+	<div class="tarjeta tarjeta--bitacora">
+
+		<!-- Cabecera con icono azul: listado de movimientos -->
+		<div class="tarjeta__cabecera">
+			<span class="sec-icono sec-icono--azul" aria-hidden="true"><i class="fas fa-clipboard-list"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2>Movimientos registrados</h2>
+				<p>Quién hizo qué, sobre qué entidad y con qué motivo. Las 100 entradas más recientes.</p>
+			</div>
+			<span class="etiqueta" th:if="${total > 0}"
+				  th:text="${total} + ' entrada(s)'">0</span>
+		</div>
+
+		<div class="tabla-envoltura">
+			<table class="tabla">
+				<thead>
+				<tr>
+					<th>Fecha</th>
+					<th>Actor</th>
+					<th>Acción</th>
+					<th>Entidad</th>
+					<th>Motivo</th>
+					<th>Valores</th>
+				</tr>
+				</thead>
+				<tbody>
+				<tr th:each="entrada : ${entradas}">
+
+					<td class="celda-fecha" data-label="Fecha">
+							<span class="fecha"
+								  th:text="${#temporals.format(entrada.fecha, 'dd/MM/yy')}">fecha</span>
+						<span class="fecha__hora"
+							  th:text="${#temporals.format(entrada.fecha, 'HH:mm:ss')}">hora</span>
+					</td>
+
+					<td data-label="Actor">
+						<div class="actor">
+								<span class="avatar"
+									  th:classappend="${entrada.actorUsername == null} ? 'avatar--sistema' : ''"
+									  th:text="${entrada.actorUsername != null and !entrada.actorUsername.isEmpty()
+												? #strings.toUpperCase(#strings.substring(entrada.actorUsername, 0, 1))
+												: 'S'}"
+									  aria-hidden="true">U</span>
+							<span class="actor__nombre"
+								  th:text="${entrada.actorUsername} ?: 'sistema'">usuario</span>
+						</div>
+					</td>
+
+					<td data-label="Acción">
+							<span class="etiqueta accion"
+								  th:classappend="${entrada.accion == 'ACCESO_FUERA_DE_ALCANCE'} ? 'etiqueta--error'
+												: (${entrada.accion == 'CONSULTAR_DATO_SENSIBLE'} ? 'etiqueta--alerta' : 'etiqueta--gris')">
+								<i class="fas"
+								   th:classappend="${entrada.accion == 'ACCESO_FUERA_DE_ALCANCE'} ? 'fa-triangle-exclamation'
+												 : (${entrada.accion == 'CONSULTAR_DATO_SENSIBLE'} ? 'fa-eye' : 'fa-circle-info')"></i>
+								<span th:text="${entrada.accion}">ACCION</span>
+							</span>
+					</td>
+
+					<td data-label="Entidad">
+						<span class="entidad" th:text="${entrada.entidad}">tabla</span>
+						<span class="entidad__id" th:if="${entrada.entidadId != null}"
+							  th:text="'#' + ${entrada.entidadId}">#1</span>
+					</td>
+
+					<td class="tenue" data-label="Motivo"
+						th:text="${entrada.motivo} ?: '—'">motivo</td>
+
+					<td data-label="Valores">
+							<span th:if="${entrada.tieneValores()}" class="etiqueta etiqueta--ok">
+								<i class="fas fa-check"></i> sí
+							</span>
+						<span th:unless="${entrada.tieneValores()}" class="tenue">—</span>
+					</td>
+				</tr>
+
+				<tr th:if="${#lists.isEmpty(entradas)}" class="tabla--vacia">
+					<td colspan="6" data-label="Aviso">
+						<strong>La bitácora está vacía</strong><br>
+						Las decisiones que se registren aparecerán acá.
+					</td>
+				</tr>
+				</tbody>
+			</table>
+		</div>
+
+		<div class="tarjeta__pie" th:if="${!#lists.isEmpty(entradas)}">
+			<span th:text="${#lists.size(entradas)} + ' movimiento(s) visible(s)'">0</span>
+			<span>
+				Salen las 100 entradas más recientes. Los valores de salario y celular aparecen
+				ocultos: la auditoría guarda el hecho de la consulta, nunca el dato.
+			</span>
+		</div>
+	</div>
+
+</div>
+</body>
+</html>

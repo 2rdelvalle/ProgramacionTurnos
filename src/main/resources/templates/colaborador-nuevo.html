@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="es" th:replace="~{fragments/layout :: pagina('Nuevo colaborador', 'colaboradores', ~{::contenido})}">
+
+<body>
+<div th:fragment="contenido" class="colab-edit">
+
+	<!--
+		Alta de personal desde cero. Antes la única forma de tener colaboradores era
+		que ya existieran en la base; ahora Talento Humano puede crear la persona,
+		asignarle área, cargo y turno, y dejarla lista para programar.
+
+		El cargo se puede crear en el mismo momento: si el que necesita no existe,
+		se escribe abajo y se guarda junto con la persona.
+
+		Colores por función:
+		- Datos del colaborador → oro (nuevo registro).
+		- Crear cargo → cian (configuración).
+	-->
+	<style>
+		.colab-edit { animation: none; }
+		.colab-edit .tarjeta { animation: mdqSube .42s var(--curva) .08s backwards; }
+
+		/* Acentos por función */
+		.colab-edit .tarjeta--alta   { border-top: 3px solid var(--oro-600); }
+		.colab-edit .tarjeta--config { border-top: 3px solid #0369a1; }
+
+		.colab-edit .rejilla-2 {
+			display: grid;
+			grid-template-columns: repeat(2, 1fr);
+			gap: 1rem 1.125rem;
+		}
+		@media (max-width: 760px) { .colab-edit .rejilla-2 { grid-template-columns: 1fr; } }
+
+		.colab-edit .bloque-form__cuerpo .campo { margin-bottom: 0; }
+
+		.colab-edit .check {
+			display: flex;
+			align-items: center;
+			gap: .625rem;
+			padding: .8125rem 1rem;
+			border: 1.5px solid var(--linea-fuerte);
+			border-radius: var(--radio-mini);
+			background: var(--superficie);
+			cursor: pointer;
+			transition: border-color .2s ease, background .2s ease;
+			font-size: .875rem;
+			font-weight: 700;
+			color: var(--tinta);
+		}
+		.colab-edit .check:hover { border-color: var(--oro-500); background: #fffbf5; }
+		.colab-edit .check input {
+			width: 1.125rem;
+			height: 1.125rem;
+			accent-color: var(--oro-600);
+			flex: none;
+			cursor: pointer;
+		}
+
+		@media (max-width: 768px) {
+			.colab-edit .campo input,
+			.colab-edit .campo select,
+			.colab-edit .campo textarea { font-size: 16px; }
+
+			.colab-edit .form-actions-bar {
+				flex-direction: column-reverse;
+				align-items: stretch;
+			}
+			.colab-edit .form-actions-bar .boton { width: 100%; justify-content: center; }
+			.colab-edit .form-actions-bar__inicio { margin-right: 0; }
+		}
+	</style>
+
+	<!-- ======== PORTADA ======== -->
+	<section class="hero-inicio">
+		<div class="hero-inicio__decoracion"><i class="fas fa-user-plus"></i></div>
+		<div class="hero-inicio__contenido">
+			<span class="hero-inicio__etiqueta">
+				<i class="fas fa-user-plus"></i> Alta de personal
+			</span>
+			<h1>Crear colaborador</h1>
+			<p>
+				Registre a la persona con sus datos, su asignación y su lugar de residencia.
+				Queda lista para programar desde el primer momento.
+			</p>
+		</div>
+	</section>
+
+	<!-- ======== ALTA ======== -->
+	<div class="tarjeta tarjeta--alta">
+		<div class="tarjeta__cabecera">
+			<span class="sec-icono sec-icono--oro" aria-hidden="true"><i class="fas fa-user-plus"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2>Datos del colaborador</h2>
+				<p>Los mismos datos que se editan después, para no tener que volver a esta pantalla.</p>
+			</div>
+		</div>
+
+		<div class="tarjeta__cuerpo">
+			<form th:action="@{/colaboradores}" th:object="${formulario}" method="post">
+
+				<div class="bloque-form">
+					<div class="bloque-form__cabecera">
+						<div class="bloque-form__icono"><i class="fas fa-user"></i></div>
+						<div>
+							<h3>Datos personales</h3>
+							<p>Identificación y nombres legales que aparecen en el acta.</p>
+						</div>
+					</div>
+					<div class="bloque-form__cuerpo">
+						<div class="rejilla-2">
+							<label class="campo">
+								<span class="campo__etiqueta">Documento</span>
+								<input type="text" th:field="*{documento}" th:errorclass="campo--error" required>
+								<span class="campo__error" th:errors="*{documento}"></span>
+							</label>
+							<label class="campo">
+								<span class="campo__etiqueta">Nombres</span>
+								<input type="text" th:field="*{nombres}" th:errorclass="campo--error" required>
+								<span class="campo__error" th:errors="*{nombres}"></span>
+							</label>
+							<label class="campo">
+								<span class="campo__etiqueta">Apellidos</span>
+								<input type="text" th:field="*{apellidos}" th:errorclass="campo--error" required>
+								<span class="campo__error" th:errors="*{apellidos}"></span>
+							</label>
+							<label class="campo">
+								<span class="campo__etiqueta">Fecha de ingreso</span>
+								<input type="date" th:field="*{fechaIngreso}">
+							</label>
+						</div>
+					</div>
+				</div>
+
+				<div class="bloque-form">
+					<div class="bloque-form__cabecera">
+						<div class="bloque-form__icono"><i class="fas fa-phone"></i></div>
+						<div>
+							<h3>Contacto y ubicación</h3>
+							<p>Cómo ubicar al colaborador para coordinar turnos y transporte.</p>
+						</div>
+					</div>
+					<div class="bloque-form__cuerpo">
+						<div class="rejilla-2">
+							<label class="campo">
+								<span class="campo__etiqueta">Celular</span>
+								<input type="tel" th:field="*{celular}" placeholder="Para confirmaciones SMS">
+							</label>
+							<label class="campo">
+								<span class="campo__etiqueta">Lugar de residencia</span>
+								<input type="text" th:field="*{lugarResidencia}" placeholder="Barrio, municipio o zona">
+							</label>
+							<label class="campo campo--ancho">
+								<span class="campo__etiqueta">Ubicación / dirección</span>
+								<input type="text" th:field="*{ubicacionResidencia}" placeholder="Dirección o referencia de recogida">
+							</label>
+						</div>
+					</div>
+				</div>
+
+				<div class="bloque-form">
+					<div class="bloque-form__cabecera">
+						<div class="bloque-form__icono"><i class="fas fa-briefcase"></i></div>
+						<div>
+							<h3>Asignación</h3>
+							<p>Área, cargo y turno para el que queda habilitado.</p>
+						</div>
+					</div>
+					<div class="bloque-form__cuerpo">
+						<div class="rejilla-2">
+							<label class="campo">
+								<span class="campo__etiqueta">Área</span>
+								<select th:field="*{areaId}" required>
+									<option th:each="area : ${gestion.areas}" th:value="${area.id}" th:text="${area.nombre}">Área</option>
+								</select>
+							</label>
+							<label class="campo">
+								<span class="campo__etiqueta">Cargo</span>
+								<select th:field="*{cargoId}" required>
+									<option th:each="cargo : ${gestion.cargos}" th:value="${cargo.id}" th:text="${cargo.nombre}">Cargo</option>
+								</select>
+							</label>
+							<label class="campo">
+								<span class="campo__etiqueta">Turno</span>
+								<select th:field="*{turnoId}">
+									<option value="">Sin turno</option>
+									<option th:each="turno : ${gestion.turnos}" th:value="${turno.id}" th:text="${turno.nombre}">Turno</option>
+								</select>
+							</label>
+						</div>
+
+						<label class="check">
+							<input type="checkbox" th:field="*{activo}">
+							<span>Colaborador activo para programación</span>
+						</label>
+					</div>
+				</div>
+
+				<div class="form-actions-bar">
+					<div class="form-actions-bar__inicio">
+						<a th:href="@{/colaboradores}" class="boton boton--fantasma">
+							<i class="fas fa-arrow-left"></i> Volver
+						</a>
+					</div>
+					<button type="submit" class="boton boton--primario">
+						<i class="fas fa-floppy-disk"></i> Guardar colaborador
+					</button>
+				</div>
+
+			</form>
+		</div>
+	</div>
+
+	<!-- ======== CARGO NUEVO ======== -->
+	<!--
+		El cargo se puede crear en el mismo momento: si el que necesita no existe,
+		se escribe aquí y se guarda. No es obligatorio, pero evita tener que salir
+		a otra pantalla y volver.
+	-->
+	<div class="tarjeta tarjeta--config">
+		<div class="tarjeta__cabecera">
+			<span class="sec-icono sec-icono--cian" aria-hidden="true"><i class="fas fa-briefcase"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2>Crear un cargo nuevo</h2>
+				<p>Si el cargo que necesita no está en la lista, créelo aquí.</p>
+			</div>
+		</div>
+
+		<div class="tarjeta__cuerpo">
+			<form th:action="@{/colaboradores/cargos}" method="post" class="rejilla-2">
+				<label class="campo">
+					<span class="campo__etiqueta">Nombre del cargo</span>
+					<input type="text" name="nombre" placeholder="Operador de cargador frontal" required>
+				</label>
+				<div class="campo">
+					<button type="submit" class="boton boton--fantasma boton--bloque">
+						<i class="fas fa-plus"></i> Crear cargo
+					</button>
+				</div>
+			</form>
+		</div>
+	</div>
+
+</div>
+</body>
+</html>

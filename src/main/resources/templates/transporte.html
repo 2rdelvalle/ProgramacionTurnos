@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="es" th:replace="~{fragments/layout :: pagina('Salidas y transporte', 'transporte', ~{::contenido})}">
+<body>
+<div th:fragment="contenido" class="transp">
+
+	<!--
+		Esta pantalla usa los componentes de app.css (hero-inicio, tarjeta,
+		tabla, etiqueta, boton, campo) más los bloques nuevos del sistema
+		visual: bloque-form, form-actions-bar.
+
+		Estructura:
+		- Hero + filtro de día.
+		- Tarjeta "Nueva salida" con un bloque-form (hora/vehículo/destino).
+		- Tarjeta "Salidas del día" (tabla simple).
+		- Tarjeta "Personas pendientes" (tabla con avatares y botones).
+
+		El catálogo (registrar vehículo, registrar destino y vehículos
+		registrados) vive aparte en /transporte/vehiculos: esta pantalla se
+		queda con lo que es del día.
+
+		En móvil:
+		- El hero se apila en una columna.
+		- El filtro de día se apila a todo el ancho.
+		- La tabla de salidas se convierte en tarjeta por salida.
+		- La lista de personas pendientes se apila: la persona arriba y los
+		  botones de asignación abajo a todo el ancho.
+		- Los inputs suben a 16px para que iOS no haga zoom al enfocar.
+	-->
+	<style>
+		/* =================================================================
+		   Transporte · estilos locales — rediseño
+		   ================================================================= */
+		.transp { animation: none; }
+		.transp .tarjeta { animation: mdqSube .42s var(--curva) .08s backwards; }
+
+		/* ---- Separación entre secciones ---- */
+		.transp > .tarjeta { margin-bottom: 2rem; }
+
+		/* ---- Filtro de fecha ---- */
+		.transp .filtros { margin-bottom: 2rem; border-radius: var(--radio); border: 1px solid var(--linea); box-shadow: var(--sombra-1); }
+		.transp .filtros .campo { flex: 0 1 13rem; min-width: 11rem; margin-bottom: 0; }
+
+		/* ====== CABECERA DE TARJETA REDISEÑADA ====== */
+		/* Cada sección tiene su propia identidad: acento de color izquierdo
+		   + pill de ícono + título + descripción en columna.
+		   Se elimina el pseudo-elemento ::before del h2 (la barrilla dorada)
+		   porque el accent-bar lateral cumple esa función mejor. */
+
+		.transp .tarjeta {
+			border-top: 3px solid var(--marca-500);
+		}
+		.transp .tarjeta--salidas { border-top-color: var(--marca-500); }
+		.transp .tarjeta--personas { border-top-color: var(--ok-700); }
+		.transp .tarjeta--nueva  { border-top-color: var(--oro-600); }
+
+		/* Cabecera rediseñada: ícono grande + texto, sin la barrilla lateral */
+		.transp .tarjeta__cabecera {
+			padding: 1.25rem 1.5rem;
+			gap: 1rem;
+			background: #fff;
+			border-bottom: 1px solid var(--linea);
+		}
+
+		/* Pill de ícono de sección: cuadrado pequeño con color propio */
+		.transp .sec-icono {
+			flex: none;
+			display: grid;
+			place-items: center;
+			width: 2.375rem;
+			height: 2.375rem;
+			border-radius: 10px;
+			font-size: .9375rem;
+			color: #fff;
+		}
+		.transp .sec-icono--azul  { background: linear-gradient(135deg, var(--marca-600), var(--marca-500)); box-shadow: 0 3px 10px rgba(33,104,168,.22); }
+		.transp .sec-icono--verde { background: linear-gradient(135deg, #15803d, #22c55e); box-shadow: 0 3px 10px rgba(21,128,61,.22); }
+		.transp .sec-icono--oro   { background: linear-gradient(135deg, var(--oro-600), var(--oro-500)); box-shadow: 0 3px 10px rgba(240,154,54,.25); }
+
+		.transp .tarjeta__titulo-grupo h2 {
+			font-size: 1rem;
+			letter-spacing: -.01em;
+			color: var(--marca-800);
+		}
+		/* Quitar la barrilla dorada ::before del h2 en este contexto */
+		.transp .tarjeta__cabecera h2::before,
+		.transp .tarjeta__titulo-grupo h2::before { display: none; }
+
+		.transp .tarjeta__titulo-grupo p {
+			margin-top: .25rem;
+			font-size: .8125rem;
+			color: var(--tinta-tenue);
+		}
+
+		/* ====== BLOQUE DE FORMULARIO ====== */
+		/* Se elimina la cabecera propia del bloque-form y se simplifica:
+		   el bloque es solo un contenedor de campos con separación clara. */
+		.transp .bloque-form {
+			border: none;
+			background: var(--fondo);
+			border-radius: var(--radio-chico);
+		}
+		.transp .bloque-form__cabecera {
+			display: none; /* El título ya está en la tarjeta */
+		}
+		.transp .bloque-form__cuerpo {
+			padding: 1.25rem;
+			gap: 1.125rem;
+		}
+		.transp .bloque-form__cuerpo .campo { margin-bottom: 0; }
+
+		/* ---- Rejillas internas de formulario ---- */
+		.transp .rejilla-3 {
+			display: grid;
+			grid-template-columns: repeat(3, 1fr);
+			gap: 1rem 1.25rem;
+		}
+		@media (max-width: 760px) {
+			.transp .rejilla-3 { grid-template-columns: 1fr; }
+		}
+
+		/* ====== TABLAS REDISEÑADAS ====== */
+		/* Cabecera de tabla: ya no es azul oscuro. Fondo muy claro con
+		   texto azul medio y borde inferior definido. */
+		.transp .tabla thead th {
+			background: #f0f5fb;
+			color: var(--marca-700);
+			border-bottom: 2px solid var(--marca-100);
+			font-size: .625rem;
+			font-weight: 800;
+			letter-spacing: .08em;
+			text-transform: uppercase;
+			padding: .8125rem 1rem;
+		}
+		.transp .tabla thead th:first-child {
+			border-left: 3px solid var(--marca-400);
+		}
+
+		/* Filas con buen padding y hover suave */
+		.transp .tabla tbody td {
+			padding: .9375rem 1rem;
+			border-bottom: 1px solid #edf1f7;
+			vertical-align: middle;
+		}
+		.transp .tabla tbody tr:last-child td { border-bottom: 0; }
+		.transp .tabla tbody tr:hover { background: var(--marca-050); }
+		.transp .tabla tbody tr:nth-child(even) { background: #fafcff; }
+		.transp .tabla tbody tr:nth-child(even):hover { background: var(--marca-050); }
+
+		/* ---- Cifra grande (hora en la tabla) ---- */
+		.transp .hora {
+			display: inline-block;
+			color: var(--marca-600);
+			font-weight: 800;
+			font-size: .9375rem;
+			font-variant-numeric: tabular-nums;
+			letter-spacing: -.01em;
+		}
+		.transp .placa {
+			font-weight: 800;
+			font-size: .875rem;
+			color: var(--marca-700);
+			letter-spacing: .01em;
+		}
+
+		/* ---- Badge de pasajeros ---- */
+		.transp .pasajeros {
+			display: inline-flex;
+			align-items: center;
+			padding: .3125rem .875rem;
+			border-radius: 20px;
+			font-size: .75rem;
+			font-weight: 800;
+			background: var(--marca-100);
+			color: var(--marca-700);
+			border: 1.5px solid #c5d9ef;
+			font-variant-numeric: tabular-nums;
+			letter-spacing: .01em;
+		}
+
+		/* ---- Persona con avatar ---- */
+		.transp .persona {
+			display: flex;
+			align-items: center;
+			gap: .75rem;
+			min-width: 0;
+			flex-wrap: wrap;
+		}
+		.transp .inicial {
+			flex: none;
+			display: grid;
+			place-items: center;
+			width: 2.25rem;
+			height: 2.25rem;
+			border-radius: 50%;
+			background: linear-gradient(135deg, var(--marca-600), var(--marca-500));
+			color: #fff;
+			font-size: .8125rem;
+			font-weight: 800;
+			box-shadow: 0 2px 8px rgba(30, 58, 95, .2);
+			text-transform: uppercase;
+		}
+
+		/* ---- Formularios de asignación inline ---- */
+		.transp .asignar-wrap {
+			display: flex;
+			flex-wrap: wrap;
+			gap: .5rem;
+			align-items: center;
+		}
+
+		/* ---- Asignación masiva: barra sobre la tabla ---- */
+		.transp .masiva-bar {
+			padding: 1rem 1.5rem;
+			background: var(--marca-050);
+			border-bottom: 1px solid var(--linea);
+		}
+		.transp .masiva-form {
+			display: flex;
+			flex-wrap: wrap;
+			gap: .75rem;
+			align-items: flex-end;
+		}
+		.transp .masiva-form .campo {
+			flex: 1 1 17rem;
+			min-width: 0;
+			margin-bottom: 0;
+		}
+		.transp .masiva-ayuda {
+			margin: .625rem 0 0;
+			font-size: .75rem;
+			color: var(--tinta-tenue);
+			line-height: 1.5;
+		}
+
+		/* Fila de una persona: casilla + desplegable + enviar */
+		.transp .asignar-fila {
+			display: flex;
+			gap: .5rem;
+			align-items: center;
+			flex-wrap: wrap;
+		}
+		.transp .asignar-fila form {
+			display: flex;
+			gap: .5rem;
+			align-items: center;
+			flex-wrap: wrap;
+			flex: 1 1 auto;
+			min-width: 0;
+		}
+		.transp .asignar-fila select {
+			flex: 1 1 11rem;
+			min-width: 0;
+			padding: .4375rem .625rem;
+			border: 1px solid var(--linea);
+			border-radius: var(--radio-chico);
+			background: #fff;
+			font-size: .8125rem;
+		}
+		.transp .masiva-check {
+			flex: none;
+			width: 1.125rem;
+			height: 1.125rem;
+			accent-color: var(--ok-700);
+			cursor: pointer;
+		}
+
+		/* Aviso "ya tiene vehículo" */
+		.transp .asignado {
+			display: inline-flex;
+			align-items: center;
+			gap: .5rem;
+			padding: .4375rem .875rem;
+			border-radius: var(--radio-mini);
+			background: var(--ok-100);
+			border: 1px solid var(--ok-borde);
+			color: var(--ok-700);
+			font-size: .75rem;
+			font-weight: 700;
+			line-height: 1.4;
+		}
+		.transp .asignado i { flex: none; }
+
+		/* ---- Aviso de lista vacía ---- */
+		.transp .tabla--vacia td {
+			white-space: normal;
+			line-height: 1.7;
+			text-align: center;
+			padding: 3rem 1rem;
+		}
+		.transp .tabla--vacia strong {
+			display: block;
+			margin-bottom: .375rem;
+			color: var(--tinta-media);
+			font-size: .9375rem;
+		}
+
+		/* =================================================================
+		   Móvil
+		   ================================================================= */
+		@media (max-width: 768px) {
+			.transp .campo input,
+			.transp .campo select { font-size: 16px; }
+
+			.transp .filtros .campo,
+			.transp .filtros__fin { width: 100%; min-width: 0; }
+			.transp .filtros__fin { margin-left: 0; }
+			.transp .filtros__fin .boton { flex: 1; }
+
+			.transp .form-actions-bar {
+				flex-direction: column-reverse;
+				align-items: stretch;
+			}
+			.transp .form-actions-bar .boton {
+				width: 100%;
+				justify-content: center;
+			}
+
+			/* Tabla de salidas: tarjeta por salida */
+			.transp .tabla--salidas tbody tr { display: flex; flex-direction: column; }
+			.transp .tabla--salidas tbody td.celda-hora {
+				order: -1;
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: .75rem;
+				padding: .875rem .875rem .75rem;
+				text-align: left;
+				background: var(--marca-050);
+				border-bottom: 1px solid var(--linea);
+			}
+			.transp .tabla--salidas tbody td.celda-hora::before { content: none; }
+			.transp .tabla--salidas tbody td.celda-hora .hora { font-size: 1.125rem; }
+
+			/* Tabla de personas pendientes */
+			.transp .tabla--pendientes tbody tr { display: flex; flex-direction: column; }
+			.transp .tabla--pendientes tbody td.celda-persona {
+				order: -1;
+				display: block;
+				padding: .875rem .875rem .75rem;
+				text-align: left;
+				background: var(--marca-050);
+				border-bottom: 1px solid var(--linea);
+			}
+			.transp .tabla--pendientes tbody td.celda-persona::before { content: none; }
+			.transp .tabla--pendientes tbody td.celda-asignar {
+				order: 1;
+				display: block;
+				padding: .875rem;
+				text-align: left;
+				background: #fafcff;
+			}
+			.transp .tabla--pendientes tbody td.celda-asignar::before {
+				display: block;
+				margin-bottom: .625rem;
+			}
+			.transp .asignar-wrap { flex-direction: column; align-items: stretch; }
+			.transp .asignar-wrap form,
+			.transp .asignar-wrap .boton { width: 100%; }
+			.transp .asignar-wrap .boton { justify-content: center; }
+
+			/* Asignación masiva: todo a ancho completo */
+			.transp .masiva-bar { padding: .875rem; }
+			.transp .masiva-form { flex-direction: column; align-items: stretch; }
+			.transp .masiva-form .campo { flex: none; width: 100%; }
+			.transp .masiva-form .boton { width: 100%; justify-content: center; }
+			.transp .asignar-fila { width: 100%; }
+			.transp .asignar-fila form { width: 100%; }
+			.transp .asignar-fila select,
+			.transp .asignar-fila .boton { flex: 1 1 100%; }
+			.transp .asignar-fila .boton { justify-content: center; }
+
+			.transp .tabla tbody tr.tabla--vacia td { display: block; text-align: center; }
+			.transp .tabla tbody tr.tabla--vacia td::before { content: none; }
+		}
+	</style>
+
+	<!-- ======== PORTADA ======== -->
+	<section class="hero-inicio">
+		<div class="hero-inicio__decoracion"><i class="fas fa-car-side"></i></div>
+		<div class="hero-inicio__contenido">
+			<span class="hero-inicio__etiqueta">
+				<i class="fas fa-car-side"></i> Salidas del día
+			</span>
+			<h1>Salidas y transporte</h1>
+			<p>
+				Asigne placa y destino a las personas con programación confirmada.
+			</p>
+		</div>
+	</section>
+
+	<!-- ======== FILTRO DÍA ======== -->
+	<form class="filtros" th:action="@{/transporte}" method="get">
+		<div class="campo">
+			<label class="campo__etiqueta" for="filtro-dia">Día</label>
+			<input id="filtro-dia" type="date" name="dia" th:value="${dia}">
+		</div>
+		<div class="filtros__fin">
+			<button type="submit" class="boton">
+				<i class="fas fa-calendar-day"></i> Ver día
+			</button>
+		</div>
+	</form>
+
+	<!-- ======== NUEVA SALIDA ======== -->
+	<div class="tarjeta tarjeta--nueva">
+		<div class="tarjeta__cabecera">
+			<span class="sec-icono sec-icono--oro" aria-hidden="true"><i class="fas fa-plus"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2>Nueva salida</h2>
+				<p>Defina la hora, el vehículo y el destino antes de asignar pasajeros.</p>
+			</div>
+		</div>
+
+		<div class="tarjeta__cuerpo">
+			<form th:action="@{/transporte/viajes}" method="post">
+
+				<div class="bloque-form">
+					<div class="bloque-form__cabecera">
+						<div class="bloque-form__icono"><i class="fas fa-route"></i></div>
+						<div>
+							<h3>Datos del viaje</h3>
+							<p>La hora de salida se toma como referencia para el reporte del día.</p>
+						</div>
+					</div>
+					<div class="bloque-form__cuerpo">
+						<div class="rejilla-3">
+							<label class="campo">
+								<span class="campo__etiqueta">Salida</span>
+								<input type="datetime-local" name="salida" th:value="${dia + 'T19:00'}" required>
+							</label>
+							<label class="campo">
+								<span class="campo__etiqueta">Vehículo / placa</span>
+								<select name="vehiculoId" required>
+									<option value="">Seleccione vehículo</option>
+									<option th:each="vehiculo : ${vehiculos}" th:value="${vehiculo.id}"
+											th:text="${vehiculo.placa + ' · capacidad ' + vehiculo.capacidad}">Placa</option>
+								</select>
+							</label>
+							<label class="campo">
+								<span class="campo__etiqueta">Destino</span>
+								<select name="destinoId" required>
+									<option value="">Seleccione destino</option>
+									<option th:each="destino : ${destinos}" th:value="${destino.id}"
+											th:text="${destino.nombre + (destino.zona != null ? ' · ' + destino.zona : '')}">Destino</option>
+								</select>
+							</label>
+						</div>
+					</div>
+				</div>
+
+				<div class="form-actions-bar">
+					<button type="submit" class="boton boton--primario">
+						<i class="fas fa-car-side"></i> Crear salida
+					</button>
+				</div>
+			</form>
+		</div>
+	</div>
+
+	<!-- ======== TABLA SALIDAS DEL DÍA ======== -->
+	<div class="tarjeta tarjeta--salidas">
+		<div class="tarjeta__cabecera">
+			<span class="sec-icono sec-icono--azul" aria-hidden="true"><i class="fas fa-list-check"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2>Salidas del día</h2>
+				<p>Vehículos, destinos y ocupación de cada salida programada.</p>
+			</div>
+			<span class="etiqueta" th:text="${#lists.size(salidas)} + ' salida(s)'">0 salidas</span>
+		</div>
+
+		<div class="tabla-envoltura">
+			<table class="tabla tabla--salidas">
+				<thead>
+				<tr>
+					<th>Hora</th>
+					<th>Vehículo</th>
+					<th>Destino</th>
+					<th class="tabla__num">Pasajeros</th>
+					<th class="tabla__acciones">Acción</th>
+				</tr>
+				</thead>
+				<tbody>
+				<tr th:each="viaje : ${salidas}">
+					<td class="celda-hora" data-label="Hora">
+						<span class="hora" th:text="${#temporals.format(viaje.salida, 'HH:mm')}">19:00</span>
+						<a th:href="@{/transporte/reporte(dia=${dia})}" target="_blank"
+						   class="boton boton--fantasma boton--chico"
+						   th:if="${viajeStat.first}">
+							<i class="fas fa-file-pdf"></i> Reporte / PDF
+						</a>
+					</td>
+					<td data-label="Vehículo">
+						<span class="placa" th:text="${viaje.vehiculo.placa}">ABC123</span>
+						<span class="tabla__secundario" th:if="${viaje.vehiculo.proveedor != null}"
+							  th:text="${'Proveedor: ' + viaje.vehiculo.proveedor}">Proveedor</span>
+					</td>
+					<td data-label="Destino">
+						<span th:text="${viaje.destino.nombre}">Destino</span>
+						<span class="tabla__secundario" th:if="${viaje.destino.direccion != null}"
+							  th:text="${viaje.destino.direccion}">Dirección</span>
+						<span class="tabla__secundario" th:if="${viaje.destino.referencia != null}"
+							  th:text="${viaje.destino.referencia}">Referencia</span>
+					</td>
+					<td class="tabla__num" data-label="Pasajeros">
+							<span class="pasajeros"
+								  th:text="${conteos[viaje.id]} + ' / ' + ${viaje.vehiculo.capacidad}">0 / 4</span>
+					</td>
+					<td class="tabla__acciones" data-label="Acción">
+						<!--
+							Antes no había forma de quitar una salida: se creaba y se
+							quedaba en la lista. Ahora se elimina, con su confirmación,
+							y solo si el coordinador lo pide de verdad.
+						-->
+						<form th:action="@{/transporte/viajes/{id}/eliminar(id=${viaje.id})}"
+							  method="post" class="form-linea"
+							  th:attr="data-confirm=|¿Eliminar la salida de las ${#temporals.format(viaje.salida, 'HH:mm')}? Se quitan también sus pasajeros.|,data-confirm-peligro='true'">
+							<input type="hidden" name="dia" th:value="${dia}">
+							<button type="submit" class="boton boton--peligro boton--chico">
+								<i class="fas fa-trash-can"></i> Eliminar
+							</button>
+						</form>
+					</td>
+				</tr>
+				<tr th:if="${#lists.isEmpty(salidas)}" class="tabla--vacia">
+					<td colspan="5" data-label="Aviso">
+						<strong>Sin salidas configuradas</strong>
+						No hay salidas configuradas para este día. Cree la primera con el formulario de arriba.
+					</td>
+				</tr>
+				</tbody>
+			</table>
+		</div>
+	</div>
+
+	<!-- ======== PERSONAS PENDIENTES ======== -->
+	<div class="tarjeta tarjeta--personas">
+		<div class="tarjeta__cabecera">
+			<span class="sec-icono sec-icono--verde" aria-hidden="true"><i class="fas fa-user-clock"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2>Personas pendientes de asignar</h2>
+				<!--
+					La lista es por el FIN del turno a propósito: la persona aparece
+					el día en que termina de trabajar, que es cuando el vehículo la
+					puede recoger. Antes se listaba por el día de entrada y un turno
+					que cruzaba la medianoche aparecía donde ninguna salida servía.
+				-->
+				<p>Solo aparecen quienes terminan su turno hoy (aprobadas, ajustadas o notificadas):
+					la salida debe ser el mismo día y dentro de las 8 horas posteriores a su fin.</p>
+			</div>
+		</div>
+
+		<!--
+			Asignación masiva: una salida y muchas personas de una vez. Los
+			checkboxes de la tabla viajan con este form por el atributo HTML5
+			"form", así el desplegable y el botón de cada fila pueden seguir
+			siendo formularios propios sin anidarse (un form dentro de otro no
+			existe en HTML).
+		-->
+		<div class="masiva-bar" th:unless="${#lists.isEmpty(programaciones)}">
+			<form id="masiva-form" th:action="@{/transporte/asignacion-masiva}" method="post" class="masiva-form">
+				<input type="hidden" name="dia" th:value="${dia}">
+				<label class="campo masiva-bar__salida">
+					<span class="campo__etiqueta">Asignar a salida</span>
+					<select name="viajeId" required th:disabled="${#lists.isEmpty(salidas)}">
+						<option value="" disabled selected hidden th:if="${#lists.isEmpty(salidas)}">
+							Cree primero una salida del día
+						</option>
+						<option th:each="viaje : ${salidas}" th:value="${viaje.id}"
+								th:text="${viaje.vehiculo.placa + ' · ' + viaje.destino.nombre + ' · ' + #temporals.format(viaje.salida, 'HH:mm') + ' · ' + cupos[viaje.id] + ' lugar(es)'}">Salida</option>
+					</select>
+				</label>
+				<button type="submit" name="modo" value="auto" class="boton boton--primario"
+						th:disabled="${#lists.isEmpty(salidas)}">
+					<i class="fas fa-wand-magic-sparkles"></i> Asignar todos los compatibles
+				</button>
+				<button type="submit" name="modo" value="seleccion" class="boton boton--contorno"
+						th:disabled="${#lists.isEmpty(salidas)}">
+					<i class="fas fa-user-check"></i> Asignar seleccionados
+				</button>
+			</form>
+			<p class="masiva-ayuda">
+				"Compatibles" = quienes ya terminan su turno antes de esa salida, con
+				salida dentro de las 8 horas posteriores a su fin, y aún caben en el
+				vehículo. También puede marcar casillas y usar "seleccionados".
+			</p>
+		</div>
+
+		<div class="tabla-envoltura">
+			<table class="tabla tabla--pendientes">
+				<thead>
+				<tr>
+					<th>Persona</th>
+					<th>Hora</th>
+					<th>Área</th>
+					<th>Asignar a salida</th>
+				</tr>
+				</thead>
+				<tbody>
+				<tr th:each="programacion : ${programaciones}">
+					<td class="celda-persona" data-label="Persona">
+						<div class="persona">
+								<span class="inicial" aria-hidden="true"
+									  th:text="${#strings.toUpperCase(#strings.substring(programacion.colaborador.nombreCompleto, 0, 1))}">N</span>
+							<span class="tabla__principal" th:text="${programacion.colaborador.nombreCompleto}">Persona</span>
+							<!--
+                                La persona se lleva en el vehículo porque alguien la propuso y
+                                Talento Humano la aprobó. Marcar aquí de dónde salió la excepción
+                                es lo que permite preguntarle a quien coordina el viaje por qué esa
+                                salida se armó con alguien sin los requisitos.
+                            -->
+							<span class="etiqueta etiqueta--alerta etiqueta--chico"
+								  th:if="${programacion.esEmergencia}"
+								  th:title="${programacion.referenciaEvento != null ? 'Evento: ' + programacion.referenciaEvento : 'Emergencia sin evento'}">
+									emergencia
+								</span>
+							<span class="etiqueta etiqueta--error etiqueta--chico"
+								  th:if="${programacion.incumpleAptitud}"
+								  title="Se escogió sin la aptitud de la operación">sin aptitud</span>
+						</div>
+					</td>
+					<td class="tabla__num" data-label="Hora">
+						<!--
+							La hora que importa para asignar vehículo es la de salida de la
+							persona, es decir cuando termina su turno (fin efectivo), no la
+							de entrada. Antes se mostraba el inicio y por eso no había
+							concordancia: el vehículo se programa para recoger a la persona
+							cuando sale, no cuando entra.
+						-->
+						<span class="hora" th:text="${#temporals.format(programacion.finEfectivo, 'HH:mm')}">22:00</span>
+						<span class="tabla__secundario" th:text="'Entra ' + ${#temporals.format(programacion.inicioEfectivo, 'HH:mm')}">Entra 19:00</span>
+					</td>
+					<td data-label="Área" th:text="${programacion.area.nombre}">Área</td>
+					<td class="celda-asignar" data-label="Asignar">
+						<!--
+							Si la persona ya subió a una salida, los botones de asignar se
+							quitan y en su lugar queda dicho a cuál vehículo se subió: la
+							pantalla anterior los seguía mostrando y con ellos la posibilidad
+							de subirla otra vez a una segunda salida.
+						-->
+						<div class="asignar-wrap" th:if="${viajeDeProgramacion.containsKey(programacion.id)}">
+							<p class="asignado">
+								<i class="fas fa-circle-check" aria-hidden="true"></i>
+								<span th:text="'Ya se le asignó el vehículo ' + ${viajeDeProgramacion[programacion.id].vehiculo.placa} + ', que sale a las ' + ${#temporals.format(viajeDeProgramacion[programacion.id].salida, 'HH:mm')}">Ya se le asignó el vehículo ABC123, que sale a las 22:00</span>
+							</p>
+							<!--
+								Se desvincula y no se borra: si la persona subió al vehículo
+								equivocado hay que poder quitarla de esa salida sin perder su
+								programación aprobada ni el vehículo. Una vez quitada, la fila
+								vuelve a ofrecer las salidas del día.
+							-->
+							<form th:action="@{/transporte/pasajeros/{id}/quitar(id=${programacion.id})}"
+								  method="post" class="form-linea"
+								  th:attr="data-confirm=|¿Quitar a ${programacion.colaborador.nombreCompleto} del vehículo ${viajeDeProgramacion[programacion.id].vehiculo.placa}? Solo se desvincula del transporte: la programación y el vehículo siguen existiendo.|,data-confirm-peligro='true',data-confirm-ok='Sí, quitar'">
+								<input type="hidden" name="dia" th:value="${dia}">
+								<button type="submit" class="boton boton--peligro boton--chico">
+									<i class="fas fa-user-minus"></i> Desvincular
+								</button>
+							</form>
+						</div>
+						<div class="asignar-wrap" th:unless="${viajeDeProgramacion.containsKey(programacion.id)}">
+							<div class="asignar-fila">
+								<!--
+									Para la asignación masiva: la casilla viaja en el form
+									de la barra de arriba (atributo "form") y el desplegable
+									solo ofrece salidas donde esta persona sí puede subir
+									(la salida no puede ser antes de que termine su turno,
+									ni estar llena).
+								-->
+								<input type="checkbox" class="masiva-check" name="programacionIds"
+									   th:value="${programacion.id}" form="masiva-form"
+									   title="Marcar para asignación masiva"
+									   th:disabled="${#lists.isEmpty(salidas)}">
+								<form th:id="'fila-' + programacion.id" th:action="@{/transporte/pasajeros}"
+									  method="post">
+									<input type="hidden" name="programacionId" th:value="${programacion.id}">
+									<input type="hidden" name="dia" th:value="${dia}">
+									<select name="viajeId" required
+											th:disabled="${#lists.isEmpty(salidasCompatibles[programacion.id])}"
+											aria-label="Salida para asignar">
+										<option th:each="viaje : ${salidasCompatibles[programacion.id]}"
+												th:value="${viaje.id}"
+												th:text="${viaje.vehiculo.placa + ' · ' + viaje.destino.nombre + ' · ' + #temporals.format(viaje.salida, 'HH:mm')}">Salida</option>
+									</select>
+									<button type="submit" class="boton boton--primario boton--chico"
+											th:disabled="${#lists.isEmpty(salidasCompatibles[programacion.id])}">
+										<i class="fas fa-paper-plane"></i> Enviar
+									</button>
+								</form>
+							</div>
+							<span class="tenue" th:if="${#lists.isEmpty(salidasCompatibles[programacion.id])}"
+								  th:text="${#lists.isEmpty(salidas) ? 'Cree una salida para asignar'
+										  : 'Sin salida posible: el vehículo debe salir a las ' + #temporals.format(programacion.finEfectivo, 'HH:mm') + ' o después'}">Sin salidas</span>
+						</div>
+					</td>es que
+				</tr>
+				<tr th:if="${#lists.isEmpty(programaciones)}" class="tabla--vacia">
+					<td colspan="4" data-label="Aviso">
+						<strong>Sin personas pendientes</strong>
+						No hay personas aprobadas pendientes para este día.
+					</td>
+				</tr>
+				</tbody>
+			</table>
+		</div>
+	</div>
+
+</div>
+</body>
+</html>

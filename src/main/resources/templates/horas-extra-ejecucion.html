@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="es" th:replace="~{fragments/layout :: pagina('Horas ejecutadas', 'horas-ejecucion', ~{::contenido})}">
+<body>
+<div th:fragment="contenido" class="he-ejec">
+
+	<!--
+		Esta pantalla usa los componentes de app.css (hero-inicio, tarjeta,
+		filtros, tabla, etiqueta, boton) más el acento de color propio de la
+		tarjeta (tarjeta--ejecucion = azul, porque es un listado).
+
+		Cada fila trae su propio formulario: las horas reales se confirman en la
+		fila, sin abrir otra pantalla, y el valor que viene prellenado es el que
+		Talento Humano aprobó (las horas efectivas). Si la persona trabajó otra
+		cantidad, se corrige ahí mismo antes de guardar.
+
+		El botón de cerrar es de Talento Humano: la coordinación confirma las
+		horas, pero el cierre es la última palabra del flujo.
+
+		En móvil:
+		- El hero se apila en una columna.
+		- Los filtros se apilan a todo el ancho.
+		- La tabla se convierte en tarjeta por programación.
+		- Los inputs miden 16px para que iOS no haga zoom al enfocar.
+	-->
+	<style>
+		.he-ejec { animation: none; }
+		.he-ejec .tarjeta { animation: mdqSube .42s var(--curva) .08s backwards; }
+
+		/* Acento azul: la tarjeta es un listado */
+		.he-ejec .tarjeta--ejecucion { border-top: 3px solid var(--marca-500); }
+
+		/* ---- Filtros ---- */
+		.he-ejec .filtros .campo { flex: 1 1 12rem; }
+		.he-ejec .filtros .campo--buscar { flex: 2 1 14rem; }
+
+		/* ---- Persona: inicial + nombre ---- */
+		.he-ejec .persona {
+			display: flex;
+			align-items: center;
+			gap: .625rem;
+			min-width: 0;
+		}
+		.he-ejec .inicial {
+			flex: none;
+			display: grid;
+			place-items: center;
+			width: 2.25rem;
+			height: 2.25rem;
+			border-radius: 50%;
+			background: linear-gradient(135deg, var(--marca-600), var(--marca-500));
+			color: #fff;
+			font-size: .8125rem;
+			font-weight: 800;
+			box-shadow: 0 2px 8px rgba(30, 58, 95, .25);
+			text-transform: uppercase;
+		}
+
+		.he-ejec .tabla thead th.tabla__num { text-align: right; }
+
+		/* ---- Formulario dentro de la fila ---- */
+		.he-ejec .confirmar {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: flex-end;
+			gap: .5rem;
+		}
+		.he-ejec .confirmar .campo { flex: 1 1 7.5rem; min-width: 0; margin: 0; }
+		.he-ejec .confirmar input[type="number"] { max-width: 7rem; }
+		.he-ejec .confirmar .boton { flex: none; }
+
+		/* ---- Código de área ---- */
+		.he-ejec .codigo-area {
+			display: block;
+			margin-top: .125rem;
+			font-size: .6875rem;
+			font-weight: 800;
+			letter-spacing: .05em;
+			color: var(--cian);
+		}
+
+		/* ---- Aviso de lista vacía ---- */
+		.he-ejec .tabla--vacia td {
+			white-space: normal;
+			line-height: 1.7;
+			text-align: center;
+		}
+		.he-ejec .tabla--vacia strong {
+			display: block;
+			margin-bottom: .25rem;
+			color: var(--tinta-media);
+		}
+
+		/* =================================================================
+		   Móvil: una tarjeta por programación
+		   ================================================================= */
+		@media (max-width: 768px) {
+			.he-ejec .filtros .campo,
+			.he-ejec .filtros__fin { width: 100%; min-width: 0; }
+			.he-ejec .filtros__fin { margin-left: 0; }
+			.he-ejec .filtros__fin .boton { flex: 1; }
+
+			.he-ejec .tabla tbody tr { display: flex; flex-direction: column; }
+
+			.he-ejec .tabla tbody td.celda-nombre {
+				order: -1;
+				display: block;
+				padding: .875rem .875rem .75rem;
+				text-align: left;
+				background: var(--marca-050);
+				border-bottom: 1px solid var(--linea);
+			}
+			.he-ejec .tabla tbody td.celda-nombre::before { content: none; }
+			.he-ejec .celda-nombre .persona { font-size: 1rem; }
+			.he-ejec .celda-nombre .inicial { width: 2.5rem; height: 2.5rem; font-size: .9375rem; }
+
+			.he-ejec .confirmar { flex-direction: column; align-items: stretch; }
+			.he-ejec .confirmar input[type="number"] { max-width: none; }
+			.he-ejec .confirmar .boton { width: 100%; }
+
+			.he-ejec .tabla tbody tr.tabla--vacia td {
+				display: block;
+				text-align: center;
+			}
+			.he-ejec .tabla tbody tr.tabla--vacia td::before { content: none; }
+		}
+	</style>
+
+	<!-- ======== PORTADA ======== -->
+	<section class="hero-inicio">
+		<div class="hero-inicio__decoracion"><i class="fas fa-user-clock"></i></div>
+		<div class="hero-inicio__contenido">
+			<span class="hero-inicio__etiqueta">
+				<i class="fas fa-check-double"></i> Horas reales, no programadas
+			</span>
+			<h1>Horas ejecutadas</h1>
+			<p>
+				Confirme cuánto trabajó de verdad cada persona: el valor que trae cada fila es el
+				aprobado, y se corrige en el acto si la realidad fue otra. Al confirmar, la programación
+				pasa a ejecutada; Talento Humano la cierra cuando no falte nada.
+			</p>
+		</div>
+	</section>
+
+	<!-- ======== FILTROS + TABLA ======== -->
+	<div class="tarjeta tarjeta--ejecucion">
+
+		<!-- Cabecera con icono azul: listado -->
+		<div class="tarjeta__cabecera">
+			<span class="sec-icono sec-icono--azul" aria-hidden="true"><i class="fas fa-clipboard-check"></i></span>
+			<div class="tarjeta__titulo-grupo">
+				<h2>Confirmación de ejecución</h2>
+				<p>Turnos notificados por confirmar y confirmados pendientes de cierre.</p>
+			</div>
+		</div>
+
+		<form class="filtros" th:action="@{/horas-extra/ejecucion}" method="get">
+			<div class="campo">
+				<label class="campo__etiqueta" for="filtro-estado">Estado</label>
+				<select id="filtro-estado" name="estado">
+					<option th:each="e : ${estadosConfirmacion}" th:value="${e.name()}" th:text="${e}"
+							th:selected="${e == estadoSeleccionado}">ESTADO</option>
+				</select>
+			</div>
+
+			<div class="campo campo--buscar">
+				<label class="campo__etiqueta" for="filtro-q">Buscar</label>
+				<input id="filtro-q" type="search" name="q" th:value="${busqueda}"
+					   placeholder="Nombre o documento">
+			</div>
+
+			<div class="campo">
+				<label class="campo__etiqueta" for="filtro-dia">Día</label>
+				<input id="filtro-dia" type="date" name="dia" th:value="${dia}">
+			</div>
+
+			<div class="filtros__fin">
+				<span class="etiqueta" th:text="${totalElementos} + ' en esta vista'">0 en esta vista</span>
+				<a th:href="@{/horas-extra/ejecucion}" class="boton boton--fantasma">
+					<i class="fas fa-eraser"></i> Limpiar
+				</a>
+				<button type="submit" class="boton">
+					<i class="fas fa-filter"></i> Filtrar
+				</button>
+			</div>
+		</form>
+
+		<div class="tabla-envoltura">
+			<table class="tabla">
+				<thead>
+				<tr>
+					<th>Colaborador</th>
+					<th class="tabla__num">Horario</th>
+					<th>Estado</th>
+					<th>Horas reales</th>
+					<th>Cierre</th>
+				</tr>
+				</thead>
+				<tbody>
+				<tr th:each="p : ${programaciones}" th:with="hora=${horas[p.id]}">
+					<td class="celda-nombre" data-label="Colaborador">
+						<div class="persona">
+								<span class="inicial" aria-hidden="true"
+									  th:text="${#strings.toUpperCase(#strings.substring(p.colaboradorNombre, 0, 1))}">N</span>
+							<span>
+									<span class="tabla__principal" th:text="${p.colaboradorNombre}">Nombre</span>
+									<span class="tabla__secundario" th:text="${p.colaboradorDocumento}">CC</span>
+								</span>
+						</div>
+						<span class="codigo-area" th:text="${p.areaCodigo}">OPE</span>
+					</td>
+					<td class="tabla__num" data-label="Horario">
+						<span th:text="${#temporals.format(p.inicioEfectivo, 'dd/MM/yyyy HH:mm')}">inicio</span>
+						<span th:text="${#temporals.format(p.finEfectivo, 'dd/MM/yyyy HH:mm')}">fin</span>
+						<span class="tabla__secundario"
+							  th:text="${#numbers.formatDecimal(p.horasEfectivas, 1, 'COMMA', 2, 'POINT')} + ' h aprobadas'">
+							8,00 h aprobadas
+						</span>
+					</td>
+					<td data-label="Estado">
+						<span class="etiqueta"
+							  th:classappend="${p.estado == 'EJECUTADA'} ? 'etiqueta--ok' : 'etiqueta--alerta'"
+							  th:text="${p.estado == 'EJECUTADA' ? 'Confirmada' : 'Por confirmar'}">Por confirmar</span>
+					</td>
+					<td data-label="Horas reales">
+						<form class="confirmar" th:action="@{/horas-extra/ejecucion}" method="post">
+							<input type="hidden" name="programacionId" th:value="${p.id}">
+							<input type="hidden" name="estado" th:value="${estadoSeleccionado.name()}">
+							<input type="hidden" name="dia" th:value="${dia}">
+
+							<div class="campo">
+								<label class="campo__etiqueta" th:for="'horas-' + ${p.id}">Horas</label>
+								<input th:id="'horas-' + ${p.id}" type="number" name="horasEjecutadas"
+									   min="0.25" max="24" step="0.25" required
+									   th:value="${hora != null ? hora.horas : p.horasEfectivas}">
+							</div>
+
+							<div class="campo">
+								<label class="campo__etiqueta" th:for="'tipo-' + ${p.id}">Tipo</label>
+								<select th:id="'tipo-' + ${p.id}" name="tipo" required>
+									<option th:each="t : ${tiposHora}" th:value="${t}"
+											th:selected="${hora != null and hora.tipoHora == t}"
+											th:text="${#strings.replace(t.name(), '_', ' ')}">EXTRA DIURNA</option>
+								</select>
+							</div>
+
+							<div class="campo">
+								<label class="campo__etiqueta" th:for="'obs-' + ${p.id}">Observación</label>
+								<input th:id="'obs-' + ${p.id}" type="text" name="observacion" maxlength="255"
+									   th:value="${hora != null ? hora.observacion : ''}">
+							</div>
+
+							<button type="submit" class="boton boton--chico">
+								<i class="fas fa-check"></i>
+								<span th:text="${hora != null ? 'Actualizar' : 'Confirmar'}">Confirmar</span>
+							</button>
+						</form>
+					</td>
+					<td data-label="Cierre">
+						<span th:if="${p.estado == 'NOTIFICADA'}" class="etiqueta etiqueta--gris">Al confirmar</span>
+						<form th:if="${p.estado == 'EJECUTADA'}" sec:authorize="hasAnyRole('TALENTO_HUMANO','ADMIN')"
+							  th:action="@{/programaciones/{id}/cerrar(id=${p.id})}" method="post"
+							  th:attr="data-confirm=|¿Cerrar la programación de ${p.colaboradorNombre}? Pasa a ser registro histórico y no se reabre.|,data-confirm-peligro='true',data-confirm-ok='Sí, cerrar'">
+							<button type="submit" class="boton boton--chico boton--peligro">Cerrar</button>
+						</form>
+						<span th:if="${p.estado == 'EJECUTADA'}"
+							  sec:authorize="!hasAnyRole('TALENTO_HUMANO','ADMIN')"
+							  class="etiqueta etiqueta--gris">Cierra Talento Humano</span>
+					</td>
+				</tr>
+
+				<tr th:if="${#lists.isEmpty(programaciones)}" class="tabla--vacia">
+					<td colspan="5" data-label="Aviso">
+						<strong th:text="${estadoSeleccionado == 'EJECUTADA' ? 'No hay horas confirmadas' : 'No hay turnos por confirmar'}">
+							No hay turnos
+						</strong>
+						<span th:text="${avisoVacio}">
+							No hay programaciones notificadas en las áreas de su alcance con ese filtro.
+						</span>
+					</td>
+				</tr>
+				</tbody>
+			</table>
+		</div>
+
+		<div class="tarjeta__pie paginacion">
+			<span th:text="${#lists.size(programaciones)} + ' programacion(es) en pantalla'">0</span>
+
+			<!--
+				Diez por página, como el listado general. Los enlaces conservan los
+				filtros activos, así que pasar de página no pierde la vista elegida.
+			-->
+			<nav class="paginacion__navegacion" aria-label="Páginas del listado">
+				<a class="boton boton--chico boton--fantasma" th:if="${hayAnterior}"
+				   th:href="@{/horas-extra/ejecucion(pagina=${pagina - 1}, estado=${estadoSeleccionado.name()}, q=${busqueda}, dia=${dia})}">
+					<i class="fas fa-angle-left"></i> Anterior
+				</a>
+				<span class="paginacion__actual">
+					Página <strong th:text="${pagina + 1}">1</strong> de
+					<strong th:text="${totalPaginas}">1</strong>
+				</span>
+				<a class="boton boton--chico boton--fantasma" th:if="${haySiguiente}"
+				   th:href="@{/horas-extra/ejecucion(pagina=${pagina + 1}, estado=${estadoSeleccionado.name()}, q=${busqueda}, dia=${dia})}">
+					Siguiente <i class="fas fa-angle-right"></i>
+				</a>
+			</nav>
+		</div>
+	</div>
+
+</div>
+</body>
+</html>

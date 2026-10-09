@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es" th:replace="~{fragments/layout :: pagina('Acción no permitida', 'revision', ~{::contenido})}">
+
+<body>
+<div th:fragment="contenido" class="error-regla">
+
+	<!--
+		Esta pantalla ya no trae su propio sistema de diseño. Antes definía
+		:root propio (que pisaba app.css globalmente mientras estaba abierta)
+		y una familia .corp-* completa. Ahora usa los componentes de app.css
+		(hero-inicio, tarjeta, boton) y solo declara aquí lo propio de esta
+		página: el sello circular de error.
+
+		El 403 y el error de regla se parecen en pantalla pero no en causa:
+		uno es un rol que no alcanza y el otro un estado que ya no admite
+		la acción. Por eso el encabezado se redacta distinto en cada caso
+		y no se resuelve con una sola plantilla.
+	-->
+	<style>
+		.error-regla { animation: none; }
+		.error-regla .tarjeta { animation: mdqSube .42s var(--curva) .08s backwards; }
+
+		.error-regla .tarjeta {
+			text-align: center;
+			max-width: 42rem;
+			margin-left: auto;
+			margin-right: auto;
+		}
+
+		.error-regla .tarjeta__cuerpo {
+			padding: 2.25rem 1.75rem;
+		}
+
+		/* ---- Sello circular ---- */
+		.error-regla .sello {
+			position: relative;
+			width: 6rem;
+			height: 6rem;
+			margin: 0 auto 1.25rem;
+			border-radius: 50%;
+			background: linear-gradient(135deg, var(--error-100), #fee2e2);
+			border: 1px solid var(--error-borde);
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			font-size: 2.125rem;
+			color: var(--error-700);
+		}
+		.error-regla .sello::before {
+			content: '';
+			position: absolute;
+			inset: -.75rem;
+			border-radius: 50%;
+			border: 1px dashed rgba(240, 154, 54, .45);
+			animation: mdqGirar 20s linear infinite;
+		}
+
+		.error-regla h1 {
+			margin: 0 0 .875rem;
+			font-size: 1.4375rem;
+			font-weight: 800;
+			color: var(--marca-700);
+			letter-spacing: -.02em;
+		}
+
+		.error-regla p {
+			margin: 0 auto 1.625rem;
+			max-width: 56ch;
+			font-size: .90625rem;
+			line-height: 1.7;
+			color: var(--tinta-media);
+		}
+
+		/* ---- Acciones ---- */
+		.error-regla .acciones {
+			display: flex;
+			justify-content: center;
+			align-items: center;
+			gap: .625rem;
+			flex-wrap: wrap;
+		}
+
+		/* =================================================================
+		   Móvil
+		   ================================================================= */
+		@media (max-width: 768px) {
+			.error-regla .tarjeta__cuerpo { padding: 1.875rem 1.25rem; }
+			.error-regla h1 { font-size: 1.25rem; }
+			.error-regla .sello { width: 5rem; height: 5rem; font-size: 1.75rem; }
+
+			.error-regla .acciones {
+				flex-direction: column;
+				align-items: stretch;
+			}
+			.error-regla .acciones .boton {
+				width: 100%;
+				justify-content: center;
+			}
+		}
+	</style>
+
+	<div class="tarjeta">
+		<div class="tarjeta__cuerpo">
+			<div class="sello"><i class="fas fa-ban"></i></div>
+			<h1>La acción no aplica</h1>
+			<p th:if="${error != null}" th:text="${error}">Regla incumplida.</p>
+			<p th:unless="${error != null}">
+				El estado del registro no admite lo que se intentó hacer.
+			</p>
+			<div class="acciones">
+				<a th:href="@{/programaciones/revision}" class="boton boton--primario">
+					<i class="fas fa-arrow-left"></i> Volver a la cola
+				</a>
+				<a th:href="@{/}" class="boton boton--fantasma">
+					<i class="fas fa-house"></i> Ir al inicio
+				</a>
+			</div>
+		</div>
+	</div>
+
+</div>
+</body>
+
+</html>

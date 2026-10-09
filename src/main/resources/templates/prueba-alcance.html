@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es" th:replace="~{fragments/layout :: pagina('Prueba de alcance', 'inicio', ~{::contenido})}">
+
+<body>
+<div th:fragment="contenido" class="prueba">
+
+	<!--
+		Esta pantalla ya no trae su propio sistema de diseño. Antes definía
+		:root propio (que pisaba app.css globalmente mientras estaba abierta)
+		y una familia .corp-* completa. Ahora usa los componentes de app.css
+		(hero-inicio, tarjeta, campo, boton, alerta) y solo declara aquí lo
+		propio de esta página.
+
+		En móvil:
+		- El hero se apila en una columna.
+		- La ficha de datos pasa a una columna.
+		- El filtro de área se apila verticalmente.
+		- Los selects suben a 16px para que iOS no haga zoom al enfocar.
+	-->
+	<style>
+		.prueba { animation: none; }
+		.prueba .tarjeta { animation: mdqSube .42s var(--curva) .08s backwards; }
+
+		/* ---- Rejilla de datos ---- */
+		.prueba .rejilla-datos {
+			display: grid;
+			grid-template-columns: repeat(3, 1fr);
+			gap: 1.25rem 1.75rem;
+			margin: 0;
+		}
+		@media (max-width: 760px) { .prueba .rejilla-datos { grid-template-columns: 1fr; gap: 1rem; } }
+
+		.prueba .rejilla-datos dt {
+			margin-bottom: .3125rem;
+			font-size: .65625rem;
+			font-weight: 800;
+			letter-spacing: .07em;
+			text-transform: uppercase;
+			color: var(--tinta-tenue);
+		}
+		.prueba .rejilla-datos dd {
+			margin: 0;
+			font-size: .875rem;
+			font-weight: 700;
+			color: var(--tinta);
+			line-height: 1.5;
+		}
+
+		/* ---- Introducción ---- */
+		.prueba .intro {
+			margin: 0 0 1.375rem;
+			font-size: .875rem;
+			line-height: 1.7;
+			color: var(--tinta);
+		}
+
+		/* ---- Filtro de área ---- */
+		.prueba .filtro-linea {
+			display: flex;
+			align-items: flex-end;
+			gap: .75rem;
+			flex-wrap: wrap;
+		}
+		.prueba .filtro-linea .campo {
+			flex: 1 1 12rem;
+			margin-bottom: 0;
+		}
+
+		/* =================================================================
+		   Móvil
+		   ================================================================= */
+		@media (max-width: 768px) {
+			.prueba .campo select { font-size: 16px; }
+
+			.prueba .filtro-linea {
+				flex-direction: column;
+				align-items: stretch;
+			}
+			.prueba .filtro-linea .campo,
+			.prueba .filtro-linea .boton { width: 100%; }
+			.prueba .filtro-linea .boton { justify-content: center; }
+		}
+	</style>
+
+	<!-- ======== PORTADA ======== -->
+	<section class="hero-inicio">
+		<div class="hero-inicio__decoracion"><i class="fas fa-magnifying-glass"></i></div>
+		<div class="hero-inicio__contenido">
+			<span class="hero-inicio__etiqueta">
+				<i class="fas fa-magnifying-glass"></i> Filtro por área
+			</span>
+			<h1 th:if="${area != null}">Alcance verificado</h1>
+			<h1 th:if="${area == null}">Prueba de alcance</h1>
+			<p th:if="${area != null}">El servicio aceptó la operación porque el área está dentro de su alcance.</p>
+			<p th:if="${area == null}">Compruebe qué pasa cuando pide un área que no le toca.</p>
+		</div>
+	</section>
+
+	<!-- ======== ÁREA VERIFICADA ======== -->
+	<div class="tarjeta" th:if="${area != null}">
+		<div class="tarjeta__cuerpo">
+
+			<dl class="rejilla-datos">
+				<div>
+					<dt>Área</dt>
+					<dd th:text="${area.nombre}">Operaciones</dd>
+				</div>
+				<div>
+					<dt>Código</dt>
+					<dd th:text="${area.codigo}">OPE</dd>
+				</div>
+				<div>
+					<dt>Verificada por</dt>
+					<dd th:text="${principalActual.nombreCompleto}">Usuario</dd>
+				</div>
+			</dl>
+
+			<div class="tarjeta__pie">
+				<span>
+					Ahora pruebe con otro identificador de área desde el panel: si no está en su alcance,
+					el servicio lo rechaza, lo registra y lo manda al acceso denegado.
+				</span>
+			</div>
+
+		</div>
+	</div>
+
+	<!-- ======== SELECCIÓN DE ÁREA ======== -->
+	<div class="tarjeta" th:if="${area == null}">
+		<div class="tarjeta__cuerpo">
+
+			<p class="intro">Elija un área para comprobar el filtro de alcance.</p>
+
+			<form class="filtro-linea" th:action="@{/prueba-alcance}" method="get">
+				<label class="campo">
+					<span class="campo__etiqueta">Área</span>
+					<select name="areaId" required>
+						<option th:each="visible : ${areas}" th:value="${visible.id}"
+								th:text="${visible.nombre}">Área</option>
+					</select>
+				</label>
+				<button type="submit" class="boton boton--primario">Verificar</button>
+			</form>
+
+			<div class="tarjeta__pie">
+				<span>
+					Solo se ofrecen las áreas que ya están en su alcance. Para ver el rechazo
+					y su registro en la bitácora, use el identificador de un área ajena.
+				</span>
+			</div>
+
+		</div>
+	</div>
+
+</div>
+</body>
+
+</html>
