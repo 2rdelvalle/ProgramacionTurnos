@@ -1,6 +1,8 @@
 package com.mardique.programacion.service;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -13,18 +15,24 @@ import com.mardique.programacion.audit.EntidadAuditada;
 import com.mardique.programacion.audit.RegistroAuditoria;
 import com.mardique.programacion.domain.Colaborador;
 import com.mardique.programacion.domain.ColaboradorHabilitacion;
+import com.mardique.programacion.domain.ColaboradorNoDisponible;
 import com.mardique.programacion.domain.Habilitacion;
 import com.mardique.programacion.domain.Area;
 import com.mardique.programacion.domain.Cargo;
+import com.mardique.programacion.domain.Novedad;
 import com.mardique.programacion.domain.Turno;
+import com.mardique.programacion.domain.TipoNoDisponibilidad;
 import com.mardique.programacion.repository.AreaRepository;
 import com.mardique.programacion.repository.CargoRepository;
 import com.mardique.programacion.repository.ColaboradorHabilitacionRepository;
+import com.mardique.programacion.repository.ColaboradorNoDisponibleRepository;
 import com.mardique.programacion.repository.ColaboradorRepository;
 import com.mardique.programacion.repository.HabilitacionRepository;
+import com.mardique.programacion.repository.NovedadRepository;
 import com.mardique.programacion.repository.TurnoRepository;
 import com.mardique.programacion.security.ActualUsuario;
 import com.mardique.programacion.service.dto.ColaboradorGestionDto;
+import com.mardique.programacion.service.dto.NovedadRegistradaDto;
 import com.mardique.programacion.web.FormularioColaborador;
 
 @Service
@@ -42,6 +50,10 @@ public class ColaboradorGestionService {
 
 	private final TurnoRepository turnos;
 
+	private final ColaboradorNoDisponibleRepository noDisponibles;
+
+	private final NovedadRepository novedadesCatalogo;
+
 	private final AlcanceAreaService alcance;
 
 	private final AuditoriaService auditoria;
@@ -51,14 +63,17 @@ public class ColaboradorGestionService {
 
 	public ColaboradorGestionService(ColaboradorRepository colaboradores,
 			ColaboradorHabilitacionRepository aptitudes, HabilitacionRepository habilitaciones,
-			AreaRepository areas, CargoRepository cargos, TurnoRepository turnos, AlcanceAreaService alcance,
-			AuditoriaService auditoria, ActualUsuario actualUsuario) {
+			AreaRepository areas, CargoRepository cargos, TurnoRepository turnos,
+			ColaboradorNoDisponibleRepository noDisponibles, NovedadRepository novedadesCatalogo,
+			AlcanceAreaService alcance, AuditoriaService auditoria, ActualUsuario actualUsuario) {
 		this.colaboradores = colaboradores;
 		this.aptitudes = aptitudes;
 		this.habilitaciones = habilitaciones;
 		this.areas = areas;
 		this.cargos = cargos;
 		this.turnos = turnos;
+		this.noDisponibles = noDisponibles;
+		this.novedadesCatalogo = novedadesCatalogo;
 		this.alcance = alcance;
 		this.auditoria = auditoria;
 		this.actualUsuario = actualUsuario;
@@ -154,6 +169,61 @@ public class ColaboradorGestionService {
 				.entidadId(guardada.getId()).motivo("Aptitud actualizada por Talento Humano"));
 	}
 
+	/**
+	 * La misma aptitud para varias personas de una vez.
+	 *
+	 * <p>Asignar "Volquete" a los veinte del área era el mismo clic veinte
+	 * veces, uno por uno desde cada ficha. Aquí la aptitud y la vigencia se
+	 * validan una sola vez y la asignación se repite por cada persona marcada;
+	 * si algo falla, la transacción revierte entera con el motivo, porque una
+	 * aptitud a medias en el bloque deja un inventario que nadie sabe qué es.
+	 *
+	 * @param personas     ids elegidos en la pantalla; se ignoran repetidos.
+	 * @param habilitacionId aptitud a asignar.
+	 * @param vigenteDesde desde cuándo rige; sin fin (la masiva es de vigencia
+	 *                     abierta, el fin se ajusta después en la ficha).
+	 * @return cuántas personas quedaron con la aptitud.
+	 */
+	@PreAuthorize("hasRole('TALENTO_HUMANO')")
+	@Transactional
+	public int guardarAptitudMasiva(List<Long> personas, Long habilitacionId, LocalDate vigenteDesde) {
+		if (personas == null || personas.isEmpty()) {
+			throw new IllegalArgumentException("Marque al menos una persona.");
+		}
+		if (vigenteDesde == null) {
+			throw new IllegalArgumentException("Indique desde cuándo rige la aptitud.");
+		}
+		if (habilitacionId == null || habilitaciones.findById(habilitacionId).isEmpty()) {
+			throw new IllegalArgumentException("La aptitud no existe.");
+		}
+		LinkedHashSet<Long> elegidas = new LinkedHashSet<>(personas);
+		for (Long colaboradorId : elegidas) {
+			guardarAptitud(colaboradorId, habilitacionId, vigenteDesde, null);
+		}
+		return elegidas.size();
+	}
+
+	/** Catálogo de aptitudes activas, para el asignador masivo de la lista. */
+	@PreAuthorize("hasRole('TALENTO_HUMANO')")
+	@Transactional(readOnly = true)
+	public List<Habilitacion> habilitacionesDisponibles() {
+		return habilitaciones.findByActivaTrueOrderByNombreAsc();
+	}
+
+	/**
+	 * Personas con novedad (vacación, permiso, licencia…) que solapa hoy.
+	 *
+	 * <p>Es el número del panel de inicio: cuánta gente con ausencia registrada
+	 * no debería aparecer en la programación de este día, sin abrir ninguna
+	 * ficha.
+	 */
+	@PreAuthorize("hasRole('TALENTO_HUMANO')")
+	@Transactional(readOnly = true)
+	public long ausentesHoy() {
+		LocalDate hoy = LocalDate.now();
+		return noDisponibles.contarSolapadas(hoy.atStartOfDay(), hoy.plusDays(1).atStartOfDay());
+	}
+
 	@PreAuthorize("hasRole('TALENTO_HUMANO')")
 	@Transactional
 	public void eliminarAptitud(Long colaboradorId, Long asignacionId) {
@@ -167,6 +237,75 @@ public class ColaboradorGestionService {
 		auditoria.registrar(RegistroAuditoria.de(AccionAuditada.ELIMINAR,
 				EntidadAuditada.COLABORADOR_HABILITACION).entidadId(asignacionId)
 				.motivo("Aptitud retirada por Talento Humano"));
+	}
+
+	/**
+	 * Ausencias, permisos y vacaciones registrados a la persona.
+	 *
+	 * <p>Mientras exista un registro que cubra la fecha, la persona no aparece
+	 * como candidata: es el mismo bloqueo duro que ya usa la evaluación de
+	 * candidatos, solo que ahora con pantalla para cargarlo.
+	 */
+	@PreAuthorize("hasRole('TALENTO_HUMANO')")
+	@Transactional(readOnly = true)
+	public List<NovedadRegistradaDto> novedades(Long colaboradorId) {
+		cargar(colaboradorId);
+		return noDisponibles.findByColaboradorIdOrderByDesdeDesc(colaboradorId).stream()
+				.map(n -> new NovedadRegistradaDto(n.getId(), n.getTipo().name(),
+						n.getNovedad() == null ? null : n.getNovedad().getNombre(),
+						n.getDesde(), n.getHasta(), n.getObservacion()))
+				.toList();
+	}
+
+	/** Etiquetas del diccionario de novedades (el catálogo que antes era el Excel). */
+	@PreAuthorize("hasRole('TALENTO_HUMANO')")
+	@Transactional(readOnly = true)
+	public List<Novedad> catalogoNovedades() {
+		return novedadesCatalogo.findByActivaTrueOrderByNombreAsc();
+	}
+
+	@PreAuthorize("hasRole('TALENTO_HUMANO')")
+	@Transactional
+	public void guardarNovedad(Long colaboradorId, TipoNoDisponibilidad tipo, Long novedadId,
+			LocalDateTime desde, LocalDateTime hasta, String observacion) {
+		if (tipo == null) {
+			throw new IllegalArgumentException("Elija el tipo de novedad.");
+		}
+		if (desde == null || hasta == null || !hasta.isAfter(desde)) {
+			throw new IllegalArgumentException("El rango de fechas de la novedad no es válido.");
+		}
+		Colaborador colaborador = cargar(colaboradorId);
+		if (novedadId == null) {
+			throw new IllegalArgumentException("Elija la novedad del catálogo.");
+		}
+		Novedad novedad = novedadesCatalogo.findById(novedadId)
+				.orElseThrow(() -> new IllegalArgumentException("La novedad elegida no existe."));
+		ColaboradorNoDisponible registro = new ColaboradorNoDisponible();
+		registro.setColaborador(colaborador);
+		registro.setTipo(tipo);
+		registro.setNovedad(novedad);
+		registro.setDesde(desde);
+		registro.setHasta(hasta);
+		registro.setObservacion(vacioANulo(observacion));
+		ColaboradorNoDisponible guardado = noDisponibles.save(registro);
+		auditoria.registrar(RegistroAuditoria.de(AccionAuditada.CREAR,
+				EntidadAuditada.COLABORADOR_NO_DISPONIBLE).entidadId(guardado.getId())
+				.motivo("Novedad " + novedad.getNombre() + " registrada por Talento Humano"));
+	}
+
+	@PreAuthorize("hasRole('TALENTO_HUMANO')")
+	@Transactional
+	public void eliminarNovedad(Long colaboradorId, Long registroId) {
+		Colaborador colaborador = cargar(colaboradorId);
+		ColaboradorNoDisponible registro = noDisponibles.findById(registroId)
+				.orElseThrow(() -> new IllegalArgumentException("La novedad no existe."));
+		if (!registro.getColaborador().getId().equals(colaborador.getId())) {
+			throw new IllegalArgumentException("La novedad no pertenece al colaborador.");
+		}
+		noDisponibles.delete(registro);
+		auditoria.registrar(RegistroAuditoria.de(AccionAuditada.ELIMINAR,
+				EntidadAuditada.COLABORADOR_NO_DISPONIBLE).entidadId(registroId)
+				.motivo("Novedad eliminada por Talento Humano"));
 	}
 
 	@PreAuthorize("hasRole('TALENTO_HUMANO')")

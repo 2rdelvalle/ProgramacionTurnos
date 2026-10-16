@@ -129,6 +129,35 @@
 			persona.innerHTML = "<option value=''>Seleccione...</option>";
 		}
 
+		/*
+		 * La hora de inicio puede haber quedado fija por el modo EXTENDIDO
+		 * (readOnly, con sus chips ocultos). Una ficha clonada arranca
+		 * editable: si no, el "+" dejaría un campo vacío que nadie puede
+		 * escribir hasta que se vuelva a elegir persona y tipo.
+		 */
+		ficha.querySelectorAll('input[type=time]').forEach(function (hora) {
+			hora.readOnly = false;
+			hora.title = '';
+			var chips = hora.parentNode ? hora.parentNode.querySelector('.chips-horas') : null;
+			if (chips) {
+				chips.hidden = false;
+			}
+		});
+
+		/*
+		 * Lo mismo para las cajas que el script del formulario llena al
+		 * aplicar el modo y al calcular las horas: el texto del original se
+		 * clonaría tal cual y la nueva ficha nacería explicando un horario
+		 * que todavía no tiene.
+		 */
+		ocultar(ficha.querySelector('[data-parte="horario-habitual"]'), true);
+		var avisoHoras = ficha.querySelector('[data-parte="aviso-duracion"]');
+		if (avisoHoras) {
+			avisoHoras.hidden = true;
+			avisoHoras.textContent = '';
+			avisoHoras.className = 'aviso-duracion';
+		}
+
 		ficha.querySelectorAll(".campo--error").forEach(function (campo) {
 			campo.classList.remove("campo--error");
 		});

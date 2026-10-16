@@ -8,19 +8,362 @@
 		Cambio de turno para coordinadores de área. Solo se toca el turno: los
 		datos personales y las aptitudes siguen siendo de Talento Humano.
 
+		Estilo: mismo sistema de colaboradores.html y transporte.html.
+		Todas las reglas van prefijadas con .colab-edit y anulan las de app.css.
+
 		Color: verde (persona).
 	-->
 	<style>
-		.colab-edit { animation: none; }
-		.colab-edit .tarjeta { animation: mdqSube .42s var(--curva) .08s backwards; }
+		/* =================================================================
+		   Cambiar turno · estilos locales
+		   ================================================================= */
+		.colab-edit {
+			--a-navy: #12304f;
+			--a-azul: #174475;
+			--a-azul-hover: #123860;
+			--a-circulo: #194779;
+			--a-accion: #dd912c;
+			--a-accion-hover: #c9811f;
+			--a-oro-claro: #e8c27e;
+			--a-borde: #e3ebf4;
+			--a-suave: #f3f7fb;
+			--a-texto: #1b2b3f;
+			--a-tenue: #5b7191;
+			animation: none;
+		}
+		.colab-edit > .hero-inicio,
+		.colab-edit > .tarjeta,
+		.colab-edit > .panel-identidad { margin-bottom: 1.25rem; }
+
+		/* ---- Portada ---- */
+		.colab-edit .hero-inicio,
+		.colab-edit .hero-inicio * { animation: none; }
+		.colab-edit .hero-inicio {
+			flex-wrap: nowrap;
+			flex-direction: row;
+			justify-content: flex-start;
+			align-items: center;
+			gap: 1.25rem;
+			min-height: 9.5rem;
+			padding: 1.5rem 2rem;
+			border-radius: var(--radio);
+			background-color: #12304f;
+			background-image:
+					linear-gradient(100deg, #0c223b 0%, #123049 38%, rgba(30, 62, 94, .78) 68%, rgba(52, 70, 88, .55) 100%),
+					var(--foto, linear-gradient(120deg, #17385a, #2a4a66));
+			background-size: cover;
+			background-position: right center;
+			box-shadow: 0 8px 24px rgba(11, 25, 41, .16);
+		}
+		.colab-edit .hero-inicio::before,
+		.colab-edit .hero-inicio::after { content: none; }
+		.colab-edit .hero-icono {
+			flex: none;
+			display: grid;
+			place-items: center;
+			align-self: flex-start;
+			width: 3.25rem;
+			height: 3.25rem;
+			border-radius: 50%;
+			background: #e09837;
+			color: #fff;
+			font-size: 1.25rem;
+			box-shadow: 0 3px 10px rgba(224, 152, 55, .3);
+		}
+		.colab-edit .hero-inicio__contenido { max-width: 44rem; }
+		.colab-edit .hero-inicio__etiqueta {
+			display: block;
+			margin: 0 0 .25rem;
+			padding: 0;
+			background: none;
+			border-radius: 0;
+			color: var(--a-oro-claro);
+			font-size: .75rem;
+			font-weight: 700;
+			letter-spacing: .08em;
+			text-transform: uppercase;
+		}
+		.colab-edit .hero-inicio h1 {
+			margin: 0 0 .5rem;
+			font-size: 1.75rem;
+			font-weight: 700;
+			letter-spacing: -.01em;
+		}
+		.colab-edit .hero-inicio .hero-inicio__contenido p {
+			max-width: none;
+			color: rgba(255, 255, 255, .9);
+			font-size: .9375rem;
+			line-height: 1.55;
+		}
+
+		/* ---- Panel de identidad ---- */
+		.colab-edit .panel-identidad {
+			position: relative;
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto;
+			gap: 1.25rem;
+			align-items: center;
+			padding: 1.25rem 1.375rem;
+			border: 1px solid var(--a-borde);
+			border-radius: var(--radio);
+			background: #f8fafd;
+			overflow: hidden;
+		}
+		.colab-edit .panel-identidad::before { content: none; }
+		.colab-edit .panel-identidad__marca {
+			display: flex;
+			align-items: center;
+			gap: 1rem;
+			min-width: 0;
+		}
+		.colab-edit .panel-identidad__avatar {
+			flex: none;
+			width: 3.5rem;
+			height: 3.5rem;
+			display: grid;
+			place-items: center;
+			border-radius: 50%;
+			background: #2c5f94;
+			color: #fff;
+			font-size: 1.375rem;
+			font-weight: 600;
+			box-shadow: none;
+			text-transform: uppercase;
+			letter-spacing: .02em;
+		}
+		.colab-edit .panel-identidad__info h3 {
+			margin: 0;
+			font-size: 1.0625rem;
+			font-weight: 700;
+			color: var(--a-navy);
+			line-height: 1.3;
+			letter-spacing: -.005em;
+		}
+		.colab-edit .panel-identidad__info p {
+			margin: .1875rem 0 0;
+			font-size: .875rem;
+			font-weight: 500;
+			color: var(--a-tenue);
+			line-height: 1.5;
+		}
+
+		/* ---- Tarjeta y cabecera ---- */
+		.colab-edit .tarjeta {
+			border: 1px solid var(--a-borde);
+			border-radius: var(--radio);
+			background: #fff;
+			box-shadow: 0 2px 10px rgba(30, 58, 95, .05);
+			animation: none;
+			overflow: hidden;
+		}
+		.colab-edit .tarjeta:hover { box-shadow: 0 2px 10px rgba(30, 58, 95, .05); border-color: var(--a-borde); }
+		.colab-edit .tarjeta__cabecera {
+			justify-content: flex-start;
+			padding: 1.375rem 1.5rem;
+			gap: 1rem;
+			background: #f8fafd;
+			border-bottom: 1px solid var(--a-borde);
+		}
+		.colab-edit .tarjeta__titulo-grupo { flex: 1 1 16rem; }
+		.colab-edit .tarjeta__titulo-grupo h2 {
+			font-size: 1.1875rem;
+			font-weight: 700;
+			letter-spacing: -.005em;
+			color: var(--a-navy);
+		}
+		.colab-edit .tarjeta__cabecera h2::before,
+		.colab-edit .tarjeta__titulo-grupo h2::before { display: none; }
+		.colab-edit .tarjeta__titulo-grupo p {
+			margin-top: .25rem;
+			max-width: 62ch;
+			font-size: .875rem;
+			color: var(--a-tenue);
+		}
+		.colab-edit .tarjeta__cuerpo { padding: 1.5rem; }
 
 		/* Acento verde: la tarjeta habla de una persona */
-		.colab-edit .tarjeta--persona { border-top: 3px solid var(--ok-700); }
+		.colab-edit .tarjeta--persona { border-color: #dcebe2; }
+		.colab-edit .tarjeta--persona .tarjeta__cabecera {
+			background: #f7fbf8;
+			border-bottom-color: #dcebe2;
+		}
 
+		/* ---- Íconos de sección ---- */
+		.colab-edit .sec-icono {
+			flex: none;
+			display: grid;
+			place-items: center;
+			width: 3.5rem;
+			height: 3.5rem;
+			border-radius: 50%;
+			color: #fff;
+			font-size: 1.25rem;
+		}
+		.colab-edit .sec-icono--verde { background: #2d7a55; box-shadow: 0 3px 10px rgba(45, 122, 85, .25); }
+
+		/* ---- Botones ---- */
+		.colab-edit .boton {
+			padding: .75rem 1.375rem;
+			border: 1px solid var(--a-azul);
+			border-radius: 10px;
+			background: var(--a-azul);
+			color: #fff;
+			box-shadow: 0 3px 10px rgba(23, 68, 117, .22);
+			filter: none;
+			font-weight: 700;
+			letter-spacing: 0;
+		}
+		.colab-edit .boton::after { display: none; }
+		.colab-edit .boton:hover {
+			background: var(--a-azul-hover);
+			border-color: var(--a-azul-hover);
+			box-shadow: 0 4px 12px rgba(23, 68, 117, .28);
+			filter: none;
+			transform: none;
+		}
+		.colab-edit .boton--primario,
+		.colab-edit .boton--primario:hover {
+			border-color: var(--a-accion);
+			background: var(--a-accion);
+			box-shadow: 0 3px 10px rgba(221, 145, 44, .28);
+		}
+		.colab-edit .boton--primario:hover {
+			border-color: var(--a-accion-hover);
+			background: var(--a-accion-hover);
+			box-shadow: 0 4px 12px rgba(221, 145, 44, .36);
+		}
+		.colab-edit .boton--fantasma {
+			border: 1px solid #dce5ef;
+			background: #fff;
+			color: var(--a-navy);
+			box-shadow: none;
+		}
+		.colab-edit .boton--fantasma:hover {
+			border: 1px solid #c3d3e6;
+			background: #f3f7fc;
+			color: var(--a-navy);
+			box-shadow: none;
+		}
+
+		/* ---- Campos ---- */
+		.colab-edit .campo__etiqueta,
+		.colab-edit .campo:focus-within .campo__etiqueta {
+			margin-bottom: .375rem;
+			color: var(--a-navy);
+			font-size: .875rem;
+			font-weight: 700;
+			letter-spacing: 0;
+			text-transform: none;
+		}
+		.colab-edit select {
+			padding: .625rem .875rem;
+			padding-right: 2.5rem;
+			border: 1px solid #d5e0ed;
+			border-radius: 10px;
+			background-color: #fff;
+			font-size: .9375rem;
+			font-weight: 500;
+			color: var(--a-texto);
+		}
+		.colab-edit select:hover { border-color: #b9c9dc; }
+		.colab-edit select:focus {
+			border-color: var(--a-azul);
+			box-shadow: 0 0 0 3px rgba(23, 68, 117, .14);
+		}
+
+		/* ---- Bloque-form ---- */
+		.colab-edit .bloque-form {
+			border: 1px solid var(--a-borde);
+			border-radius: 12px;
+			background: #f9fbfd;
+			box-shadow: none;
+			overflow: hidden;
+		}
+		.colab-edit .bloque-form__cabecera {
+			display: flex;
+			align-items: center;
+			gap: .875rem;
+			padding: 1rem 1.125rem;
+			background: #f8fafd;
+			border-bottom: 1px solid var(--a-borde);
+		}
+		.colab-edit .bloque-form__icono {
+			flex: none;
+			display: grid;
+			place-items: center;
+			width: 2rem;
+			height: 2rem;
+			border-radius: 50%;
+			background: var(--a-circulo);
+			color: #fff;
+			font-size: .875rem;
+			box-shadow: none;
+		}
+		.colab-edit .bloque-form__cabecera > div:not(.bloque-form__icono) { min-width: 0; flex: 1; }
+		.colab-edit .bloque-form__cabecera h3 {
+			margin: 0;
+			font-size: .875rem;
+			font-weight: 700;
+			letter-spacing: .01em;
+			color: var(--a-navy);
+			line-height: 1.3;
+		}
+		.colab-edit .bloque-form__cabecera p {
+			margin: .1875rem 0 0;
+			font-size: .75rem;
+			color: var(--a-tenue);
+			font-weight: 500;
+			line-height: 1.5;
+			max-width: 52ch;
+		}
+		.colab-edit .bloque-form__cuerpo { padding: 1.25rem 1.125rem; }
 		.colab-edit .bloque-form__cuerpo .campo { margin-bottom: 0; }
 
+		/* ---- Form actions ---- */
+		.colab-edit .form-actions-bar {
+			display: flex;
+			align-items: center;
+			justify-content: flex-end;
+			gap: .75rem;
+			flex-wrap: wrap;
+			padding-top: 1.25rem;
+			margin-top: 1.25rem;
+			border-top: 1px solid var(--a-borde);
+			background: none;
+		}
+		.colab-edit .form-actions-bar__inicio {
+			margin-right: auto;
+			display: flex;
+			align-items: center;
+			gap: .5rem;
+			flex-wrap: wrap;
+		}
+
+		/* =================================================================
+		   Móvil
+		   ================================================================= */
 		@media (max-width: 768px) {
+			.colab-edit .hero-inicio { padding: 1.25rem; min-height: 0; }
+			.colab-edit .hero-inicio h1 { font-size: 1.5rem; }
+			.colab-edit .tarjeta__cabecera { padding: 1.125rem 1rem; }
+			.colab-edit .sec-icono { width: 2.75rem; height: 2.75rem; font-size: 1rem; }
+			.colab-edit .tarjeta__cuerpo { padding: 1rem; }
+			.colab-edit .bloque-form__cuerpo { padding: 1rem; }
+
+			.colab-edit .panel-identidad {
+				grid-template-columns: minmax(0, 1fr);
+				gap: 1rem;
+				padding: 1rem;
+			}
+			.colab-edit .panel-identidad__avatar {
+				width: 2.75rem;
+				height: 2.75rem;
+				font-size: 1rem;
+			}
+			.colab-edit .panel-identidad__info h3 { font-size: 1rem; }
+
 			.colab-edit .campo select { font-size: 16px; }
+
 			.colab-edit .form-actions-bar {
 				flex-direction: column-reverse;
 				align-items: stretch;
@@ -28,15 +371,17 @@
 			.colab-edit .form-actions-bar .boton { width: 100%; justify-content: center; }
 			.colab-edit .form-actions-bar__inicio { margin-right: 0; }
 		}
+
+		@media (max-width: 480px) {
+			.colab-edit .hero-icono { display: none; }
+		}
 	</style>
 
 	<!-- ======== PORTADA ======== -->
 	<section class="hero-inicio">
-		<div class="hero-inicio__decoracion"><i class="fas fa-clock"></i></div>
+		<span class="hero-icono" aria-hidden="true"><i class="fas fa-clock"></i></span>
 		<div class="hero-inicio__contenido">
-			<span class="hero-inicio__etiqueta">
-				<i class="fas fa-clock"></i> Cambio de turno
-			</span>
+			<span class="hero-inicio__etiqueta">CAMBIO DE TURNO</span>
 			<h1>Cambiar turno</h1>
 			<p>
 				Mueva a la persona entre el turno de día y el de noche. No toca sus

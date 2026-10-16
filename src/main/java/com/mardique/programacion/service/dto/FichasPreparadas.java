@@ -8,7 +8,7 @@ import com.mardique.programacion.web.FormularioProgramacion;
  * Fichas listas para repintar el formulario de propuesta, con la nota de lo
  * que se cortó.
  *
- * <p>Los atajos "día completo", "repetir día" y la selección masiva arman
+ * <p>Los atajos "repetir día" y la selección masiva arman
  * varias fichas de una vez, y el lote está limitado a cien. Cuando el origen
  * da más, se guardan las cien primeras y la nota dice cuántas se dejaron
  * fuera: sin eso, el coordinador vería un formulario que no coincide con lo

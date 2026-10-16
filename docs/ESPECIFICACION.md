@@ -1,4 +1,4 @@
-# Mardique · Programación de extendidos
+# Mardique · Programación de turnos
 
 Especificación funcional y técnica para completar la aplicación. Está escrita para
 que otra persona (o otra IA) pueda implementarla sin acceso a este repositorio.
@@ -296,17 +296,21 @@ implementado**, y son las tablas del modelo que ya existen sin servicio detrás.
 ### 6.1 Normalización y acumulado de horas extra
 
 Hoy `ParametroLaboral` tiene `UMBRAL_NIVELACION = 0.2000`: el porcentaje sobre el
-promedio del grupo (área y cargo) a partir del cual se marca "requiere
-nivelación". Ese 20% está **pendiente de validar con TH** y la columna
-`aprobado_por` lo dice.
+promedio del área a partir del cual se marca "requiere nivelación". Ese 20% está
+**pendiente de validar con TH** y la columna `aprobado_por` lo dice.
+
+El promedio es **del área, no del área y cargo**: con cargos que en la práctica
+tienen una sola persona, comparar por cargo dejaría a esa persona fuera del
+cálculo (se compararía consigo misma). El criterio es el mismo que usa la
+sugerencia de personal al proponer extendidos.
 
 Implementar:
 
 - **Calculadora de acumulado** por persona en una ventana configurable (por
   defecto, mes en curso): horas de `hora_extra_ejecutada` más horas efectivas de
   programaciones en estado `EJECUTADA` o `CERRADA`.
-- **Comparación contra el promedio del grupo** (área + cargo). La desviación
-  relativa decide si aparece la etiqueta de nivelación.
+- **Comparación contra el promedio del área**. La desviación relativa decide si
+  aparece la etiqueta de nivelación.
 - **Panel de acumulados**: quién está por encima, quién por debajo, y cuánto le
   falta o le sobra para volver al promedio. Es la pantalla que reemplaza el
   cálculo mental.

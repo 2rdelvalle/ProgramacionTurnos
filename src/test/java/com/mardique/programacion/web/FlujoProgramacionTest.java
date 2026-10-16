@@ -40,6 +40,7 @@ import com.mardique.programacion.domain.Colaborador;
 import com.mardique.programacion.domain.EstadoProgramacion;
 import com.mardique.programacion.domain.ProgramacionExtendido;
 import com.mardique.programacion.domain.TipoProgramacion;
+import com.mardique.programacion.domain.Turno;
 import com.mardique.programacion.repository.AreaRepository;
 import com.mardique.programacion.repository.ColaboradorRepository;
 import com.mardique.programacion.repository.ProgramacionExtendidoRepository;
@@ -174,7 +175,7 @@ class FlujoProgramacionTest {
 						.param("extendidos[0].areaId", String.valueOf(idOperaciones))
 						.param("extendidos[0].colaboradorId", String.valueOf(persona.getId()))
 						.param("extendidos[0].tipo", TipoProgramacion.EXTENDIDO.name())
-						.param("extendidos[0].fecha", "2030-03-14").param("extendidos[0].horaInicio", "19:00")
+						.param("extendidos[0].fecha", "2041-03-14").param("extendidos[0].horaInicio", "19:00")
 						.param("extendidos[0].horaFin", "23:30")
 						.param("extendidos[0].motivo", "Cierre de inventario pendiente"))
 				.andExpect(status().is3xxRedirection())
@@ -204,7 +205,7 @@ class FlujoProgramacionTest {
 	@Test
 	@DisplayName("El ajuste de TH no pisa lo que propuso el coordinador")
 	void ajusteConservaLoPropuesto() throws Exception {
-		ProgramacionExtendido propuesta = enviarPropuesta("basculas", idAduanas, "2030-04-01", "18:00", "22:00",
+		ProgramacionExtendido propuesta = enviarPropuesta("basculas", idAduanas, "2041-04-01", "18:00", "22:00",
 				"Carga de producto");
 
 		MockHttpSession th = iniciarSesion("th");
@@ -214,11 +215,11 @@ class FlujoProgramacionTest {
 		// localidad los campos abrirían vacíos y el ajuste se haría a ciegas.
 		String formulario = mvc.perform(get("/programaciones/" + propuesta.getId() + "/ajustar").session(th))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-		assertThat(formulario).contains("name=\"inicio\" value=\"2030-04-01T18:00\"")
-				.contains("name=\"fin\" value=\"2030-04-01T22:00\"");
+		assertThat(formulario).contains("name=\"inicio\" value=\"2041-04-01T18:00\"")
+				.contains("name=\"fin\" value=\"2041-04-01T22:00\"");
 
 		mvc.perform(post("/programaciones/" + propuesta.getId() + "/ajustar").with(csrf()).session(th)
-				.param("inicio", "2030-04-01T19:00").param("fin", "2030-04-01T22:00")
+				.param("inicio", "2041-04-01T19:00").param("fin", "2041-04-01T22:00")
 				.param("motivo", "La operación terminó antes de lo previsto")
 				.param("comentario", "Salida 22:00")).andExpect(status().is3xxRedirection());
 
@@ -231,14 +232,14 @@ class FlujoProgramacionTest {
 		assertThat(ajustada.getInicioProgramado())
 				.isEqualTo(propuesta.getInicioProgramado());
 		assertThat(ajustada.getFinProgramado()).isEqualTo(propuesta.getFinProgramado());
-		assertThat(ajustada.getInicioAjustado()).isEqualTo(LocalDateTime.of(2030, 4, 1, 19, 0));
+		assertThat(ajustada.getInicioAjustado()).isEqualTo(LocalDateTime.of(2041, 4, 1, 19, 0));
 		assertThat(ajustada.getMotivoAjuste()).isNotBlank();
 	}
 
 	@Test
 	@DisplayName("Rechazar deja el motivo escrito en el registro")
 	void rechazoGuardaMotivo() throws Exception {
-		ProgramacionExtendido propuesta = enviarPropuesta("operaciones", idOperaciones, "2030-05-10", "19:00", "22:00",
+		ProgramacionExtendido propuesta = enviarPropuesta("operaciones", idOperaciones, "2041-05-10", "19:00", "22:00",
 				"Sin cobertura");
 
 		MockHttpSession th = iniciarSesion("th");
@@ -267,7 +268,7 @@ class FlujoProgramacionTest {
 	@Test
 	@DisplayName("Un coordinador no puede aprobar, ni siquiera de su propia área")
 	void coordinadorNoAprueba() throws Exception {
-		ProgramacionExtendido propuesta = enviarPropuesta("operaciones", idOperaciones, "2030-06-05", "19:00", "22:00",
+		ProgramacionExtendido propuesta = enviarPropuesta("operaciones", idOperaciones, "2041-06-05", "19:00", "22:00",
 				"Cobertura");
 
 		mvc.perform(post("/programaciones/" + propuesta.getId() + "/aprobar").with(csrf())
@@ -280,7 +281,7 @@ class FlujoProgramacionTest {
 	@DisplayName("Un coordinador no puede aprobar la propuesta de otra área")
 	void coordinadorNoApruebaOtraArea() throws Exception {
 		// Operaciones propone; un coordinador de Básculas intenta decidirla.
-		ProgramacionExtendido propuesta = enviarPropuesta("operaciones", idOperaciones, "2030-06-06", "19:00", "22:00",
+		ProgramacionExtendido propuesta = enviarPropuesta("operaciones", idOperaciones, "2041-06-06", "19:00", "22:00",
 				"Cobertura");
 
 		MockHttpSession basculas = iniciarSesion("basculas");
@@ -300,7 +301,7 @@ class FlujoProgramacionTest {
 				.param("extendidos[0].areaId", String.valueOf(idOperaciones))
 				.param("extendidos[0].colaboradorId", String.valueOf(deOperaciones.getId()))
 				.param("extendidos[0].tipo", TipoProgramacion.EXTENDIDO.name())
-				.param("extendidos[0].fecha", "2030-06-07").param("extendidos[0].horaInicio", "19:00")
+				.param("extendidos[0].fecha", "2041-06-07").param("extendidos[0].horaInicio", "19:00")
 				.param("extendidos[0].horaFin", "22:00").param("extendidos[0].motivo", "Prueba"))
 				.andExpect(status().isForbidden());
 	}
@@ -312,10 +313,10 @@ class FlujoProgramacionTest {
 	@Test
 	@DisplayName("La cola agrupa Operaciones y Básculas bajo el mismo grupo")
 	void revisionAgrupaPorGrupo() throws Exception {
-		enviarPropuesta("operaciones", idOperaciones, "2031-09-30", "19:00", "23:00", "Puerto: carga MASS");
-		enviarPropuesta("basculas", idAduanas, "2031-09-30", "18:00", "22:00", "Puerto: consolidado");
+		enviarPropuesta("operaciones", idOperaciones, "2042-09-30", "19:00", "23:00", "Puerto: carga MASS");
+		enviarPropuesta("basculas", idAduanas, "2042-09-30", "18:00", "22:00", "Puerto: consolidado");
 
-		mvc.perform(get("/programaciones/revision").param("dia", "2031-09-30").session(iniciarSesion("th")))
+		mvc.perform(get("/programaciones/revision").param("dia", "2042-09-30").session(iniciarSesion("th")))
 				.andExpect(status().isOk()).andExpect(view().name("programacion-revision"))
 				.andExpect(content().string(containsString("Puerto")))
 				// El listado del día es lo que evita que un día sin pendientes
@@ -326,19 +327,19 @@ class FlujoProgramacionTest {
 	@Test
 	@DisplayName("Aprobar en bloque deja el día y el grupo resueltos de una vez")
 	void aprobacionEnBloque() throws Exception {
-		ProgramacionExtendido carga = enviarPropuesta("operaciones", idOperaciones, "2031-10-01", "19:00", "23:00",
+		ProgramacionExtendido carga = enviarPropuesta("operaciones", idOperaciones, "2042-10-01", "19:00", "23:00",
 				"Puerto: carga");
-		ProgramacionExtendido consolidado = enviarPropuesta("basculas", idAduanas, "2031-10-01", "18:00", "22:00",
+		ProgramacionExtendido consolidado = enviarPropuesta("basculas", idAduanas, "2042-10-01", "18:00", "22:00",
 				"Puerto: consolidado");
-		ProgramacionExtendido cierre = enviarPropuesta("operaciones", idOperaciones, "2031-10-01", "23:30", "23:59",
+		ProgramacionExtendido cierre = enviarPropuesta("operaciones", idOperaciones, "2042-10-01", "23:30", "23:59",
 				"Cierre de turno");
 
 		MockHttpSession th = iniciarSesion("th");
 
 		mvc.perform(post("/programaciones/revision/aprobar-grupo").with(csrf()).session(th)
-				.param("dia", "2031-10-01").param("grupo", "Puerto").param("comentario", "Aprobado en bloque"))
+				.param("dia", "2042-10-01").param("grupo", "Puerto").param("comentario", "Aprobado en bloque"))
 				.andExpect(status().is3xxRedirection())
-				.andExpect(redirectedUrl("/programaciones/revision?dia=2031-10-01"));
+				.andExpect(redirectedUrl("/programaciones/revision?dia=2042-10-01"));
 
 		// Se comprueba cada propuesta creada, no el total del día: la base es
 		// persistente y otras corridas dejan filas ahí. Contar sería depender del
@@ -350,11 +351,11 @@ class FlujoProgramacionTest {
 	@Test
 	@DisplayName("Aprobar un grupo que no existe no toca nada")
 	void aprobacionEnBloqueConGrupoInexistente() throws Exception {
-		ProgramacionExtendido propuesta = enviarPropuesta("operaciones", idOperaciones, "2031-10-02", "19:00", "23:00",
+		ProgramacionExtendido propuesta = enviarPropuesta("operaciones", idOperaciones, "2042-10-02", "19:00", "23:00",
 				"Puerto: carga");
 
 		mvc.perform(post("/programaciones/revision/aprobar-grupo").with(csrf()).session(iniciarSesion("th"))
-				.param("dia", "2031-10-02").param("grupo", "Un grupo que no existe")).andExpect(status().is3xxRedirection())
+				.param("dia", "2042-10-02").param("grupo", "Un grupo que no existe")).andExpect(status().is3xxRedirection())
 				.andExpect(flash().attributeExists("mensaje"));
 
 		assertThat(estadoDe(propuesta.getId())).isEqualTo(EstadoProgramacion.ENVIADA);
@@ -363,11 +364,11 @@ class FlujoProgramacionTest {
 	@Test
 	@DisplayName("Aprobar en bloque respeta el alcance: un coordinador no llega ahí")
 	void aprobacionEnBloqueExigeRolDeTH() throws Exception {
-		ProgramacionExtendido propuesta = enviarPropuesta("operaciones", idOperaciones, "2031-10-03", "19:00", "23:00",
+		ProgramacionExtendido propuesta = enviarPropuesta("operaciones", idOperaciones, "2042-10-03", "19:00", "23:00",
 				"Puerto: carga");
 
 		mvc.perform(post("/programaciones/revision/aprobar-grupo").with(csrf()).session(iniciarSesion("basculas"))
-				.param("dia", "2031-10-03").param("grupo", "Puerto")).andExpect(status().isForbidden());
+				.param("dia", "2042-10-03").param("grupo", "Puerto")).andExpect(status().isForbidden());
 
 		assertThat(estadoDe(propuesta.getId())).isEqualTo(EstadoProgramacion.ENVIADA);
 	}
@@ -406,7 +407,7 @@ class FlujoProgramacionTest {
 				.param("extendidos[0].areaId", String.valueOf(idOperaciones))
 				.param("extendidos[0].colaboradorId", String.valueOf(persona.getId()))
 				.param("extendidos[0].tipo", TipoProgramacion.EXTENDIDO.name())
-				.param("extendidos[0].fecha", "2030-07-01").param("extendidos[0].horaInicio", "19:00")
+				.param("extendidos[0].fecha", "2041-07-01").param("extendidos[0].horaInicio", "19:00")
 				.param("extendidos[0].horaFin", "22:00").param("extendidos[0].motivo", ""))
 				.andExpect(status().isOk()).andExpect(view().name("programacion-form"))
 				.andExpect(content().string(containsString("Explique por qué se programa")));
@@ -453,7 +454,7 @@ class FlujoProgramacionTest {
 	@Test
 	@DisplayName("Una programación ya aprobada no se puede volver a aprobar")
 	void transicionRepetidaSeRechaza() throws Exception {
-		ProgramacionExtendido propuesta = enviarPropuesta("operaciones", idOperaciones, "2030-08-01", "19:00", "22:00",
+		ProgramacionExtendido propuesta = enviarPropuesta("operaciones", idOperaciones, "2041-08-01", "19:00", "22:00",
 				"Cobertura");
 
 		MockHttpSession th = iniciarSesion("th");
@@ -476,11 +477,11 @@ class FlujoProgramacionTest {
 	void loteDeTresSeGuardaDeUna() throws Exception {
 		MockHttpSession coordinador = iniciarSesion("operaciones");
 		List<Colaborador> personas = variasPersonasDe(idOperaciones, 3);
-		String fecha = "2031-04-10";
+		String fecha = "2042-04-10";
 
 		// Se comparan los identificadores de antes y de después, y no un conteo
 		// sobre una fecha. La base de pruebas no se limpia entre ejecuciones, así
-		// que contar "las propuestas de esas personas desde el 10 de abril de 2031"
+		// que contar "las propuestas de esas personas desde el 10 de abril de 2042"
 		// daría 6 la segunda vez que se corra la suite. La diferencia de
 		// identificadores sí significa "lo que creó esta petición".
 		Set<Long> antes = idsDeTodasLasPropuestas();
@@ -537,7 +538,7 @@ class FlujoProgramacionTest {
 	void unaFichaIncompletaNoGuardaNinguna() throws Exception {
 		MockHttpSession coordinador = iniciarSesion("operaciones");
 		List<Colaborador> personas = variasPersonasDe(idOperaciones, 3);
-		String fecha = "2031-05-12";
+		String fecha = "2042-05-12";
 		long antes = programadasDesde(personas, fecha).size();
 
 		mvc.perform(post("/programaciones/lote").with(csrf()).session(coordinador)
@@ -570,7 +571,7 @@ class FlujoProgramacionTest {
 	void laMismaPersonaDosVecesSeRechaza() throws Exception {
 		MockHttpSession coordinador = iniciarSesion("operaciones");
 		List<Colaborador> personas = variasPersonasDe(idOperaciones, 3);
-		String fecha = "2031-06-14";
+		String fecha = "2042-06-14";
 		Long repetida = personas.get(0).getId();
 		long antes = programadasDesde(personas, fecha).size();
 
@@ -607,7 +608,7 @@ class FlujoProgramacionTest {
 				.param("extendidos[0].areaId", String.valueOf(idAduanas))
 				.param("extendidos[0].colaboradorId", String.valueOf(deAduanas.getId()))
 				.param("extendidos[0].tipo", TipoProgramacion.EXTENDIDO.name())
-				.param("extendidos[0].fecha", "2031-07-16").param("extendidos[0].horaInicio", "19:00")
+				.param("extendidos[0].fecha", "2042-07-16").param("extendidos[0].horaInicio", "19:00")
 				.param("extendidos[0].horaFin", "23:00").param("extendidos[0].motivo", "Fuera de alcance"))
 				.andExpect(status().isForbidden());
 	}
@@ -625,7 +626,7 @@ class FlujoProgramacionTest {
 				.param("extendidos[0].areaId", String.valueOf(idAduanas))
 				.param("extendidos[0].colaboradorId", String.valueOf(deAduanas.getId()))
 				.param("extendidos[0].tipo", TipoProgramacion.EXTENDIDO.name())
-				.param("extendidos[0].fecha", "2031-07-16").param("extendidos[0].horaInicio", "19:00")
+				.param("extendidos[0].fecha", "2042-07-16").param("extendidos[0].horaInicio", "19:00")
 				.param("extendidos[0].horaFin", "23:00").param("extendidos[0].motivo", "Cierre de aduana"))
 				.andExpect(status().is3xxRedirection());
 
@@ -642,7 +643,7 @@ class FlujoProgramacionTest {
 				.param("extendidos[0].areaId", String.valueOf(idOperaciones))
 				.param("extendidos[0].colaboradorId", String.valueOf(deOperaciones.getId()))
 				.param("extendidos[0].tipo", TipoProgramacion.EXTENDIDO.name())
-				.param("extendidos[0].fecha", "2031-07-17").param("extendidos[0].horaInicio", "19:00")
+				.param("extendidos[0].fecha", "2042-07-17").param("extendidos[0].horaInicio", "19:00")
 				.param("extendidos[0].horaFin", "23:00").param("extendidos[0].motivo", "Ajeno"))
 				.andExpect(status().isForbidden());
 	}
@@ -652,7 +653,7 @@ class FlujoProgramacionTest {
 	void enviarLoteMandaTodas() throws Exception {
 		MockHttpSession coordinador = iniciarSesion("operaciones");
 		List<Colaborador> personas = variasPersonasDe(idOperaciones, 3);
-		String fecha = "2031-08-19";
+		String fecha = "2042-08-19";
 
 		List<Long> ids = new ArrayList<>();
 		for (Colaborador persona : personas) {
@@ -681,7 +682,7 @@ class FlujoProgramacionTest {
 		// que ya están en revisión y el resultado sería un error en pantalla.
 		MockHttpSession coordinador = iniciarSesion("operaciones");
 		Colaborador persona = personaDe(idOperaciones);
-		String fecha = "2031-10-08";
+		String fecha = "2042-10-08";
 		Long id = crearBorrador(coordinador, persona.getId(), idOperaciones, fecha, "19:00", "23:00", "Recarga");
 
 		String antes = mvc.perform(get("/programaciones/lote/enviadas").session(coordinador).param("ids",
@@ -704,7 +705,7 @@ class FlujoProgramacionTest {
 	void elResumenNoMuestraLoAjeno() throws Exception {
 		MockHttpSession coordinador = iniciarSesion("operaciones");
 		List<Colaborador> personas = variasPersonasDe(idOperaciones, 2);
-		String fecha = "2031-09-21";
+		String fecha = "2042-09-21";
 		Long mia = crearBorrador(coordinador, personas.get(0).getId(), idOperaciones, fecha, "19:00", "23:00",
 				"Turno largo");
 
@@ -730,8 +731,52 @@ class FlujoProgramacionTest {
 				.andExpect(view().name("programacion-form"))
 				.andExpect(content().string(containsString("id=\"agregar-ficha\"")))
 				.andExpect(content().string(containsString("/js/lote.js")))
-				// La primera ficha ya trae la fecha de mañana puesta.
+				// La primera ficha ya trae la fecha de hoy puesta.
 				.andExpect(content().string(containsString("extendidos[0].fecha")));
+	}
+
+	@Test
+	@DisplayName("Una fecha anterior a hoy no se propone: el servidor la rechaza con el aviso en la ficha")
+	void unaFechaPasadaNoSePropone() throws Exception {
+		MockHttpSession coordinador = iniciarSesion("operaciones");
+		List<Colaborador> personas = variasPersonasDe(idOperaciones, 1);
+
+		String html = mvc.perform(post("/programaciones/lote").with(csrf()).session(coordinador)
+				.param("extendidos[0].areaId", String.valueOf(idOperaciones))
+				.param("extendidos[0].colaboradorId", String.valueOf(personas.get(0).getId()))
+				.param("extendidos[0].tipo", TipoProgramacion.EXTENDIDO.name())
+				.param("extendidos[0].fecha", LocalDate.now().minusDays(1).toString())
+				.param("extendidos[0].horaInicio", "19:00")
+				.param("extendidos[0].horaFin", "23:00")
+				.param("extendidos[0].motivo", "Intento sobre un día ya pasado"))
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+		assertThat(html).as("el error cae en la ficha que se está mirando")
+				.contains("La fecha no puede ser anterior a hoy.");
+	}
+
+	@Test
+	@DisplayName("El formulario trae el horario del turno de cada persona para rellenar las horas solo")
+	void elFormularioTraeElHorarioDeCadaPersona() throws Exception {
+		MockHttpSession coordinador = iniciarSesion("operaciones");
+		Colaborador persona = colaboradores.findByAreaIdInAndActivoTrueOrderByNombresAsc(List.of(idOperaciones))
+				.stream().filter(conTurno -> conTurno.getTurno() != null).findFirst()
+				.orElseThrow(() -> new AssertionError("debe haber alguien con turno en el área"));
+		Turno turno = persona.getTurno();
+		String esperado = "\"" + persona.getId() + "\":[\"" + hhmm(turno.getHoraInicio()) + "\",\""
+				+ hhmm(turno.getHoraFin()) + "\","
+				+ (turno.getHoraFinLunesMartes() == null ? "null" : "\"" + hhmm(turno.getHoraFinLunesMartes()) + "\"")
+				+ "]";
+
+		String html = mvc.perform(get("/programaciones/nueva").session(coordinador))
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+		assertThat(html).as("el mapa que alimenta el relleno automático va en el script del formulario")
+				.contains("var horariosTurno").contains(esperado);
+	}
+
+	private static String hhmm(java.time.LocalTime hora) {
+		return String.format("%02d:%02d", hora.getHour(), hora.getMinute());
 	}
 
 	// Apoyo

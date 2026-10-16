@@ -65,6 +65,14 @@ public class ProgramacionController {
 
 	private static final String EXPRESION_COORDINADOR = "hasAnyRole('COORD_OPERACIONES','COORD_AREA')";
 
+	/**
+	 * Quién puede PROPONER extendidos. Además de los coordinadores, Talento
+	 * Humano y Admin (Sistemas) proponen en nombre de las áreas de su alcance:
+	 * TH tiene alcance universal, y Sistemas necesita cargar la programación
+	 * de una presentación sin ser coordinador de operaciones.
+	 */
+	private static final String EXPRESION_PROPONER = "hasAnyRole('COORD_OPERACIONES','COORD_AREA','TALENTO_HUMANO','ADMIN')";
+
 	private static final String EXPRESION_TALENTO_HUMANO = "hasAnyRole('TALENTO_HUMANO','ADMIN')";
 
 	private final ProgramacionService programacion;
@@ -93,7 +101,7 @@ public class ProgramacionController {
 		this.horariosRapidos = horariosRapidos;
 	}
 
-	@PreAuthorize(EXPRESION_COORDINADOR)
+	@PreAuthorize(EXPRESION_PROPONER)
 	@GetMapping("/programaciones/candidatos")
 	@ResponseBody
 	public List<com.mardique.programacion.service.dto.CandidatoProgramacionDto> candidatos(
@@ -110,31 +118,48 @@ public class ProgramacionController {
 	// ------------------------------------------------------------------
 
 	/**
-	 * Formulario de propuesta, con los dos atajos de carga.
+	 * Formulario de propuesta, con los atajos de carga.
 	 *
-	 * <p>Sin parámetros abre con una ficha para mañana, como siempre. Con
-	 * {@code areaId} y {@code fecha} precarga el "día completo" (una ficha por
-	 * persona del área con su turno); con {@code repetirDesde} y
-	 * {@code repetirPara} copia las fichas decididas de un día a otro; con
-	 * {@code masivo} arma las fichas de la selección hecha en la pantalla de
-	 * asignación masiva, con la misma fecha y las mismas horas para cada
-	 * persona. Los tres vienen de formularios GET de la propia aplicación,
-	 * así que F5 es inocuo.
+	 * <p>Sin parámetros abre con una ficha para hoy, como siempre. Con
+	 * {@code repetirDesde} y {@code repetirPara} copia las fichas decididas de
+	 * un día a otro; con {@code masivo} arma las fichas de la selección hecha
+	 * en la pantalla de asignación masiva, con la misma fecha (y opcionalmente
+	 * el mismo tramo de días) y las mismas horas para cada persona. Con
+	 * {@code tipoOperacionId} la operación elegida queda en todas las fichas
+	 * preparadas, para cambiarla una sola vez en vez de ficha por ficha. Los
+	 * parámetros vienen de formularios GET de la propia aplicación, así que
+	 * F5 es inocuo.
+	 *
+	 * <p>El atajo de "día completo" (área entera con su turno) ya no existe:
+	 * la programación es día a día y esa modalidad quedó inservible. Cargar
+	 * varias personas de una vez es cosa de la asignación masiva.
 	 *
 	 * <p>Cuando no hay nada que preparar se vuelve con un aviso en vez de
 	 * pintar un formulario vacío: preparar cero fichas y no decir por qué deja
 	 * al coordinador mirando una pantalla que no cambió.
 	 */
-	@PreAuthorize(EXPRESION_COORDINADOR)
+	@PreAuthorize(EXPRESION_PROPONER)
 	@GetMapping("/programaciones/nueva")
-	public String nueva(@RequestParam(required = false) Long areaId, @RequestParam(required = false) LocalDate fecha,
+	public String nueva(@RequestParam(required = false) LocalDate fecha,
+			@RequestParam(required = false) LocalDate hasta,
 			@RequestParam(required = false) LocalDate repetirDesde,
 			@RequestParam(required = false) LocalDate repetirPara, @RequestParam(required = false) Boolean masivo,
 			@RequestParam(required = false) List<Long> ids, @RequestParam(required = false) LocalTime horaInicio,
 			@RequestParam(required = false) LocalTime horaFin, @RequestParam(required = false) String motivo,
+			@RequestParam(required = false) Long tipoOperacionId, @RequestParam(required = false) TipoProgramacion tipo,
 			Model modelo, RedirectAttributes redireccion) {
 		FormularioProgramacionLote formulario = new FormularioProgramacionLote();
 		String nota = null;
+		LocalDate hoy = LocalDate.now();
+
+		// La operación compartida se valida antes de preparar nada: cargar
+		// cien fichas con una operación inexistente obligaría a borrarla una
+		// por una. El selector de la pantalla masiva solo ofrece las activas,
+		// pero la URL se puede escribir a mano.
+		if (tipoOperacionId != null && tiposOperacion.findById(tipoOperacionId).isEmpty()) {
+			redireccion.addFlashAttribute("error", "La operación elegida ya no existe.");
+			return "redirect:/programaciones/nueva";
+		}
 
 		if (masivo != null) {
 			if (ids == null || ids.isEmpty()) {
@@ -146,7 +171,16 @@ public class ProgramacionController {
 						"Indique la fecha, la hora de inicio y la de fin del tramo masivo.");
 				return "redirect:/programaciones/masivo";
 			}
-			FichasPreparadas preparadas = programacion.fichasSeleccionadas(ids, fecha, horaInicio, horaFin, motivo);
+			if (fecha.isBefore(hoy)) {
+				redireccion.addFlashAttribute("error", "La fecha no puede ser anterior a hoy.");
+				return "redirect:/programaciones/masivo";
+			}
+			if (hasta != null && hasta.isBefore(fecha)) {
+				redireccion.addFlashAttribute("error", "La fecha final no puede ser anterior a la inicial.");
+				return "redirect:/programaciones/masivo";
+			}
+			FichasPreparadas preparadas = programacion.fichasSeleccionadas(ids, fecha, hasta == null ? fecha : hasta,
+					horaInicio, horaFin, motivo);
 			if (preparadas.fichas().isEmpty()) {
 				redireccion.addFlashAttribute("error",
 						"Ninguna de las personas seleccionadas quedó disponible dentro de su alcance.");
@@ -154,8 +188,15 @@ public class ProgramacionController {
 			}
 			formulario.setExtendidos(new ArrayList<>(preparadas.fichas()));
 			nota = preparadas.fichas().size() + " ficha(s) preparadas con las horas indicadas."
+					+ (hasta == null ? "" : " Tramo del " + fecha + " al " + hasta + ".")
 					+ conTruncamiento(preparadas);
 		} else if (repetirDesde != null && repetirPara != null) {
+			// El origen sí puede estar en el pasado: repetir es copiar lo que ya
+			// pasó; lo que no se programa es hacia un día anterior a hoy.
+			if (repetirPara.isBefore(hoy)) {
+				redireccion.addFlashAttribute("error", "La fecha no puede ser anterior a hoy.");
+				return "redirect:/programaciones/nueva";
+			}
 			FichasPreparadas preparadas = programacion.fichasRepitiendo(repetirDesde, repetirPara);
 			if (preparadas.fichas().isEmpty()) {
 				redireccion.addFlashAttribute("error", "No hay programaciones repetibles del " + repetirDesde
@@ -165,31 +206,33 @@ public class ProgramacionController {
 			formulario.setExtendidos(new ArrayList<>(preparadas.fichas()));
 			nota = preparadas.fichas().size() + " ficha(s) copiadas del " + repetirDesde + "."
 					+ conTruncamiento(preparadas);
-		} else if (areaId != null && fecha != null) {
-			FichasPreparadas preparadas = programacion.fichasDelDia(areaId, fecha);
-			if (preparadas.fichas().isEmpty()) {
-				redireccion.addFlashAttribute("error", "Ese área no tiene personal activo que programar.");
-				return "redirect:/programaciones/nueva";
-			}
-			formulario.setExtendidos(new ArrayList<>(preparadas.fichas()));
-			nota = preparadas.fichas().size() + " ficha(s) preparadas con el turno de cada persona."
-					+ conTruncamiento(preparadas);
 		} else {
-			// La fecha de mañana se pone solo en la ficha que ya viene. Las que
-			// añada el coordinador con el "+" arrancan vacías a propósito: heredarla
-			// sería adivinar por la persona que se va a necesitar, y "casi siempre
-			// es la misma" no es una regla que valga para escribir el turno de otro.
-			formulario.getExtendidos().forEach(ficha -> ficha.setFecha(LocalDate.now().plusDays(1)));
+			// La fecha de hoy se pone solo en la ficha que ya viene: es el día
+			// que se está diligenciando, y los calendarios de todas formas
+			// bloquean lo anterior a hoy. Las que añada el coordinador con el
+			// "+" arrancan vacías a propósito: heredarla sería adivinar por la
+			// persona que se va a necesitar, y "casi siempre es la misma" no es
+			// una regla que valga para escribir el turno de otro.
+			formulario.getExtendidos().forEach(ficha -> ficha.setFecha(hoy));
+		}
+
+		// Operación compartida de la URL: la misma en todas las fichas
+		// preparadas; quien revise el lote puede cambiarla ficha por ficha.
+		if (tipoOperacionId != null) {
+			Long operacion = tipoOperacionId;
+			formulario.getExtendidos().forEach(ficha -> ficha.setTipoOperacionId(operacion));
+		}
+
+		// Tipo compartido del bloque masivo: el mismo en todas las fichas
+		// preparadas; quien revise el lote lo cambia ficha por ficha. Sin esto
+		// la asignación masiva obligaría a corregir el tipo cien veces.
+		if (tipo != null) {
+			formulario.getExtendidos().forEach(ficha -> ficha.setTipo(tipo));
 		}
 
 		if (nota != null) {
 			modelo.addAttribute("notaPreparacion", nota);
 		}
-
-		// Para precargar el día del atajo "día completo": mañana, igual que la
-		// ficha de arranque, para que el valor por defecto sea el día en que se
-		// programa normalmente.
-		modelo.addAttribute("fechaDeManana", LocalDate.now().plusDays(1));
 
 		prepararFormulario(modelo, formulario);
 		modelo.addAttribute("accion", "/programaciones/lote");
@@ -197,7 +240,7 @@ public class ProgramacionController {
 		return "programacion-form";
 	}
 
-	/** La nota de truncamiento, pegada a la del atajo cuando existe. */
+	/** La nota de truncamiento, pegada a la del bloque preparado cuando existe. */
 	private static String conTruncamiento(FichasPreparadas preparadas) {
 		return preparadas.nota() == null ? "" : " " + preparadas.nota();
 	}
@@ -214,18 +257,26 @@ public class ProgramacionController {
 	 * <p>La selección se manda como {@code ids} a {@link #nueva}; aquí solo se
 	 * pinta a quién se le puede elegir, ya acotado por el alcance del usuario.
 	 */
-	@PreAuthorize(EXPRESION_COORDINADOR)
+	@PreAuthorize(EXPRESION_PROPONER)
 	@GetMapping("/programaciones/masivo")
 	public String masivo(@RequestParam(required = false) Long areaId, @RequestParam(required = false) String q,
 			Model modelo) {
+		LocalDate hoy = LocalDate.now();
 		List<Area> areas = consulta.areasVisibles();
 		Long elegida = areaId != null ? areaId : (areas.isEmpty() ? null : areas.get(0).getId());
 		modelo.addAttribute("areas", areas);
 		modelo.addAttribute("areaElegida", elegida);
 		modelo.addAttribute("q", q);
 		modelo.addAttribute("gente", elegida == null ? List.of() : consulta.colaboradores(elegida, q));
-		modelo.addAttribute("fechaDeManana", LocalDate.now().plusDays(1));
+		// La fecha por defecto del bloque es hoy, igual que en la ficha de
+		// arranque del formulario: es el día que se está diligenciando. La
+		// persona puede cambiarla, y el calendario sigue bloqueando lo pasado.
+		modelo.addAttribute("fechaDeHoy", hoy);
+		modelo.addAttribute("hoy", hoy);
 		modelo.addAttribute("maxLote", FichasPreparadas.LIMITE);
+		// Operación compartida del bloque, para cambiarla una sola vez en vez
+		// de ficha por ficha.
+		modelo.addAttribute("tiposOperacion", tiposOperacion.findByActivoTrueOrderByNombreAsc());
 		return "programacion-masivo";
 	}
 
@@ -238,10 +289,11 @@ public class ProgramacionController {
 	 * nombre, el {@code BindingResult} se registraría bajo otra clave y la
 	 * plantilla no vería los errores de ninguna ficha.
 	 */
-	@PreAuthorize(EXPRESION_COORDINADOR)
+	@PreAuthorize(EXPRESION_PROPONER)
 	@PostMapping("/programaciones/lote")
 	public String crearLote(@ModelAttribute("formulario") @Valid FormularioProgramacionLote formulario,
-			BindingResult errores, Model modelo, RedirectAttributes redireccion) {
+			BindingResult errores, Model modelo, RedirectAttributes redireccion,
+			@RequestParam(name = "enviar", required = false, defaultValue = "false") boolean enviar) {
 		prepararFormulario(modelo, formulario);
 
 		if (errores.hasErrors()) {
@@ -261,7 +313,21 @@ public class ProgramacionController {
 		}
 
 		redireccion.addFlashAttribute("mensaje", creada(creadas.size()));
-		return "redirect:" + urlResumen(creadas);
+		if (!enviar) {
+			return "redirect:" + urlResumen(creadas);
+		}
+		// El paso de revisión no cambia el contenido: si quien guarda también
+		// manda a TH, se salta la pantalla intermedia en el mismo envío. Si el
+		// servicio se niega por alguna razón, las creadas siguen en borrador y
+		// se dice; no se pierde el lote por un fallo del segundo paso.
+		try {
+			EnvioLote resultado = envioLote.enviar(creadas.stream().map(ProgramacionExtendido::getId).toList());
+			redireccion.addFlashAttribute("mensaje", creada(creadas.size()) + " " + resultado.resumen());
+		} catch (IllegalStateException | NoSuchElementException excepcion) {
+			redireccion.addFlashAttribute("error",
+					"Se crearon las propuestas pero no se pudieron enviar: " + excepcion.getMessage());
+		}
+		return "redirect:/programaciones";
 	}
 
 	/**
@@ -289,7 +355,7 @@ public class ProgramacionController {
 	 * está proponiendo antes de mandarlo, que es la diferencia entre un borrador y
 	 * una petición.
 	 */
-	@PreAuthorize(EXPRESION_COORDINADOR)
+	@PreAuthorize(EXPRESION_PROPONER)
 	@GetMapping("/programaciones/enviadas/{id}")
 	public String enviada(@PathVariable Long id, Model modelo) {
 		ProgramacionExtendido propuesta = programacion.obtener(id);
@@ -298,7 +364,7 @@ public class ProgramacionController {
 		return "programacion-enviada";
 	}
 
-	@PreAuthorize(EXPRESION_COORDINADOR)
+	@PreAuthorize(EXPRESION_PROPONER)
 	@PostMapping("/programaciones/{id}/enviar")
 	public String enviar(@PathVariable Long id, RedirectAttributes redireccion) {
 		String destino = "/programaciones/enviadas/" + id;
@@ -332,7 +398,7 @@ public class ProgramacionController {
 	 * página, las ya enviadas no se vuelven a ofrecer, y el texto no sigue
 	 * diciendo que están en borrador cuando ya no lo están.
 	 */
-	@PreAuthorize(EXPRESION_COORDINADOR)
+	@PreAuthorize(EXPRESION_PROPONER)
 	@GetMapping("/programaciones/lote/enviadas")
 	public String loteEnviado(@RequestParam(required = false) List<Long> ids, Model modelo,
 			RedirectAttributes redireccion) {
@@ -359,7 +425,7 @@ public class ProgramacionController {
 	 * envío revalida alcance, transición y horario dentro del servicio, así que
 	 * un identificador ajeno recibe 403 y queda en la bitácora.
 	 */
-	@PreAuthorize(EXPRESION_COORDINADOR)
+	@PreAuthorize(EXPRESION_PROPONER)
 	@PostMapping("/programaciones/lote/enviar")
 	public String enviarLote(@RequestParam List<Long> ids, RedirectAttributes redireccion) {
 		EnvioLote resultado = envioLote.enviar(ids);
@@ -612,8 +678,25 @@ public class ProgramacionController {
 		return List.of(TipoProgramacion.values());
 	}
 
-		private void prepararFormulario(Model modelo, FormularioProgramacionLote formulario) {
+	/**
+	 * Listas de apoyo del formulario y área congelada.
+	 *
+	 * <p>Con un solo área visible la plantilla no pinta selector: manda un
+	 * hidden. Una ficha nueva nace sin área, y ese hidden saldría vacío de
+	 * aquí, lo que haría fallar la validación ("Elija el área.") en un envío
+	 * que el coordinador no puede arreglar, porque no hay selector con qué.
+	 * Se rellena aquí, al pintar, con la única área que puede ser la suya.
+	 */
+	private void prepararFormulario(Model modelo, FormularioProgramacionLote formulario) {
 		completarListas(modelo);
+		@SuppressWarnings("unchecked")
+		List<Area> areas = (List<Area>) modelo.getAttribute("areas");
+		if (areas != null && areas.size() == 1) {
+			Long unica = areas.get(0).getId();
+			formulario.getExtendidos().stream()
+					.filter(ficha -> ficha.getAreaId() == null)
+					.forEach(ficha -> ficha.setAreaId(unica));
+		}
 		modelo.addAttribute("formulario", formulario);
 	}
 
@@ -628,10 +711,16 @@ public class ProgramacionController {
 		// TurnoGestionService: ese servicio exige rol de Talento Humano y este
 		// formulario es del coordinador.
 		modelo.addAttribute("horariosRapidos", horariosOrdenados());
-		// Horas de reloj del turno de cada persona, para el aviso de duración
-		// del formulario. En minutos y con cero cuando no hay turno: no hay
-		// contra qué comparar y el aviso no aparece.
-		modelo.addAttribute("minutosTurnoPorColaborador", minutosTurnoDe(colaboradores));
+		// Horario de cada persona (entrada, salida y fin especial de lunes y
+		// martes) para que el formulario rellene las horas solo al elegir
+		// persona y fecha, y para el aviso de duración.
+		modelo.addAttribute("horarioTurnoPorColaborador", horarioTurnoDe(colaboradores));
+		// Cargo, turno y jornada de cada persona, para la ficha que pinta el
+		// formulario debajo de "Persona" (rol y etiqueta de mañana / tarde /
+		// noche).
+		modelo.addAttribute("infoColaboradorPorId", infoColaboradorPorId(colaboradores));
+		// Límite de los calendarios: el extendido se propone desde hoy.
+		modelo.addAttribute("hoy", LocalDate.now());
 	}
 
 	/**
@@ -649,23 +738,77 @@ public class ProgramacionController {
 				.toList();
 	}
 
-	/** Horas de reloj del turno de cada persona, en minutos; cero si no tiene. */
-	private Map<Long, Integer> minutosTurnoDe(List<Colaborador> colaboradores) {
-		Map<Long, Integer> porId = new LinkedHashMap<>();
+	/**
+	 * El horario del turno de cada persona, para el relleno automático del
+	 * formulario: {@code [entrada, salida normal, salida de lunes y martes]}.
+	 *
+	 * <p>Las horas van como texto "HH:mm" porque lo consume el JavaScript del
+	 * formulario (rellenar los campos y comparar duraciones), no Java. Quien no
+	 * tiene turno no entra en el mapa: no hay horario con qué rellenarle las
+	 * horas, y el campo se queda como está para que se digite a mano.
+	 */
+	private Map<Long, String[]> horarioTurnoDe(List<Colaborador> colaboradores) {
+		Map<Long, String[]> porId = new LinkedHashMap<>();
 		for (Colaborador persona : colaboradores) {
 			Turno turno = persona.getTurno();
 			if (turno == null || turno.getHoraInicio() == null || turno.getHoraFin() == null) {
-				porId.put(persona.getId(), 0);
 				continue;
 			}
-			int minutos = (turno.getHoraFin().getHour() * 60 + turno.getHoraFin().getMinute())
-					- (turno.getHoraInicio().getHour() * 60 + turno.getHoraInicio().getMinute());
-			if (minutos <= 0) {
-				minutos += 24 * 60;
-			}
-			porId.put(persona.getId(), minutos);
+			porId.put(persona.getId(), new String[] {
+					hhmm(turno.getHoraInicio()),
+					hhmm(turno.getHoraFin()),
+					turno.getHoraFinLunesMartes() == null ? null : hhmm(turno.getHoraFinLunesMartes()) });
 		}
 		return porId;
+	}
+
+	/**
+	 * La ficha corta de cada persona para el bloque "Persona" del formulario:
+	 * {@code [cargo, turno, jornada]}.
+	 *
+	 * <p>El JavaScript la usa al elegir persona, para pintar el cargo y la
+	 * etiqueta de jornada (mañana / tarde / noche) al lado del horario. La
+	 * jornada sale de la hora de entrada del turno con el mismo criterio que
+	 * usa el navegador cuando el servidor no la manda: de 05:00 a 11:59
+	 * mañana, de 12:00 a 17:59 tarde y el resto noche. Quien no tiene turno
+	 * no lleva jornada, y la etiqueta se calcula allá con la hora que pinte
+	 * la ficha.
+	 */
+	private Map<Long, Map<String, String>> infoColaboradorPorId(List<Colaborador> colaboradores) {
+		Map<Long, Map<String, String>> porId = new LinkedHashMap<>();
+		for (Colaborador persona : colaboradores) {
+			Map<String, String> ficha = new LinkedHashMap<>();
+			if (persona.getCargo() != null && persona.getCargo().getNombre() != null) {
+				ficha.put("cargo", persona.getCargo().getNombre());
+			}
+			Turno turno = persona.getTurno();
+			if (turno != null) {
+				if (turno.getNombre() != null) {
+					ficha.put("turno", turno.getNombre());
+				}
+				if (turno.getHoraInicio() != null) {
+					ficha.put("jornada", jornadaDe(turno.getHoraInicio()));
+				}
+			}
+			porId.put(persona.getId(), ficha);
+		}
+		return porId;
+	}
+
+	/** La franja de la jornada en que cae una hora de entrada de turno. */
+	private static String jornadaDe(LocalTime entrada) {
+		int minuto = entrada.getHour() * 60 + entrada.getMinute();
+		if (minuto >= 5 * 60 && minuto < 12 * 60) {
+			return "MANANA";
+		}
+		if (minuto >= 12 * 60 && minuto < 18 * 60) {
+			return "TARDE";
+		}
+		return "NOCHE";
+	}
+
+	private static String hhmm(LocalTime hora) {
+		return String.format("%02d:%02d", hora.getHour(), hora.getMinute());
 	}
 
 	/**

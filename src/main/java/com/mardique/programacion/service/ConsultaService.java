@@ -54,6 +54,22 @@ public class ConsultaService {
 	private static final int FILAS_POR_PAGINA = 10;
 
 	/**
+	 * Estados en los que la programación cuenta como trabajo real.
+	 *
+	 * <p>Es lo que entra en el listado que se le entrega a la transportadora:
+	 * aprobadas, ajustadas, notificadas, ejecutadas y cerradas. Ni los borradores
+	 * ni lo enviado sin revisar ni lo rechazado: mandar a buscar a quien todavía
+	 * no está confirmado es mandar el vehículo en vano.
+	 *
+	 * <p>Cerrada cuenta porque es como quedan los días ya trabajados una vez
+	 * nómina cierra el corte: para mirar un día del histórico casi todas sus
+	 * filas están cerradas, y sin ellas el reporte saldría vacío.
+	 */
+	public static final List<EstadoProgramacion> ESTADOS_DE_TRABAJO = List.of(EstadoProgramacion.APROBADA,
+			EstadoProgramacion.AJUSTADA, EstadoProgramacion.NOTIFICADA, EstadoProgramacion.EJECUTADA,
+			EstadoProgramacion.CERRADA);
+
+	/**
 	 * Rango que usan las búsquedas sin filtro de día. En vez de mandar dos
 	 * nulos, que PostgreSQL no sabe tipar, se manda un intervalo que contiene
 	 * cualquier fecha real de la aplicación.
@@ -191,6 +207,29 @@ public class ConsultaService {
 		return programaciones.buscarEnAreas(visibles, estado, texto, diaInicio, diaFin,
 				PageRequest.of(Math.max(pagina, 0), FILAS_POR_PAGINA))
 				.map(ProgramacionFilaDto::de);
+	}
+
+	/**
+	 * Las programaciones de un día que sí se van a trabajar, para el listado que
+	 * se le entrega a la transportadora.
+	 *
+	 * <p>Entran solo los {@link #ESTADOS_DE_TRABAJO} y el día se arma por el
+	 * inicio efectivo, igual que el listado: la persona entra ese día y es la que
+	 * aparece. El filtro de alcance va en la consulta, no después, para que una
+	 * fila de otra área ni siquiera llegue a la pantalla.
+	 *
+	 * <p>Se devuelven las entidades y no un DTO porque el reporte necesita datos
+	 * del colaborador que el DTO del listado no lleva: dónde vive y su celular,
+	 * que es justo lo que el transportador usa para llegar.
+	 */
+	@Transactional(readOnly = true)
+	public List<ProgramacionExtendido> programacionesQueSeTrabajan(LocalDate dia) {
+		List<Long> visibles = areasVisibles().stream().map(Area::getId).toList();
+		if (visibles.isEmpty()) {
+			return List.of();
+		}
+		return programaciones.findPorInicioEfectivoEnEstadosEnAreas(visibles, ESTADOS_DE_TRABAJO, dia.atStartOfDay(),
+				dia.plusDays(1).atStartOfDay());
 	}
 
 	/**

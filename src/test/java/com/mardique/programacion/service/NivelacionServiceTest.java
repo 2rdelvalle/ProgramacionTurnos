@@ -38,7 +38,7 @@ class NivelacionServiceTest {
 	private static final YearMonth SEPTIEMBRE = YearMonth.of(2026, 9);
 
 	@Test
-	@DisplayName("Supera el umbral quien pasa del promedio más el 20%, y su sueldo suma las horas")
+	@DisplayName("Supera el umbral quien pasa del promedio del área más el 20%, y su sueldo suma las horas")
 	void marcaAQuienSuperaElUmbralYSuSueldoSumaLasHoras() {
 		Map<Long, BigDecimal> horas = Map.of(1L, new BigDecimal("10.00"), 2L, new BigDecimal("2.00"));
 		Map<Long, Map<TipoHoraExtra, BigDecimal>> porTipo = Map.of(
@@ -66,7 +66,7 @@ class NivelacionServiceTest {
 
 		var beto = filas.get(1);
 		assertThat(beto.requiereNivelacion())
-				.as("2 h queda por debajo del umbral del grupo")
+				.as("2 h queda por debajo del umbral del área")
 				.isFalse();
 		assertThat(beto.supuestoSueldo()).isEqualByComparingTo("1201000.00");
 	}
@@ -110,14 +110,57 @@ class NivelacionServiceTest {
 				.withMessageContaining("1 o 2");
 	}
 
+	@Test
+	@DisplayName("El filtro por nombre o cédula acota las filas pero el promedio sigue siendo del área completa")
+	void elFiltroAcotaLasFilasSinMoverElPromedio() {
+		Map<Long, BigDecimal> horas = Map.of(1L, new BigDecimal("14.00"), 2L, new BigDecimal("9.00"));
+		Map<Long, Map<TipoHoraExtra, BigDecimal>> porTipo = Map.of(
+				1L, Map.of(TipoHoraExtra.EXTRA_DIURNA, new BigDecimal("14.00")),
+				2L, Map.of(TipoHoraExtra.EXTRA_DIURNA, new BigDecimal("9.00")));
+		NivelacionService servicio = servicio(horas, porTipo, Map.of());
+
+		var soloAna = servicio.listar(SEPTIEMBRE, 1, "ana", null);
+		assertThat(soloAna).extracting(fila -> fila.nombreCompleto()).containsExactly("Ana Prueba");
+		assertThat(soloAna.get(0).requiereNivelacion())
+				.as("el promedio de 11.50 (ambos) con el 20% da 13.80: sola, Ana llegaría con 16.80 y no marcaría")
+				.isTrue();
+
+		var porCedula = servicio.listar(SEPTIEMBRE, 1, "10000002", null);
+		assertThat(porCedula).extracting(fila -> fila.nombreCompleto())
+				.as("la cédula también busca, y no se come a la del otro")
+				.containsExactly("Beto Prueba");
+
+		assertThat(servicio.listar(SEPTIEMBRE, 1, "nadie", null))
+				.as("texto sin coincidencias: lista vacía, no error")
+				.isEmpty();
+	}
+
+	@Test
+	@DisplayName("Un área elegida acota el listado; una fuera del alcance devuelve vacío, no error")
+	void elAreaFiltraYLaFueraDelAlcanceNoRompe() {
+		Map<Long, BigDecimal> horas = Map.of(1L, new BigDecimal("8.00"), 2L, new BigDecimal("4.00"));
+		Map<Long, Map<TipoHoraExtra, BigDecimal>> porTipo = Map.of(
+				1L, Map.of(TipoHoraExtra.EXTRA_DIURNA, new BigDecimal("8.00")),
+				2L, Map.of(TipoHoraExtra.EXTRA_NOCTURNA, new BigDecimal("4.00")));
+		NivelacionService servicio = servicio(horas, porTipo, Map.of());
+
+		assertThat(servicio.listar(SEPTIEMBRE, 1, null, 1L)).hasSize(2);
+		assertThat(servicio.listar(SEPTIEMBRE, 1, null, 99L))
+				.as("un área fuera del alcance es un filtro de listado, no una operación sobre el área")
+				.isEmpty();
+	}
+
 	// ------------------------------------------------------------------
 	// Utilidades
 	// ------------------------------------------------------------------
 
 	/**
-	 * Dos colaboradores del mismo grupo (área y cargo) con las horas y sueldos
-	 * que la prueba pida. El valor de las horas lo devuelve el servicio simulado
-	 * a 1000.00, para que la suma del supuesto sueldo se pueda afirmar a mano.
+	 * Dos colaboradores del mismo ÁREA con las horas y sueldos que la prueba
+	 * pida. Los dos cargos son distintos a propósito: la nivelación compara
+	 * contra el promedio del área, no del cargo, así que el promedio —y la marca
+	 * de nivelación— no pueden depender del cargo. El valor de las horas lo
+	 * devuelve el servicio simulado a 1000.00, para que la suma del supuesto
+	 * sueldo se pueda afirmar a mano.
 	 */
 	private NivelacionService servicio(Map<Long, BigDecimal> horasTotales,
 			Map<Long, Map<TipoHoraExtra, BigDecimal>> horasPorTipo, Map<Long, BigDecimal> sueldos) {
@@ -125,8 +168,10 @@ class NivelacionServiceTest {
 		area.setId(1L);
 		Cargo cargo = new Cargo();
 		cargo.setId(7L);
+		Cargo otroCargo = new Cargo();
+		otroCargo.setId(8L);
 		Colaborador ana = colaborador(1L, "Ana", area, cargo);
-		Colaborador beto = colaborador(2L, "Beto", area, cargo);
+		Colaborador beto = colaborador(2L, "Beto", area, otroCargo);
 
 		AreaRepository areas = mock(AreaRepository.class);
 		ColaboradorRepository colaboradores = mock(ColaboradorRepository.class);
@@ -169,6 +214,7 @@ class NivelacionServiceTest {
 		colaborador.setId(id);
 		colaborador.setNombres(nombres);
 		colaborador.setApellidos("Prueba");
+		colaborador.setDocumento("1000000" + id);
 		colaborador.setArea(area);
 		colaborador.setCargo(cargo);
 		return colaborador;

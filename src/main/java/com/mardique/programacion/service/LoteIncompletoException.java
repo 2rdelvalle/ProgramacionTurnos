@@ -31,17 +31,12 @@ public class LoteIncompletoException extends RuntimeException {
 		this.problemasPorFicha = Map.copyOf(problemasPorFicha);
 	}
 
-	/** Índice de la ficha -> (campo -> problema). */
 	public Map<Integer, Map<String, String>> problemasPorFicha() {
 		return problemasPorFicha;
 	}
 
 	/**
-	 * @return las fichas con al menos un problema, para resaltarlas enteras en el
-	 *         formulario. Sin esto habría que recorrer los errores campo por campo
-	 *         en la plantilla y es fácil que una tarjeta quede con medio error
-	 *         marcado.
-	 */
+	 * @re*/
 	public String resumen() {
 		return resumen(problemasPorFicha);
 	}
@@ -52,3 +47,6 @@ public class LoteIncompletoException extends RuntimeException {
 				.collect(java.util.stream.Collectors.joining("; "));
 	}
 }
+
+
+

@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 
+import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -51,8 +52,14 @@ public class FormularioProgramacion {
 	 * aparece vacío tanto en el primer render como en el repintado de un error:
 	 * lo que se escribió se pierde y ni siquiera hay un mensaje que lo explique.
 	 * Lo mismo rige para las horas de abajo.
+	 *
+	 * <p>La fecha no puede ser anterior a hoy: el extendido se propone para
+	 * programar desde hoy en adelante, y un día pasado no es programación sino
+	 * un registro que no cuadra con lo que ya pasó. El navegador también lo
+	 * bloquea con {@code min}, pero aquí es donde se cierra la puerta.
 	 */
 	@NotNull(message = "Indique la fecha del extendido.")
+	@FutureOrPresent(message = "La fecha no puede ser anterior a hoy.")
 	@DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
 	private LocalDate fecha;
 
@@ -72,7 +79,12 @@ public class FormularioProgramacion {
 	 * alcanza para turnos de hasta 24 horas. Con este campo un turno que empieza
 	 * el 7 a las 14:00 y termina el 9 a las 02:00 se puede proponer de una vez,
 	 * en vez de partirlo en dos programaciones que después hay que cuadrar.
+	 *
+	 * <p>Como la fecha de inicio, no puede ser anterior a hoy; sí puede serlo de
+	 * mañana, porque el día de fin de un turno que cruzó la medianoche es el
+	 * día siguiente. Si está vacía no se valida nada ({@code null} pasa).
 	 */
+	@FutureOrPresent(message = "La fecha de fin no puede ser anterior a hoy.")
 	@DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
 	private LocalDate fechaFin;
 
@@ -108,6 +120,15 @@ public class FormularioProgramacion {
 	 */
 	@Size(max = 100, message = "La referencia del evento puede tener hasta 100 caracteres.")
 	private String referenciaEvento;
+
+	/**
+	 * La persona trabaja en horario rotativo, así que su extendido no tiene por
+	 * qué arrancar donde termina el turno registrado: la hora de inicio queda
+	 * libre para digitarla. Es una marca de la ficha, no un dato que se guarde:
+	 * el extendido se persiste con las horas ya resueltas y el turno de la
+	 * persona se consulta en su propia pantalla.
+	 */
+	private boolean horarioRotativo;
 
 	/**
 	 * @return inicio declarado, o {@code null} si falta la fecha o la hora de
@@ -236,5 +257,13 @@ public class FormularioProgramacion {
 
 	public void setReferenciaEvento(String referenciaEvento) {
 		this.referenciaEvento = referenciaEvento;
+	}
+
+	public boolean isHorarioRotativo() {
+		return horarioRotativo;
+	}
+
+	public void setHorarioRotativo(boolean horarioRotativo) {
+		this.horarioRotativo = horarioRotativo;
 	}
 }

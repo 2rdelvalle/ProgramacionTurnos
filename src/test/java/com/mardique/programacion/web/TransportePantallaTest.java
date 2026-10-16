@@ -8,6 +8,7 @@ import static org.springframework.security.test.web.servlet.response.SecurityMoc
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
@@ -35,6 +36,7 @@ import com.mardique.programacion.domain.EstadoViaje;
 import com.mardique.programacion.domain.ProgramacionExtendido;
 import com.mardique.programacion.domain.PropietarioVehiculo;
 import com.mardique.programacion.domain.TipoProgramacion;
+import com.mardique.programacion.domain.TipoViaje;
 import com.mardique.programacion.domain.Usuario;
 import com.mardique.programacion.domain.Vehiculo;
 import com.mardique.programacion.domain.ViajePasajero;
@@ -203,7 +205,7 @@ class TransportePantallaTest {
 	// ------------------------------------------------------------------
 
 	@Test
-	@DisplayName("Salario y aptitudes del colaborador se abren como un menú desplegable")
+	@DisplayName("Salario, aptitudes y novedades del colaborador se abren como menú desplegable")
 	void elPerfilPlegaSalarioYAptitudes() throws Exception {
 		MockHttpSession sesion = iniciarSesion("th");
 		Colaborador persona = colaboradores.findAll().stream().findFirst()
@@ -214,13 +216,15 @@ class TransportePantallaTest {
 
 		// La clase del <details> puede llevar modificadores (tarjeta--salario,
 		// tarjeta--config), así que se busca por su prefijo y no por la etiqueta
-		// completa: lo que importa es que las dos secciones sigan plegándose.
+		// completa: lo que importa es que las secciones sigan plegándose.
 		assertThat(ocurrencias(html, "<details class=\"tarjeta detalle"))
-				.as("debe haber dos secciones plegables: salario y aptitudes").isEqualTo(2);
-		assertThat(ocurrencias(html, "detalle__cabecera")).as("cada una con su cabecera").isEqualTo(2);
+				.as("debe haber tres secciones plegables: salario, aptitudes y novedades").isEqualTo(3);
+		assertThat(ocurrencias(html, "<summary class=\"tarjeta__cabecera detalle__cabecera\">"))
+				.as("cada una con su cabecera").isEqualTo(3);
 		assertThat(html).contains("<summary class=\"tarjeta__cabecera detalle__cabecera\">");
-		assertThat(html).as("y las dos siguen siendo el salario y las aptitudes")
-				.contains("<h2>Salario</h2>").contains("<h2>Aptitudes y habilitaciones</h2>");
+		assertThat(html).as("y las tres siguen siendo las de siempre")
+				.contains("<h2>Salario</h2>").contains("<h2>Aptitudes y habilitaciones</h2>")
+				.contains("<h2>Novedades y ausencias</h2>");
 	}
 
 	// ------------------------------------------------------------------
@@ -427,6 +431,180 @@ class TransportePantallaTest {
 	}
 
 	// ------------------------------------------------------------------
+	// 9. La semana de salidas de un solo paso
+	// ------------------------------------------------------------------
+
+	@Test
+	@DisplayName("El rango de salidas crea una por día y los días que ya la tenían se saltan")
+	void elRangoDeSalidasCreaUnaPorDiaYSeSaltaLasExistentes() throws Exception {
+		MockHttpSession sesion = iniciarSesion("th");
+		Montaje montaje = null;
+		try {
+			montaje = montar(false);
+			LocalDate primera = DIA.plusDays(3);
+			LocalDate fin = DIA.plusDays(5);
+
+			mvc.perform(post("/transporte/viajes").with(csrf()).session(sesion)
+					.param("salida", primera.atTime(15, 0).toString())
+					.param("vehiculoId", String.valueOf(montaje.vehiculo().getId()))
+					.param("destinoId", String.valueOf(montaje.destino().getId()))
+					.param("hasta", fin.toString())).andExpect(status().is3xxRedirection())
+					.andExpect(flash().attribute("mensaje", containsString("Salidas creadas: 3.")))
+					.andExpect(redirectedUrl("/transporte?dia=" + primera));
+
+			assertThat(viajesDelRango(montaje.vehiculo().getId(), primera, fin))
+					.as("una salida por cada día del tramo").hasSize(3);
+
+			// El mismo tramo otra vez: no debe romper por los ya creados.
+			mvc.perform(post("/transporte/viajes").with(csrf()).session(sesion)
+					.param("salida", primera.atTime(15, 0).toString())
+					.param("vehiculoId", String.valueOf(montaje.vehiculo().getId()))
+					.param("destinoId", String.valueOf(montaje.destino().getId()))
+					.param("hasta", fin.toString())).andExpect(status().is3xxRedirection())
+					.andExpect(flash().attribute("mensaje",
+							containsString("No se creó ninguna salida: los 3 día(s) ya la tenían.")));
+
+			assertThat(viajesDelRango(montaje.vehiculo().getId(), primera, fin))
+					.as("los tres días ya estaban: no se duplica nada").hasSize(3);
+		} finally {
+			if (montaje != null) {
+				viajesDelRango(montaje.vehiculo().getId(), DIA.plusDays(3), DIA.plusDays(5)).forEach(viaje -> {
+					pasajeros.deleteAll(pasajeros.findByViajeId(viaje.getId()));
+					viajes.delete(viaje);
+				});
+				limpiar(montaje);
+			}
+		}
+	}
+
+	// ------------------------------------------------------------------
+	// 10. El historial de salidas
+	// ------------------------------------------------------------------
+
+	/**
+	 * El espejo del historial de meriendas: todas las salidas registradas, de
+	 * la más reciente a la más antigua, con su ocupación a la vista y el
+	 * reporte del día a mano en cada fila.
+	 */
+	@Test
+	@DisplayName("El historial lista las salidas con su ocupación y enlaza su reporte")
+	void elHistorialListaLasSalidas() throws Exception {
+		MockHttpSession sesion = iniciarSesion("th");
+		Montaje montaje = null;
+		try {
+			montaje = montar(true);
+
+			String html = historial(sesion);
+
+			assertThat(html)
+					.as("la salida del montaje aparece con su placa y su gente subida")
+					.contains("Historial de transporte")
+					.contains(montaje.vehiculo().getPlaca())
+					.contains("1 / 4");
+			assertThat(html)
+					.as("cada fila ofrece el reporte del día de su salida")
+					.contains("/transporte/reporte?dia=" + DIA.toString());
+		} finally {
+			limpiar(montaje);
+		}
+	}
+
+	// ------------------------------------------------------------------
+	// 11. El ingreso: recoge a quien empieza turno
+	// ------------------------------------------------------------------
+
+	@Test
+	@DisplayName("Crear un ingreso lo guarda con su sentido y lo muestra en su sección del día")
+	void elIngresoSeGuardaConSuSentido() throws Exception {
+		MockHttpSession sesion = iniciarSesion("th");
+		Montaje montaje = null;
+		ViajeTransporte ingreso = null;
+		try {
+			montaje = montar(false, LocalTime.of(15, 40), LocalTime.of(23, 0), LocalTime.of(15, 40));
+
+			mvc.perform(post("/transporte/viajes").with(csrf()).session(sesion)
+					.param("salida", DIA.atTime(5, 0).toString()).param("tipo", "INGRESO")
+					.param("vehiculoId", String.valueOf(montaje.vehiculo().getId()))
+					.param("destinoId", String.valueOf(montaje.destino().getId())))
+					.andExpect(status().is3xxRedirection())
+					.andExpect(flash().attribute("mensaje", containsString("Ingreso creado")));
+
+			ingreso = viajes.findByVehiculoId(montaje.vehiculo().getId()).stream()
+					.filter(v -> v.getTipo() == TipoViaje.INGRESO).findFirst().orElseThrow();
+
+			String html = pantalla(sesion, DIA);
+			assertThat(html).as("la sección de ingresos debe existir").contains("Ingresos del día");
+			assertThat(html).as("y el ingreso aparece en su tabla").contains("value=\"" + ingreso.getId() + "\"");
+		} finally {
+			if (ingreso != null) {
+				pasajeros.deleteAll(pasajeros.findByViajeId(ingreso.getId()));
+				viajes.delete(ingreso);
+			}
+			if (montaje != null) {
+				pasajeros.deleteAll(pasajeros.findByViajeId(montaje.viaje().getId()));
+			}
+			limpiar(montaje);
+		}
+	}
+
+	@Test
+	@DisplayName("El ingreso recoge antes del inicio del turno: se acepta el de dentro de la ventana y se rechazan los demás")
+	void elIngresoRespetaLaVentanaDeEntrada() throws Exception {
+		MockHttpSession sesion = iniciarSesion("th");
+		Montaje montaje = null;
+		ViajeTransporte temprano = null;
+		ViajeTransporte despues = null;
+		ViajeTransporte muyTemprano = null;
+		try {
+			// La persona entra a las 15:40.
+			montaje = montar(false, LocalTime.of(15, 40), LocalTime.of(23, 0), LocalTime.of(15, 40));
+			Usuario th = usuarios.findByUsername("th").orElseThrow();
+			temprano = viajeTipoEn(montaje.vehiculo(), montaje.destino(), th, LocalTime.of(14, 0),
+					TipoViaje.INGRESO);
+			despues = viajeTipoEn(montaje.vehiculo(), montaje.destino(), th, LocalTime.of(16, 30),
+					TipoViaje.INGRESO);
+			muyTemprano = viajeTipoEn(montaje.vehiculo(), montaje.destino(), th, LocalTime.of(5, 0),
+					TipoViaje.INGRESO);
+
+			// Entrar después de que empieza el turno: rechazado.
+			mvc.perform(post("/transporte/pasajeros").with(csrf()).session(sesion)
+					.param("viajeId", String.valueOf(despues.getId()))
+					.param("programacionId", String.valueOf(montaje.programacion().getId()))
+					.param("dia", DIA.toString())).andExpect(status().is3xxRedirection())
+					.andExpect(flash().attribute("error", containsString("empieza su turno")));
+			assertThat(pasajeros.findByProgramacionId(montaje.programacion().getId()))
+					.as("la asignación rechazada no debe dejar rastro").isEmpty();
+
+			// Un ingreso a 10:40 horas del inicio queda fuera de la ventana.
+			mvc.perform(post("/transporte/pasajeros").with(csrf()).session(sesion)
+					.param("viajeId", String.valueOf(muyTemprano.getId()))
+					.param("programacionId", String.valueOf(montaje.programacion().getId()))
+					.param("dia", DIA.toString())).andExpect(status().is3xxRedirection())
+					.andExpect(flash().attribute("error", containsString("mas de 8 horas antes")));
+
+			// El de las 14:00 (1:40 horas antes) sí sube.
+			mvc.perform(post("/transporte/pasajeros").with(csrf()).session(sesion)
+					.param("viajeId", String.valueOf(temprano.getId()))
+					.param("programacionId", String.valueOf(montaje.programacion().getId()))
+					.param("dia", DIA.toString())).andExpect(status().is3xxRedirection())
+					.andExpect(flash().attribute("mensaje", containsString("asignada")));
+			assertThat(pasajeros.findByViajeId(temprano.getId())).as("el ingreso de dentro de la ventana sube")
+					.hasSize(1);
+		} finally {
+			for (ViajeTransporte viaje : new ViajeTransporte[] { temprano, despues, muyTemprano }) {
+				if (viaje != null) {
+					pasajeros.deleteAll(pasajeros.findByViajeId(viaje.getId()));
+					viajes.delete(viaje);
+				}
+			}
+			if (montaje != null) {
+				pasajeros.deleteAll(pasajeros.findByViajeId(montaje.viaje().getId()));
+			}
+			limpiar(montaje);
+		}
+	}
+
+	// ------------------------------------------------------------------
 	// Apoyo
 	// ------------------------------------------------------------------
 
@@ -465,6 +643,12 @@ class TransportePantallaTest {
 	 */
 	private String pantallaVehiculos(MockHttpSession sesion, LocalDate dia) throws Exception {
 		return mvc.perform(get("/transporte/vehiculos").queryParam("dia", dia.toString()).session(sesion))
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+	}
+
+	/** El historial completo de salidas. */
+	private String historial(MockHttpSession sesion) throws Exception {
+		return mvc.perform(get("/transporte/historial").session(sesion))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 	}
 
@@ -558,6 +742,27 @@ class TransportePantallaTest {
 		viaje.setEstado(EstadoViaje.PROGRAMADO);
 		viaje.setCreadoPor(creador);
 		return viajes.save(viaje);
+	}
+
+	/** Un viaje del sentido indicado, para probar la ventana de los ingresos. */
+	private ViajeTransporte viajeTipoEn(Vehiculo vehiculo, Destino destino, Usuario creador, LocalTime salida,
+			TipoViaje tipo) {
+		ViajeTransporte viaje = new ViajeTransporte();
+		viaje.setSalida(DIA.atTime(salida));
+		viaje.setTipo(tipo);
+		viaje.setVehiculo(vehiculo);
+		viaje.setDestino(destino);
+		viaje.setEstado(EstadoViaje.PROGRAMADO);
+		viaje.setCreadoPor(creador);
+		return viajes.save(viaje);
+	}
+
+	/** Las salidas del vehículo dentro de un tramo de días, para contarlas y borrarlas. */
+	private java.util.List<ViajeTransporte> viajesDelRango(Long vehiculoId, LocalDate desde, LocalDate hasta) {
+		return viajes.findByVehiculoId(vehiculoId).stream()
+				.filter(viaje -> !viaje.getSalida().toLocalDate().isBefore(desde)
+						&& !viaje.getSalida().toLocalDate().isAfter(hasta))
+				.toList();
 	}
 
 	private void limpiar(Montaje montaje) {

@@ -10,7 +10,9 @@ import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
@@ -103,25 +105,57 @@ public class NivelacionService {
 	}
 
 	/**
-	 * Las filas de la pantalla: colaboradores con horas en la quincena.
+	 * Las áreas activas dentro del alcance del usuario: exactamente las que
+	 * ofrece el desplegable de filtro de la pantalla y sobre las que se puede
+	 * filtrar.
+	 */
+	@Transactional(readOnly = true)
+	public List<Area> areasVisibles() {
+		List<Area> activas = areas.findByActivaTrueOrderByNombreAsc();
+		Set<Long> permitidas = alcance.areasVisibles(activas.stream().map(Area::getId).toList());
+		return activas.stream().filter(area -> permitidas.contains(area.getId())).toList();
+	}
+
+	/**
+	 * Las filas de la pantalla: colaboradores con horas en la quincena, sin
+	 * filtros de texto ni de área.
 	 *
-	 * <p>Quien no trabajó extra no aparece. El umbral de nivelación se compara,
-	 * como en el acumulado, contra el promedio de su grupo de área y cargo
-	 * calculado sobre todo el personal visible, no solo sobre los que tienen
-	 * horas.
+	 * @see #listar(YearMonth, int, String, Long)
+	 */
+	@Transactional(readOnly = true)
+	public List<NivelacionFilaDto> listar(YearMonth periodo, int quincena) {
+		return listar(periodo, quincena, null, null);
+	}
+
+	/**
+	 * Las filas de la pantalla, acotadas por los filtros del formulario.
 	 *
+	 * <p>Quien no trabajó extra no aparece. El texto busca por nombre completo
+	 * o cédula y el área acota a una sola área visible (una fuera del alcance
+	 * devuelve lista vacía: es un filtro, no un error). Ninguno de los dos
+	 * mueve el umbral: el promedio del área sigue calculándose sobre todo el
+	 * personal visible, no solo sobre lo que dejó pasar el filtro.
+	 *
+	 * @param periodo mes del corte.
+	 * @param quincena 1 o 2.
+	 * @param q       texto a buscar en nombre o cédula; {@code null} o vacío no filtra.
+	 * @param areaId  área a filtrar; {@code null} son todas las visibles.
 	 * @return filas con quien requiere nivelación primero.
 	 * @throws IllegalStateException si falta el umbral de nivelación vigente.
 	 */
 	@Transactional(readOnly = true)
-	public List<NivelacionFilaDto> listar(YearMonth periodo, int quincena) {
+	public List<NivelacionFilaDto> listar(YearMonth periodo, int quincena, String q, Long areaId) {
 		Quincena rango = periodoDe(periodo, quincena);
 
-		List<Long> areaIds = areas.findByActivaTrueOrderByNombreAsc().stream().map(Area::getId).toList();
-		var visibles = alcance.areasVisibles(areaIds);
-		if (visibles.isEmpty()) {
+		List<Area> visiblesAreas = areasVisibles();
+		if (visiblesAreas.isEmpty()) {
 			return List.of();
 		}
+		if (areaId != null && visiblesAreas.stream().noneMatch(area -> area.getId().equals(areaId))) {
+			return List.of();
+		}
+		List<Long> visibles = areaId != null ? List.of(areaId)
+				: visiblesAreas.stream().map(Area::getId).toList();
 
 		List<Colaborador> personal = colaboradores.findByAreaIdInAndActivoTrueOrderByNombresAsc(visibles);
 		Map<Long, BigDecimal> porPersona = new HashMap<>();
@@ -140,9 +174,13 @@ public class NivelacionService {
 				.orElseThrow(() -> new IllegalStateException(
 						"No existe el parametro laboral " + UMBRAL_NIVELACION + " para el periodo."));
 
-		Map<String, BigDecimal> promedios = new HashMap<>();
-		Map<String, List<Colaborador>> grupos = personal.stream().collect(java.util.stream.Collectors
-				.groupingBy(NivelacionService::claveGrupo, java.util.LinkedHashMap::new,
+		// El promedio es del ÁREA, no del área y el cargo: así un cargo con una
+		// sola persona no queda exento de nivelar por no tener con quién
+		// compararse. Es el mismo criterio con el que Proponer extendido marca
+		// "requiere nivelación" (supera el umbral del área).
+		Map<Long, BigDecimal> promedios = new HashMap<>();
+		Map<Long, List<Colaborador>> grupos = personal.stream().collect(java.util.stream.Collectors
+				.groupingBy(c -> c.getArea().getId(), java.util.LinkedHashMap::new,
 						java.util.stream.Collectors.toList()));
 		for (var grupo : grupos.entrySet()) {
 			BigDecimal total = grupo.getValue().stream()
@@ -154,9 +192,10 @@ public class NivelacionService {
 
 		return personal.stream()
 				.filter(c -> porPersona.getOrDefault(c.getId(), BigDecimal.ZERO).signum() > 0)
+				.filter(c -> coincide(c.getNombreCompleto(), q) || coincide(c.getDocumento(), q))
 				.map(c -> {
 					BigDecimal acumulado = porPersona.get(c.getId());
-					BigDecimal promedio = promedios.get(claveGrupo(c));
+					BigDecimal promedio = promedios.get(c.getArea().getId());
 					boolean requiere = promedio.signum() > 0
 							&& acumulado.compareTo(promedio.multiply(BigDecimal.ONE.add(umbral))) > 0;
 					BigDecimal sueldo = sueldos.get(c.getId());
@@ -177,15 +216,19 @@ public class NivelacionService {
 	 * El mismo listado como libro Excel (.xlsx), listo para descargar.
 	 *
 	 * <p>Los anchos de columna se fijan a mano: {@code autoSizeColumn} mide con
-	 * fuentes de AWT y puede fallar en un servidor headless.
+	 * fuentes de AWT y puede fallar en un servidor headless. La descarga lleva
+	 * los mismos filtros que la pantalla, para que el archivo coincida con lo
+	 * que se ve.
 	 *
 	 * @param periodo mes del corte.
 	 * @param quincena 1 o 2.
+	 * @param q       texto a buscar en nombre o cédula, o {@code null}.
+	 * @param areaId  área a filtrar, o {@code null}.
 	 * @return el contenido del archivo.
 	 */
 	@Transactional(readOnly = true)
-	public byte[] exportar(YearMonth periodo, int quincena) {
-		List<NivelacionFilaDto> filas = listar(periodo, quincena);
+	public byte[] exportar(YearMonth periodo, int quincena, String q, Long areaId) {
+		List<NivelacionFilaDto> filas = listar(periodo, quincena, q, areaId);
 		try (XSSFWorkbook libro = new XSSFWorkbook(); ByteArrayOutputStream salida = new ByteArrayOutputStream()) {
 			Sheet hoja = libro.createSheet("Nivelacion");
 
@@ -199,6 +242,7 @@ public class NivelacionService {
 
 			String[] columnas = { "Colaborador", "Area", "Cargo", "Salario base", "Total horas extra",
 					"Horas diurnas", "Horas nocturnas", "Horas dom. diurnas", "Horas dom. nocturnas",
+					"Horas turno diurno", "Horas turno nocturno",
 					"Valor horas extra", "Supuesto sueldo", "Nivelacion" };
 			Row encabezado = hoja.createRow(1);
 			for (int i = 0; i < columnas.length; i++) {
@@ -224,12 +268,14 @@ public class NivelacionService {
 				numerica(datos, 6, horasDe(fila, TipoHoraExtra.EXTRA_NOCTURNA), estiloHoras);
 				numerica(datos, 7, horasDe(fila, TipoHoraExtra.EXTRA_DOMINICAL_DIURNA), estiloHoras);
 				numerica(datos, 8, horasDe(fila, TipoHoraExtra.EXTRA_DOMINICAL_NOCTURNA), estiloHoras);
-				numerica(datos, 9, fila.valorHorasExtra(), estiloDinero);
-				numerica(datos, 10, fila.supuestoSueldo(), estiloDinero);
-				datos.createCell(11).setCellValue(fila.requiereNivelacion() ? "Requiere nivelacion" : "En rango");
+				numerica(datos, 9, horasDe(fila, TipoHoraExtra.TURNO_DIURNO), estiloHoras);
+				numerica(datos, 10, horasDe(fila, TipoHoraExtra.TURNO_NOCTURNO), estiloHoras);
+				numerica(datos, 11, fila.valorHorasExtra(), estiloDinero);
+				numerica(datos, 12, fila.supuestoSueldo(), estiloDinero);
+				datos.createCell(13).setCellValue(fila.requiereNivelacion() ? "Requiere nivelacion" : "En rango");
 			}
 
-			int[] anchos = { 30, 16, 16, 16, 14, 13, 15, 17, 19, 16, 16, 20 };
+			int[] anchos = { 30, 16, 16, 16, 14, 13, 15, 17, 19, 18, 18, 16, 16, 20 };
 			for (int i = 0; i < anchos.length; i++) {
 				hoja.setColumnWidth(i, anchos[i] * 256);
 			}
@@ -255,7 +301,11 @@ public class NivelacionService {
 		return fila.horasPorTipo().getOrDefault(tipo, BigDecimal.ZERO);
 	}
 
-	private static String claveGrupo(Colaborador colaborador) {
-		return colaborador.getArea().getId() + ":" + colaborador.getCargo().getId();
+	/** Coincidencia del buscador: sin texto no filtra; por defecto, contiene. */
+	private static boolean coincide(String valor, String texto) {
+		if (texto == null || texto.isBlank()) {
+			return true;
+		}
+		return valor != null && valor.toLowerCase(Locale.ROOT).contains(texto.trim().toLowerCase(Locale.ROOT));
 	}
 }

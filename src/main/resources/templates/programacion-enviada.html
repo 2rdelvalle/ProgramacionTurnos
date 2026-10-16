@@ -5,11 +5,9 @@
 <div th:fragment="contenido" class="enviada">
 
 	<!--
-		Esta pantalla ya no trae su propio sistema de diseño. Antes definía
-		:root propio (que pisaba app.css globalmente mientras estaba abierta)
-		y una familia .corp-* completa. Ahora usa los componentes de app.css
-		(hero-inicio, tarjeta, etiqueta, boton, lista-datos) y solo declara
-		aquí lo que es propio de esta página.
+		Esta pantalla usa los componentes del sistema visual (hero-inicio,
+		tarjeta, etiqueta, boton, lista-datos) con la paleta sobria de
+		colaboradores.html y transporte.html.
 
 		En móvil:
 		- El hero se apila en una columna.
@@ -17,46 +15,231 @@
 		- El pie con botones se apila y cada botón ocupa todo el ancho.
 	-->
 	<style>
-		.enviada { animation: none; }
-		.enviada .tarjeta { animation: mdqSube .42s var(--curva) .08s backwards; }
+		/* =================================================================
+		   Propuesta enviada · estilos locales
+		   ================================================================= */
+		.enviada {
+			--a-navy: #12304f;
+			--a-azul: #174475;
+			--a-azul-hover: #123860;
+			--a-circulo: #194779;
+			--a-accion: #dd912c;
+			--a-accion-hover: #c9811f;
+			--a-oro-claro: #e8c27e;
+			--a-borde: #e3ebf4;
+			--a-suave: #f3f7fb;
+			--a-texto: #1b2b3f;
+			--a-tenue: #5b7191;
+			animation: none;
+		}
+		.enviada > .hero-inicio,
+		.enviada > .tarjeta { margin-bottom: 1.25rem; }
 
-		/* ---- Cabecera de tarjeta ---- */
-		.enviada .tarjeta__cabecera {
-			flex-wrap: wrap;
+		/* ---- Portada ---- */
+		.enviada .hero-inicio,
+		.enviada .hero-inicio * { animation: none; }
+		.enviada .hero-inicio {
+			flex-wrap: nowrap;
+			flex-direction: row;
+			justify-content: flex-start;
+			align-items: center;
+			gap: 1.25rem;
+			min-height: 9.5rem;
+			padding: 1.5rem 2rem;
+			border-radius: var(--radio);
+			background-color: #12304f;
+			background-image:
+					linear-gradient(100deg, #0c223b 0%, #123049 38%, rgba(30, 62, 94, .78) 68%, rgba(52, 70, 88, .55) 100%),
+					var(--foto, linear-gradient(120deg, #17385a, #2a4a66));
+			background-size: cover;
+			background-position: right center;
+			box-shadow: 0 8px 24px rgba(11, 25, 41, .16);
+		}
+		.enviada .hero-inicio::before,
+		.enviada .hero-inicio::after { content: none; }
+		.enviada .hero-icono {
+			flex: none;
+			display: grid;
+			place-items: center;
+			align-self: flex-start;
+			width: 3.25rem;
+			height: 3.25rem;
+			border-radius: 50%;
+			background: #e09837;
+			color: #fff;
+			font-size: 1.25rem;
+			box-shadow: 0 3px 10px rgba(224, 152, 55, .3);
+		}
+		.enviada .hero-inicio__contenido { max-width: 46rem; flex: 1 1 auto; min-width: 0; }
+		.enviada .hero-inicio__etiqueta {
+			display: block;
+			margin: 0 0 .25rem;
+			padding: 0;
+			background: none;
+			border-radius: 0;
+			color: var(--a-oro-claro);
+			font-size: .75rem;
+			font-weight: 700;
+			letter-spacing: .08em;
+			text-transform: uppercase;
+		}
+		.enviada .hero-inicio h1 {
+			margin: 0 0 .5rem;
+			font-size: 1.75rem;
+			font-weight: 700;
+			letter-spacing: -.01em;
+		}
+		.enviada .hero-inicio .hero-inicio__contenido p {
+			max-width: none;
+			color: rgba(255, 255, 255, .9);
+			font-size: .9375rem;
+			line-height: 1.55;
+		}
+		.enviada .hero-inicio__acciones {
+			display: flex;
+			align-items: center;
 			gap: .625rem;
+			flex-wrap: wrap;
+			margin-top: 1rem;
+		}
+		.enviada .hero-inicio__acciones .boton {
+			padding: .625rem 1.125rem;
+			border: 1px solid rgba(255, 255, 255, .22);
+			border-radius: 10px;
+			background: rgba(255, 255, 255, .08);
+			color: #fff;
+			font-weight: 700;
+			font-size: .8125rem;
+			box-shadow: none;
+		}
+		.enviada .hero-inicio__acciones .boton::after { display: none; }
+		.enviada .hero-inicio__acciones .boton:hover {
+			background: rgba(255, 255, 255, .16);
+			border-color: rgba(255, 255, 255, .4);
+			transform: none;
+			filter: none;
+		}
+
+		/* ---- Tarjeta y cabecera ---- */
+		.enviada .tarjeta {
+			border: 1px solid var(--a-borde);
+			border-radius: var(--radio);
+			background: #fff;
+			box-shadow: 0 2px 10px rgba(30, 58, 95, .05);
+			animation: none;
+			overflow: hidden;
+		}
+		.enviada .tarjeta:hover { box-shadow: 0 2px 10px rgba(30, 58, 95, .05); border-color: var(--a-borde); }
+		.enviada .tarjeta__cabecera {
+			display: flex;
+			align-items: center;
+			gap: .625rem;
+			flex-wrap: wrap;
+			padding: 1.375rem 1.5rem;
+			background: #f8fafd;
+			border-bottom: 1px solid var(--a-borde);
 		}
 		.enviada .tarjeta__cabecera h2 {
-			font-size: 1rem;
+			margin: 0;
+			font-size: 1.1875rem;
+			font-weight: 700;
+			letter-spacing: -.005em;
+			color: var(--a-navy);
 		}
+		.enviada .tarjeta__cabecera h2::before { display: none; }
 		.enviada .tarjeta__cabecera .meta {
 			margin: 0;
-			font-size: .8125rem;
-			color: var(--tinta-tenue);
+			font-size: .875rem;
+			color: var(--a-tenue);
+			font-weight: 500;
+		}
+		.enviada .tarjeta__cuerpo { padding: 1.5rem; }
+
+		/* ---- Etiquetas ---- */
+		.enviada .etiqueta {
+			padding: .375rem .875rem;
+			border: 0;
+			background: #e6effa;
+			color: #24406a;
+			font-size: .75rem;
+			font-weight: 700;
+			letter-spacing: .04em;
+			white-space: nowrap;
+		}
+		.enviada .etiqueta::before { content: none; display: none; animation: none; }
+		.enviada .etiqueta--ok { background: #dff3e6; color: #1f6b43; }
+		.enviada .etiqueta--alerta { background: #fdf0d9; color: #9a5a0a; }
+		.enviada .etiqueta--error { background: #fdecec; color: #b42318; }
+		.enviada .etiqueta--info { background: #e6effa; color: #24406a; }
+		.enviada .etiqueta--gris { background: #eceff3; color: var(--a-tenue); }
+		.enviada .etiqueta--chico { padding: .1875rem .5rem; font-size: .625rem; }
+
+		/* ---- Botones ---- */
+		.enviada .boton {
+			padding: .75rem 1.375rem;
+			border: 1px solid var(--a-azul);
+			border-radius: 10px;
+			background: var(--a-azul);
+			color: #fff;
+			box-shadow: 0 3px 10px rgba(23, 68, 117, .22);
+			filter: none;
+			font-weight: 700;
+			letter-spacing: 0;
+		}
+		.enviada .boton::after { display: none; }
+		.enviada .boton:hover {
+			background: var(--a-azul-hover);
+			border-color: var(--a-azul-hover);
+			box-shadow: 0 4px 12px rgba(23, 68, 117, .28);
+			filter: none;
+			transform: none;
+		}
+		.enviada .boton--primario,
+		.enviada .boton--primario:hover {
+			border-color: var(--a-accion);
+			background: var(--a-accion);
+			box-shadow: 0 3px 10px rgba(221, 145, 44, .28);
+		}
+		.enviada .boton--primario:hover {
+			border-color: var(--a-accion-hover);
+			background: var(--a-accion-hover);
+			box-shadow: 0 4px 12px rgba(221, 145, 44, .36);
+		}
+		.enviada .boton--fantasma {
+			border: 1px solid #dce5ef;
+			background: #fff;
+			color: var(--a-navy);
+			box-shadow: none;
+		}
+		.enviada .boton--fantasma:hover {
+			border: 1px solid #c3d3e6;
+			background: #f3f7fc;
+			color: var(--a-navy);
+			box-shadow: none;
 		}
 
-		/* ---- Rejilla de datos ---- */
+		/* ---- Rejilla de datos (dl/dt/dd) ---- */
 		.enviada .rejilla-datos {
 			display: grid;
 			grid-template-columns: repeat(3, 1fr);
 			gap: 1.25rem 1.75rem;
 			margin: 0;
 		}
-		@media (max-width: 760px) { .enviada .rejilla-datos { grid-template-columns: 1fr; gap: 1rem; } }
-
 		.enviada .rejilla-datos dt {
 			margin-bottom: .3125rem;
-			font-size: .65625rem;
-			font-weight: 800;
-			letter-spacing: .07em;
+			font-size: .6875rem;
+			font-weight: 700;
+			letter-spacing: .06em;
 			text-transform: uppercase;
-			color: var(--tinta-tenue);
+			color: var(--a-tenue);
 		}
 		.enviada .rejilla-datos dd {
 			margin: 0;
-			font-size: .875rem;
+			font-size: .9375rem;
 			font-weight: 700;
-			color: var(--tinta);
+			color: var(--a-navy);
 			line-height: 1.5;
+			overflow-wrap: anywhere;
 		}
 		.enviada .rejilla-datos .ancho { grid-column: 1 / -1; }
 
@@ -73,9 +256,9 @@
 			align-items: center;
 			gap: .625rem;
 			flex-wrap: wrap;
-			padding-top: 1.125rem;
-			margin-top: 1.25rem;
-			border-top: 1px dashed var(--linea);
+			padding-top: 1.25rem;
+			margin-top: 1.5rem;
+			border-top: 1px solid var(--a-borde);
 		}
 		.enviada .tarjeta__pie--acciones--fin {
 			justify-content: flex-end;
@@ -87,6 +270,15 @@
 		   Móvil
 		   ================================================================= */
 		@media (max-width: 768px) {
+			.enviada .hero-inicio { padding: 1.25rem; min-height: 0; flex-wrap: wrap; }
+			.enviada .hero-inicio h1 { font-size: 1.5rem; }
+			.enviada .hero-inicio__acciones { width: 100%; }
+			.enviada .hero-inicio__acciones .boton { flex: 1 1 auto; justify-content: center; }
+			.enviada .tarjeta__cabecera { padding: 1.125rem 1rem; }
+			.enviada .tarjeta__cuerpo { padding: 1rem; }
+
+			.enviada .rejilla-datos { grid-template-columns: 1fr; gap: 1rem; }
+
 			.enviada .tarjeta__pie--acciones,
 			.enviada .tarjeta__pie--acciones--fin {
 				flex-direction: column;
@@ -96,15 +288,17 @@
 			.enviada .form-linea,
 			.enviada .form-linea .boton { width: 100%; justify-content: center; }
 		}
+
+		@media (max-width: 480px) {
+			.enviada .hero-icono { display: none; }
+		}
 	</style>
 
 	<!-- ======== PORTADA ======== -->
 	<section class="hero-inicio">
-		<div class="hero-inicio__decoracion"><i class="fas fa-file-signature"></i></div>
+		<span class="hero-icono" aria-hidden="true"><i class="fas fa-file-signature"></i></span>
 		<div class="hero-inicio__contenido">
-			<span class="hero-inicio__etiqueta">
-				<i class="fas fa-file-signature"></i> Propuesta original
-			</span>
+			<span class="hero-inicio__etiqueta">PROPUESTA ORIGINAL</span>
 			<h1>Propuesta de extendido</h1>
 			<p>
 				Revise lo que va a enviar. Lo que se registre aquí queda como propuesta

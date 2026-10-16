@@ -55,6 +55,15 @@ public class ColaboradorNoDisponible {
 	private String observacion;
 
 	/**
+	 * Etiqueta del diccionario de novedades (vacaciones, permiso, incapacidad…).
+	 * Opcional: los registros viejos no tienen etiqueta y siguen bloqueando
+	 * por {@link #tipo}.
+	 */
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "novedad_id")
+	private Novedad novedad;
+
+	/**
 	 * @return {@code true} si el periodo cubre el instante indicado. El
 	 *         intervalo es cerrado en ambos extremos.
 	 */

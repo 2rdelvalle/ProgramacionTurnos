@@ -1,5 +1,7 @@
 package com.mardique.programacion.domain;
 
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalTime;
 
 import jakarta.persistence.Column;
@@ -40,6 +42,34 @@ public class Turno {
 
 	@Column(name = "hora_fin", nullable = false)
 	private LocalTime horaFin;
+
+	/**
+	 * Fin especial de lunes y martes, cuando la jornada cierra antes esos días.
+	 *
+	 * <p>La mañana de la operación sale a las 4 pm de miércoles a viernes pero
+	 * a las 5 pm lunes y martes: es la misma jornada con un fin de semana
+	 * distinto, y tenerlo como dos turnos obligaba a elegir entre dos códigos
+	 * que solo se diferencian en la hora de salida de algunos días. Si no hay
+	 * fin especial ({@code null}) todos los días salen a la misma hora.
+	 */
+	@Column(name = "hora_fin_lunes_martes")
+	private LocalTime horaFinLunesMartes;
+
+	/**
+	 * @param fecha día que se está programando.
+	 * @return la hora de fin de este turno para ese día: el fin especial de
+	 *         lunes y martes si existe y el día aplica, y en los demás casos la
+	 *         hora de fin normal.
+	 */
+	public LocalTime horaFinDe(LocalDate fecha) {
+		if (horaFinLunesMartes != null && fecha != null) {
+			DayOfWeek dia = fecha.getDayOfWeek();
+			if (dia == DayOfWeek.MONDAY || dia == DayOfWeek.TUESDAY) {
+				return horaFinLunesMartes;
+			}
+		}
+		return horaFin;
+	}
 
 	/**
 	 * Admite propuestas de hasta 12 horas en vez de las 8 habituales.

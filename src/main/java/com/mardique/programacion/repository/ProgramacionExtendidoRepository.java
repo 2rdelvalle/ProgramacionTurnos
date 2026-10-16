@@ -266,6 +266,26 @@ public interface ProgramacionExtendidoRepository extends JpaRepository<Programac
 	List<ProgramacionExtendido> findPorInicioEfectivoEnEstados(@Param("estados") Collection<EstadoProgramacion> estados,
 			@Param("desde") LocalDateTime desde, @Param("hasta") LocalDateTime hasta);
 
+	/**
+	 * Igual, pero acotado a las áreas del alcance del usuario. Es la consulta de
+	 * las meriendas y cenas: el día se arma por inicio efectivo (la persona
+	 * entra ese día y es la que tiene que aparecer en la lista) y el filtro de
+	 * áreas va en la consulta para que un id ajeno ni siquiera llegue al
+	 * servicio.
+	 */
+	@EntityGraph(attributePaths = { "colaborador", "area", "solicitante", "tipoOperacion" })
+	@Query("""
+			select p from ProgramacionExtendido p
+			where p.area.id in :areaIds
+			  and p.estado in :estados
+			  and coalesce(p.inicioAjustado, p.inicioProgramado) >= :desde
+			  and coalesce(p.inicioAjustado, p.inicioProgramado) < :hasta
+			order by coalesce(p.inicioAjustado, p.inicioProgramado) asc
+			""")
+	List<ProgramacionExtendido> findPorInicioEfectivoEnEstadosEnAreas(@Param("areaIds") Collection<Long> areaIds,
+			@Param("estados") Collection<EstadoProgramacion> estados, @Param("desde") LocalDateTime desde,
+			@Param("hasta") LocalDateTime hasta);
+
 	/** Historial de un área, para la pantalla de detalle y la exportación. */
 	@EntityGraph(attributePaths = { "colaborador", "area", "solicitante", "revisor", "tipoOperacion" })
 	List<ProgramacionExtendido> findByAreaIdOrderByInicioProgramadoDesc(Long areaId);

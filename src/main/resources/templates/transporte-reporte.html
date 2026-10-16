@@ -5,31 +5,47 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>Reporte de transporte</title>
 	<link rel="stylesheet" th:href="@{/vendor/fontawesome/css/all.min.css}">
+	<!--
+		Reporte imprimible de las salidas del día. Página independiente (no usa
+		el layout), por eso lleva sus propias variables con la misma paleta de
+		transporte.html: azul marino, azul de acción y naranja solo en la acción
+		principal. Sin degradados ni animaciones.
+
+		Una hoja por salida; al imprimir se oculta la barra de herramientas y
+		cada salida termina en su propia página (A4 horizontal).
+	-->
 	<style>
+		@font-face {
+			font-family: "Plus Jakarta Sans";
+			font-style: normal;
+			font-weight: 300 800;
+			font-display: swap;
+			src: url("/vendor/fonts/plus-jakarta-sans-latin.woff2") format("woff2");
+		}
+
 		:root {
-			--marca-900: #0b1929;
-			--marca-800: #12314f;
-			--marca-700: #1e3a5f;
-			--marca-600: #2c5282;
-			--cian:      #00a3e0;
-			--oro-500:   #f09a36;
-			--oro-600:   #d6852a;
-			--linea:     #e2e8f2;
-			--fondo:     #f4f7f9;
-			--tinta:     #1e293b;
-			--tinta-tenue: #64748b;
+			--a-navy: #12304f;
+			--a-azul: #174475;
+			--a-accion: #dd912c;
+			--a-accion-hover: #c9811f;
+			--a-oro-claro: #e8c27e;
+			--a-borde: #e3ebf4;
+			--a-suave: #f3f7fb;
+			--a-texto: #1b2b3f;
+			--a-tenue: #5b7191;
+			--fondo: #f4f7f9;
 		}
 
 		@page { size: A4 landscape; margin: 10mm; }
 		* { box-sizing: border-box; }
 		body {
 			margin: 0;
-			font-family: Arial, sans-serif;
-			color: #17202a;
+			font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+			font-weight: 500;
+			line-height: 1.5;
+			color: var(--a-texto);
 			background: var(--fondo);
-			background-image:
-					radial-gradient(circle at 10% 0%, rgba(0,163,224,.08), transparent 40%),
-					radial-gradient(circle at 90% 100%, rgba(240,154,54,.08), transparent 40%);
+			-webkit-font-smoothing: antialiased;
 		}
 
 		/* ---- Barra de herramientas ---- */
@@ -37,124 +53,161 @@
 			display: flex;
 			justify-content: space-between;
 			align-items: center;
-			gap: 16px;
+			gap: 1rem;
 			flex-wrap: wrap;
-			padding: 16px 22px;
-			background: linear-gradient(135deg, var(--marca-700), var(--marca-600));
+			padding: 1.125rem 2rem;
+			margin-bottom: 1.5rem;
+			background-color: #12304f;
+			background-image: linear-gradient(100deg, #0c223b 0%, #123049 38%, rgba(30, 62, 94, .78) 100%);
 			color: #fff;
-			margin-bottom: 22px;
-			box-shadow: 0 4px 18px rgba(17,36,52,.18);
+			box-shadow: 0 8px 24px rgba(11, 25, 41, .16);
 		}
 		.toolbar strong {
-			font-size: 16px;
-			font-weight: 800;
-			letter-spacing: -.2px;
 			display: flex;
 			align-items: center;
-			gap: 9px;
+			gap: .875rem;
+			font-size: 1.125rem;
+			font-weight: 700;
+			letter-spacing: -.005em;
 		}
-		.toolbar strong i { color: var(--oro-500); }
-		.toolbar .acciones { display: flex; gap: 10px; flex-wrap: wrap; }
+		.toolbar strong i {
+			flex: none;
+			display: grid;
+			place-items: center;
+			width: 2.5rem;
+			height: 2.5rem;
+			border-radius: 50%;
+			background: #e09837;
+			color: #fff;
+			font-size: 1rem;
+			box-shadow: 0 3px 10px rgba(224, 152, 55, .3);
+		}
+		.toolbar .acciones { display: flex; gap: .625rem; flex-wrap: wrap; }
 
 		.btn-corp {
 			display: inline-flex;
 			align-items: center;
-			gap: 7px;
-			padding: 9px 16px;
-			border: 1.5px solid transparent;
-			border-radius: 11px;
-			font-size: 12.5px;
+			justify-content: center;
+			gap: .5rem;
+			padding: .75rem 1.375rem;
+			border: 1px solid transparent;
+			border-radius: 10px;
+			font-size: .8125rem;
 			font-weight: 700;
 			font-family: inherit;
+			line-height: 1.4;
 			cursor: pointer;
-			transition: all .2s;
 			text-decoration: none;
 			white-space: nowrap;
+			transition: background .15s ease, border-color .15s ease, box-shadow .15s ease;
 		}
+		.btn-corp:focus-visible { outline: 2px solid var(--a-oro-claro); outline-offset: 2px; }
 		.btn-oro {
-			background: var(--oro-500);
-			color: var(--marca-900);
-			box-shadow: 0 2px 8px rgba(240,154,54,.3);
+			border-color: var(--a-accion);
+			background: var(--a-accion);
+			color: #fff;
+			box-shadow: 0 3px 10px rgba(221, 145, 44, .28);
 		}
-		.btn-oro:hover { background: var(--oro-600); color: var(--marca-900); transform: translateY(-1px); }
-
+		.btn-oro:hover {
+			border-color: var(--a-accion-hover);
+			background: var(--a-accion-hover);
+			box-shadow: 0 4px 12px rgba(221, 145, 44, .36);
+		}
 		.btn-vidrio {
-			background: rgba(255,255,255,.1);
-			border-color: rgba(255,255,255,.3);
+			border-color: rgba(255, 255, 255, .28);
+			background: rgba(255, 255, 255, .08);
 			color: #fff;
 		}
-		.btn-vidrio:hover { background: rgba(255,255,255,.2); color: #fff; }
+		.btn-vidrio:hover { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .4); }
 
 		/* ---- Hoja del reporte ---- */
 		.reporte {
 			max-width: 1100px;
-			margin: 0 auto 24px;
+			margin: 0 auto 1.5rem;
 			background: #fff;
-			border: 1px solid var(--linea);
-			border-radius: 16px;
+			border: 1px solid var(--a-borde);
+			border-radius: 14px;
 			overflow: hidden;
-			box-shadow: 0 8px 28px rgba(17,36,52,.07);
+			box-shadow: 0 2px 10px rgba(30, 58, 95, .05);
 		}
 		.encabezado {
+			padding: 1rem 1.5rem;
 			text-align: center;
-			padding: 12px 10px;
-			font-weight: bold;
-			font-style: italic;
-			font-size: 17px;
+			font-size: 1.0625rem;
+			font-weight: 700;
+			letter-spacing: .04em;
 			color: #fff;
-			background: linear-gradient(135deg, #173b63, #24578c);
+			background-color: #12304f;
+			background-image: linear-gradient(100deg, #0c223b 0%, #123049 45%, #1e3e5e 100%);
 		}
 		table { width: 100%; border-collapse: collapse; }
-		th, td { border: 1px solid #d7dee6; padding: 7px 9px; }
+		th, td { padding: .875rem 1.125rem; text-align: left; }
 		th {
-			background: #f4f6f8;
+			background: var(--a-suave);
+			color: #2f4a70;
+			border-bottom: 1px solid var(--a-borde);
+			font-size: .75rem;
+			font-weight: 700;
+			letter-spacing: .06em;
 			text-transform: uppercase;
-			font-style: italic;
-			font-size: 12px;
-			letter-spacing: .4px;
-			color: #17202a;
 		}
-		td { font-size: 15px; }
-	.numero { width: 8%; text-align: center; }
-	.vivienda { width: 24%; }
-	.contacto { width: 23%; }
+		td {
+			border-bottom: 1px solid #edf2f8;
+			font-size: .9375rem;
+			color: var(--a-texto);
+		}
+		tbody tr:last-child td { border-bottom: 0; }
+		tbody tr:nth-child(even) { background: #fafcfe; }
+		.numero { width: 8%; text-align: center; }
+		td.numero { font-weight: 700; color: var(--a-navy); font-variant-numeric: tabular-nums; }
+		.vivienda { width: 24%; }
+		.contacto { width: 23%; font-variant-numeric: tabular-nums; }
 		.pie {
+			padding: 1rem 1.5rem;
 			text-align: center;
-			font-weight: bold;
-			font-style: italic;
-			padding: 9px;
-			border-top: 2px solid #17202a;
-			background: #fafbfc;
+			font-size: .9375rem;
+			font-weight: 700;
+			color: var(--a-navy);
+			background: #f8fafd;
+			border-top: 1px solid var(--a-borde);
 		}
-		.vacia { text-align: center; font-style: italic; color: #55606b; }
+		.vacia { padding: 2rem 1rem; text-align: center; color: var(--a-tenue); font-size: .875rem; }
 		.sin-salidas {
 			max-width: 1100px;
-			margin: 40px auto;
+			margin: 2.5rem auto;
+			padding: 0 1rem;
 			text-align: center;
-			font-style: italic;
-			color: var(--tinta-tenue);
+			font-size: .9375rem;
+			color: var(--a-tenue);
 		}
 
 		/* ---- Móvil (por si se abre en el celular sin imprimir) ---- */
 		@media (max-width: 640px) {
-			.toolbar { padding: 14px 16px; }
-			.toolbar strong { font-size: 14px; }
+			.toolbar { padding: 1rem; }
+			.toolbar strong { font-size: 1rem; }
+			.toolbar strong i { width: 2.25rem; height: 2.25rem; }
 			.toolbar .acciones { width: 100%; }
-			.toolbar .acciones .btn-corp { flex: 1; justify-content: center; }
+			.toolbar .acciones .btn-corp { flex: 1; }
 
-			.reporte { border-radius: 12px; margin-bottom: 16px; }
-			.encabezado { font-size: 14px; padding: 10px 8px; }
-			th, td { padding: 6px 7px; }
-			td { font-size: 13.5px; }
-			th { font-size: 10.5px; letter-spacing: .3px; }
+			.reporte { margin: 0 .75rem 1rem; border-radius: 12px; overflow-x: auto; }
+			.encabezado { font-size: .875rem; padding: .875rem 1rem; }
+			table { min-width: 34rem; }
+			th, td { padding: .625rem .75rem; }
+			td { font-size: .8125rem; }
+			th { font-size: .6875rem; }
 			.numero, .vivienda, .contacto { width: auto; }
 		}
 
 		@media print {
 			body { background: #fff; }
 			.toolbar { display: none; }
-			.reporte { margin: 0 0 12mm; border: 0; border-radius: 0; box-shadow: none; }
+			.reporte { margin: 0 0 12mm; border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
 			.reporte + .reporte { page-break-after: always; }
+			.encabezado, th, tbody tr:nth-child(even), .pie {
+				-webkit-print-color-adjust: exact;
+				print-color-adjust: exact;
+			}
+			tr { break-inside: avoid; }
 		}
 	</style>
 </head>
@@ -163,7 +216,7 @@
 <div class="toolbar">
 	<strong>
 		<i class="fas fa-truck"></i>
-		Reporte de salidas · <span th:text="${#temporals.format(dia, 'dd/MM/yyyy')}">01/10/2026</span>
+		<span>Reporte de transporte · <span th:text="${#temporals.format(dia, 'dd/MM/yyyy')}">01/10/2026</span></span>
 	</strong>
 	<div class="acciones">
 		<a th:href="@{/transporte(dia=${dia})}" class="btn-corp btn-vidrio">
@@ -177,8 +230,8 @@
 
 <section class="reporte" th:each="viaje : ${salidas}">
 	<div class="encabezado"
-		 th:text="'INGRESO ' + ${#temporals.format(viaje.salida, 'HH:mm')} + ' PM ' + ${#temporals.format(dia, 'dd')} + ' DE ' + ${#temporals.format(dia, 'MMMM')} + ' DE ' + ${#temporals.format(dia, 'yyyy')}">
-		INGRESO 11:00 PM 01 DE OCTUBRE DE 2026
+		 th:text="${(viaje.tipo.name() == 'INGRESO' ? 'INGRESO ' : 'SALIDA ') + #temporals.format(viaje.salida, 'hh:mm a') + ' DEL ' + #temporals.format(dia, 'dd') + ' DE ' + #temporals.format(dia, 'MMMM') + ' DE ' + #temporals.format(dia, 'yyyy')}">
+		SALIDA 07:00 PM DEL 01 DE OCTUBRE DE 2026
 	</div>
 	<table>
 		<thead>
@@ -203,7 +256,7 @@
 				Barrio Los Calamares
 			</td>
 			<td th:text="${viaje.destino.nombre + (viaje.destino.zona != null ? ' · ' + viaje.destino.zona : '')}">LOS CALAMARES</td>
-			<td th:text="${pasajero.colaborador.celular ?: 'Sin contacto'}">300 5496196</td>
+			<td class="contacto" th:text="${pasajero.colaborador.celular ?: 'Sin contacto'}">300 5496196</td>
 		</tr>
 		<tr th:if="${#lists.isEmpty(pasajeros[viaje.id])}">
 			<td colspan="5" class="vacia">No hay pasajeros asignados.</td>

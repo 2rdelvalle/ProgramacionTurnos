@@ -55,10 +55,11 @@ public class TurnoController {
 	@PostMapping("/turnos")
 	public String crearTurno(@RequestParam String codigo, @RequestParam String nombre,
 			@RequestParam LocalTime horaInicio, @RequestParam LocalTime horaFin,
+			@RequestParam(required = false) LocalTime horaFinLunesMartes,
 			@RequestParam(required = false, defaultValue = "false") boolean permiteDoceHoras,
 			RedirectAttributes redireccion) {
 		try {
-			gestion.crearTurno(codigo, nombre, horaInicio, horaFin, permiteDoceHoras);
+			gestion.crearTurno(codigo, nombre, horaInicio, horaFin, horaFinLunesMartes, permiteDoceHoras);
 			redireccion.addFlashAttribute("mensaje", "Turno creado.");
 		} catch (IllegalArgumentException | IllegalStateException excepcion) {
 			redireccion.addFlashAttribute("error", excepcion.getMessage());
@@ -69,11 +70,13 @@ public class TurnoController {
 	@PostMapping("/turnos/{turnoId}")
 	public String guardarTurno(@PathVariable Long turnoId, @RequestParam String codigo, @RequestParam String nombre,
 			@RequestParam LocalTime horaInicio, @RequestParam LocalTime horaFin,
+			@RequestParam(required = false) LocalTime horaFinLunesMartes,
 			@RequestParam(required = false, defaultValue = "false") boolean activo,
 			@RequestParam(required = false, defaultValue = "false") boolean permiteDoceHoras,
 			RedirectAttributes redireccion) {
 		try {
-			gestion.actualizarTurno(turnoId, codigo, nombre, horaInicio, horaFin, activo, permiteDoceHoras);
+			gestion.actualizarTurno(turnoId, codigo, nombre, horaInicio, horaFin, horaFinLunesMartes, activo,
+					permiteDoceHoras);
 			redireccion.addFlashAttribute("mensaje", "Turno actualizado.");
 		} catch (IllegalArgumentException | IllegalStateException excepcion) {
 			redireccion.addFlashAttribute("error", excepcion.getMessage());

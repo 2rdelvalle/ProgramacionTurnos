@@ -1,5 +1,6 @@
 package com.mardique.programacion.service;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -19,6 +20,7 @@ import com.mardique.programacion.domain.EstadoProgramacion;
 import com.mardique.programacion.domain.EstadoViaje;
 import com.mardique.programacion.domain.ProgramacionExtendido;
 import com.mardique.programacion.domain.PropietarioVehiculo;
+import com.mardique.programacion.domain.TipoViaje;
 import com.mardique.programacion.domain.Vehiculo;
 import com.mardique.programacion.domain.ViajePasajero;
 import com.mardique.programacion.domain.ViajeTransporte;
@@ -65,6 +67,31 @@ public class TransporteService {
 				&& !salida.isAfter(fin.plusHours(VENTANA_HORAS));
 	}
 
+	/**
+	 * La misma ventana, pero según el sentido del viaje.
+	 *
+	 * <p>En una salida el vehículo sale <strong>después</strong> del fin del
+	 * turno (hasta {@value #VENTANA_HORAS} horas); en un ingreso sale
+	 * <strong>antes</strong> del inicio del turno (hasta {@value #VENTANA_HORAS}
+	 * horas antes, sin pasarse de la entrada). En los dos casos tiene que ser
+	 * el mismo día de la referencia efectiva.
+	 *
+	 * <p>Vive aquí, junto a {@link #salidaDentroDeVentana}, por la misma razón:
+	 * las tres puertas de asignación deben prometer exactamente lo que el
+	 * servidor exige en {@link #agregarPasajero(Long, Long)}.
+	 *
+	 * @param tipo      sentido del viaje.
+	 * @param referencia fin efectivo (salida) o inicio efectivo (ingreso).
+	 * @param salida    fecha y hora del viaje.
+	 */
+	public static boolean viajeDentroDeVentana(TipoViaje tipo, LocalDateTime referencia, LocalDateTime salida) {
+		if (tipo == TipoViaje.INGRESO) {
+			return salida.toLocalDate().equals(referencia.toLocalDate()) && !salida.isAfter(referencia)
+					&& !salida.isBefore(referencia.minusHours(VENTANA_HORAS));
+		}
+		return salidaDentroDeVentana(referencia, salida);
+	}
+
 	private final ViajeTransporteRepository viajes;
 
 	private final ViajePasajeroRepository pasajeros;
@@ -106,10 +133,11 @@ public class TransporteService {
 
 	@PreAuthorize("hasAnyRole('TALENTO_HUMANO','ADMIN')")
 	@Transactional
-	public ViajeTransporte crear(LocalDateTime salida, Long vehiculoId, Long destinoId) {
+	public ViajeTransporte crear(LocalDateTime salida, Long vehiculoId, Long destinoId, TipoViaje tipo) {
 		if (salida == null) {
 			throw new IllegalArgumentException("Indique la fecha y hora de salida.");
 		}
+		TipoViaje sentido = tipo == null ? TipoViaje.SALIDA : tipo;
 		Vehiculo vehiculo = vehiculos.findById(vehiculoId)
 				.orElseThrow(() -> new IllegalArgumentException("El vehiculo no existe."));
 		Destino destino = destinos.findById(destinoId)
@@ -123,6 +151,7 @@ public class TransporteService {
 
 		ViajeTransporte viaje = new ViajeTransporte();
 		viaje.setSalida(salida);
+		viaje.setTipo(sentido);
 		viaje.setVehiculo(vehiculo);
 		viaje.setDestino(destino);
 		viaje.setEstado(EstadoViaje.PROGRAMADO);
@@ -130,8 +159,61 @@ public class TransporteService {
 				.orElseThrow(() -> new IllegalStateException("El usuario autenticado no existe.")));
 		ViajeTransporte guardado = viajes.save(viaje);
 		auditoria.registrar(RegistroAuditoria.de(AccionAuditada.CREAR, EntidadAuditada.VIAJE_TRANSPORTE)
-				.entidadId(guardado.getId()).motivo("Salida de transporte creada"));
+				.entidadId(guardado.getId()).motivo(
+						sentido == TipoViaje.INGRESO ? "Ingreso de transporte creado" : "Salida de transporte creada"));
 		return guardado;
+	}
+
+	/**
+	 * La misma salida (hora, vehículo y destino) cada día de un tramo.
+	 *
+	 * <p>Armar la semana de transporte a mano —abrir el formulario, elegir la
+	 * hora, el vehículo y el destino, repetir— era el paso mecánico más largo
+	 * de la pantalla. Aquí se hace una vez; los días que ya tienen esa salida
+	 * del vehículo se saltan en vez de fallar, para repetir un tramo sobre una
+	 * semana ya armada sin que lo hecho se caiga.
+	 *
+	 * <p>El tope de 62 días existe porque esto es una rutina semanal, no un
+	 * planificador anual: pasarlo es casi seguro un error de fecha.
+	 *
+	 * @param primera  fecha y hora de la primera salida.
+	 * @param hasta    último día, incluido; no anterior al día de {@code primera}.
+	 * @param vehiculoId vehículo de todas las salidas.
+	 * @param destinoId  destino de todas las salidas.
+	 * @return cuántas se crearon y cuántas se saltaron por ya existir.
+	 */
+	@PreAuthorize("hasAnyRole('TALENTO_HUMANO','ADMIN')")
+	@Transactional
+	public RangoSalidas crearRango(LocalDateTime primera, LocalDate hasta, Long vehiculoId, Long destinoId,
+			TipoViaje tipo) {
+		if (primera == null) {
+			throw new IllegalArgumentException("Indique la fecha y hora de salida.");
+		}
+		if (hasta.isBefore(primera.toLocalDate())) {
+			throw new IllegalArgumentException("La fecha final no puede ser anterior a la inicial.");
+		}
+		if (primera.toLocalDate().plusDays(61).isBefore(hasta)) {
+			throw new IllegalArgumentException("El tramo no puede superar 62 días.");
+		}
+		Vehiculo vehiculo = vehiculos.findById(vehiculoId)
+				.orElseThrow(() -> new IllegalArgumentException("El vehiculo no existe."));
+		Destino destino = destinos.findById(destinoId)
+				.orElseThrow(() -> new IllegalArgumentException("El destino no existe."));
+		if (!vehiculo.isActivo() || !destino.isActivo()) {
+			throw new IllegalStateException("El vehiculo y el destino deben estar activos.");
+		}
+		int creadas = 0;
+		int saltadas = 0;
+		for (LocalDate fecha = primera.toLocalDate(); !fecha.isAfter(hasta); fecha = fecha.plusDays(1)) {
+			LocalDateTime salida = fecha.atTime(primera.toLocalTime());
+			if (!viajes.findByVehiculoIdAndSalidaAndEstadoNot(vehiculoId, salida, EstadoViaje.CANCELADO).isEmpty()) {
+				saltadas++;
+				continue;
+			}
+			crear(salida, vehiculoId, destinoId, tipo);
+			creadas++;
+		}
+		return new RangoSalidas(creadas, saltadas);
 	}
 
 	@PreAuthorize("hasAnyRole('TALENTO_HUMANO','ADMIN')")
@@ -145,30 +227,47 @@ public class TransporteService {
 		if (!EnumSetPermitidos.contiene(programacion.getEstado())) {
 			throw new IllegalStateException("Solo se puede transportar personal con programacion aprobada.");
 		}
-		// La salida del vehiculo es cuando el colaborador queda listo para irse, es
-		// decir, al TERMINAR su turno extendido (fin efectivo), no al iniciarlo. Antes
-		// se exigia que coincidiera exactamente con el inicio, lo que en la practica
-		// nunca coincidia (un extendido que inicia a las 3pm y termina a las 7pm debe
-		// poder subir al vehiculo de las 7pm) y bloqueaba toda asignacion. Tampoco se
-		// exige igualdad exacta de minuto: un mismo viaje recoge personas con distintas
-		// horas de fin, siempre que el vehiculo salga a esa hora o despues.
-		if (viaje.getSalida().isBefore(programacion.getFinEfectivo())) {
-			throw new IllegalArgumentException(
-					"El vehiculo sale antes de que el colaborador termine su turno ("
-							+ programacion.getFinEfectivo() + ").");
-		}
-		if (!viaje.getSalida().toLocalDate().equals(programacion.getFinEfectivo().toLocalDate())) {
-			throw new IllegalArgumentException("La salida debe ser el mismo dia en que termina el turno.");
-		}
-		// Tope de la ventana: sin el, una salida del mismo dia pero 16 horas
-		// despues del fin (terminar a las 7:56 am y subirse al de las 11:56 pm)
-		// pasaba la validacion y la persona quedaba esperando un carro que no era
-		// el suyo. Ocho horas cubren las salidas reales del grupo (fin 15:00 ->
-		// 15:56, fin 19:00 -> 19:56, fin 23:00 -> 23:56, fin 07:56 -> 15:56).
-		if (viaje.getSalida().isAfter(programacion.getFinEfectivo().plusHours(VENTANA_HORAS))) {
-			throw new IllegalArgumentException("La salida es mas de " + VENTANA_HORAS
-					+ " horas despues de que termina el turno (fin " + programacion.getFinEfectivo() + ", salida "
-					+ viaje.getSalida() + ").");
+		// El sentido del viaje decide qué hora del programa manda. En una salida el
+		// vehiculo recoge al colaborador cuando TERMINA su turno (fin efectivo), no
+		// al iniciarlo: antes se exigia coincidencia exacta con el inicio, lo que en
+		// la practica nunca pasaba (un extendido de 3pm a 7pm debe poder subir al
+		// vehiculo de las 7pm) y bloqueaba toda asignacion. En un ingreso es al
+		// reves: el vehiculo recoge ANTES de que empiece el turno (inicio efectivo).
+		// En ningun caso se exige igualdad exacta de minuto: un mismo viaje recoge
+		// personas con distintas horas, siempre que caiga dentro de la ventana.
+		if (viaje.getTipo() == TipoViaje.INGRESO) {
+			LocalDateTime inicio = programacion.getInicioEfectivo();
+			if (viaje.getSalida().isAfter(inicio)) {
+				throw new IllegalArgumentException(
+						"El vehiculo entra despues de que el colaborador empieza su turno (" + inicio + ").");
+			}
+			if (!viaje.getSalida().toLocalDate().equals(inicio.toLocalDate())) {
+				throw new IllegalArgumentException("El ingreso debe ser el mismo dia en que empieza el turno.");
+			}
+			if (viaje.getSalida().isBefore(inicio.minusHours(VENTANA_HORAS))) {
+				throw new IllegalArgumentException("El ingreso es mas de " + VENTANA_HORAS
+						+ " horas antes de que empiece el turno (inicio " + inicio + ", salida " + viaje.getSalida()
+						+ ").");
+			}
+		} else {
+			if (viaje.getSalida().isBefore(programacion.getFinEfectivo())) {
+				throw new IllegalArgumentException(
+						"El vehiculo sale antes de que el colaborador termine su turno ("
+								+ programacion.getFinEfectivo() + ").");
+			}
+			if (!viaje.getSalida().toLocalDate().equals(programacion.getFinEfectivo().toLocalDate())) {
+				throw new IllegalArgumentException("La salida debe ser el mismo dia en que termina el turno.");
+			}
+			// Tope de la ventana: sin el, una salida del mismo dia pero 16 horas
+			// despues del fin (terminar a las 7:56 am y subirse al de las 11:56 pm)
+			// pasaba la validacion y la persona quedaba esperando un carro que no era
+			// el suyo. Ocho horas cubren las salidas reales del grupo (fin 15:00 ->
+			// 15:56, fin 19:00 -> 19:56, fin 23:00 -> 23:56, fin 07:56 -> 15:56).
+			if (viaje.getSalida().isAfter(programacion.getFinEfectivo().plusHours(VENTANA_HORAS))) {
+				throw new IllegalArgumentException("La salida es mas de " + VENTANA_HORAS
+						+ " horas despues de que termina el turno (fin " + programacion.getFinEfectivo() + ", salida "
+						+ viaje.getSalida() + ").");
+			}
 		}
 		if (pasajeros.existsByViajeIdAndColaboradorId(viajeId, programacion.getColaborador().getId())) {
 			throw new IllegalStateException("El colaborador ya esta asignado a este viaje.");
@@ -248,6 +347,13 @@ public class TransporteService {
 		return viajes.findListadoDeSalida(desde, hasta, EstadoViaje.CANCELADO);
 	}
 
+	/** Historial completo de salidas, de lo más reciente a lo más antiguo. */
+	@PreAuthorize("hasAnyRole('TALENTO_HUMANO','ADMIN')")
+	@Transactional(readOnly = true)
+	public List<ViajeTransporte> historial() {
+		return viajes.findByEstadoNotOrderBySalidaDesc(EstadoViaje.CANCELADO);
+	}
+
 	/** Salida puntual, para la asignación masiva y sus resúmenes. */
 	@PreAuthorize("hasAnyRole('TALENTO_HUMANO','ADMIN')")
 	@Transactional(readOnly = true)
@@ -272,6 +378,27 @@ public class TransporteService {
 		return programaciones.findPorFinEfectivoEnEstados(visibles,
 				List.of(EstadoProgramacion.APROBADA, EstadoProgramacion.AJUSTADA, EstadoProgramacion.NOTIFICADA), desde,
 				hasta);
+	}
+
+	/**
+	 * Personas cuyo turno <strong>empieza</strong> en la ventana, para armar los
+	 * ingresos.
+	 *
+	 * <p>Es el espejo de {@link #programacionesAprobadas(LocalDateTime, LocalDateTime)}:
+	 * en un ingreso el vehículo recoge a la persona antes de que entre a
+	 * trabajar, así que el día se arma por el inicio efectivo, no por el fin.
+	 */
+	@PreAuthorize("hasAnyRole('TALENTO_HUMANO','ADMIN')")
+	@Transactional(readOnly = true)
+	public List<ProgramacionExtendido> programacionesAprobadasPorInicio(LocalDateTime desde, LocalDateTime hasta) {
+		Collection<Long> areaIds = areas.findByActivaTrueOrderByNombreAsc().stream().map(a -> a.getId()).toList();
+		var visibles = alcance.areasVisibles(areaIds);
+		if (visibles.isEmpty()) {
+			return List.of();
+		}
+		return programaciones.findPorInicioEfectivoEnEstadosEnAreas(visibles,
+				List.of(EstadoProgramacion.APROBADA, EstadoProgramacion.AJUSTADA, EstadoProgramacion.NOTIFICADA),
+				desde, hasta);
 	}
 
 	@PreAuthorize("hasAnyRole('TALENTO_HUMANO','ADMIN')")

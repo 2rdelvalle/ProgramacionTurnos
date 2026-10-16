@@ -5,70 +5,86 @@
 <div th:fragment="contenido" class="error-regla">
 
 	<!--
-		Esta pantalla ya no trae su propio sistema de diseño. Antes definía
-		:root propio (que pisaba app.css globalmente mientras estaba abierta)
-		y una familia .corp-* completa. Ahora usa los componentes de app.css
-		(hero-inicio, tarjeta, boton) y solo declara aquí lo propio de esta
-		página: el sello circular de error.
+		Esta pantalla usa los componentes del sistema visual: hero-inicio,
+		tarjeta, boton. Solo declara aquí lo propio de esta página: el sello
+		circular de error.
 
 		El 403 y el error de regla se parecen en pantalla pero no en causa:
 		uno es un rol que no alcanza y el otro un estado que ya no admite
 		la acción. Por eso el encabezado se redacta distinto en cada caso
 		y no se resuelve con una sola plantilla.
+
+		Estilo: mismo sistema de colaboradores.html y transporte.html.
+		Todas las reglas van prefijadas con .error-regla.
 	-->
 	<style>
-		.error-regla { animation: none; }
-		.error-regla .tarjeta { animation: mdqSube .42s var(--curva) .08s backwards; }
+		/* =================================================================
+		   Error de regla · estilos locales
+		   ================================================================= */
+		.error-regla {
+			--a-navy: #12304f;
+			--a-azul: #174475;
+			--a-azul-hover: #123860;
+			--a-circulo: #194779;
+			--a-accion: #dd912c;
+			--a-accion-hover: #c9811f;
+			--a-oro-claro: #e8c27e;
+			--a-borde: #e3ebf4;
+			--a-suave: #f3f7fb;
+			--a-texto: #1b2b3f;
+			--a-tenue: #5b7191;
+			animation: none;
+		}
 
+		/* Tarjeta centrada, ancho contenido, sin hover */
 		.error-regla .tarjeta {
 			text-align: center;
 			max-width: 42rem;
-			margin-left: auto;
-			margin-right: auto;
+			margin: 0 auto;
+			border: 1px solid var(--a-borde);
+			border-radius: var(--radio);
+			background: #fff;
+			box-shadow: 0 2px 10px rgba(30, 58, 95, .05);
+			animation: none;
 		}
-
-		.error-regla .tarjeta__cuerpo {
-			padding: 2.25rem 1.75rem;
+		.error-regla .tarjeta:hover {
+			box-shadow: 0 2px 10px rgba(30, 58, 95, .05);
+			border-color: var(--a-borde);
 		}
+		.error-regla .tarjeta__cuerpo { padding: 2.25rem 1.75rem; }
 
-		/* ---- Sello circular ---- */
+		/* ---- Sello circular: sin rotación ni animación ---- */
 		.error-regla .sello {
 			position: relative;
 			width: 6rem;
 			height: 6rem;
 			margin: 0 auto 1.25rem;
 			border-radius: 50%;
-			background: linear-gradient(135deg, var(--error-100), #fee2e2);
-			border: 1px solid var(--error-borde);
+			background: #fdecec;
+			border: 1px solid #f0c4c4;
 			display: flex;
 			align-items: center;
 			justify-content: center;
 			font-size: 2.125rem;
-			color: var(--error-700);
+			color: #b42318;
 		}
-		.error-regla .sello::before {
-			content: '';
-			position: absolute;
-			inset: -.75rem;
-			border-radius: 50%;
-			border: 1px dashed rgba(240, 154, 54, .45);
-			animation: mdqGirar 20s linear infinite;
-		}
+		.error-regla .sello::before { content: none; }
 
 		.error-regla h1 {
 			margin: 0 0 .875rem;
 			font-size: 1.4375rem;
-			font-weight: 800;
-			color: var(--marca-700);
-			letter-spacing: -.02em;
+			font-weight: 700;
+			color: var(--a-navy);
+			letter-spacing: -.01em;
 		}
 
 		.error-regla p {
 			margin: 0 auto 1.625rem;
 			max-width: 56ch;
-			font-size: .90625rem;
-			line-height: 1.7;
-			color: var(--tinta-media);
+			font-size: .9375rem;
+			line-height: 1.65;
+			color: var(--a-tenue);
+			font-weight: 500;
 		}
 
 		/* ---- Acciones ---- */
@@ -78,6 +94,51 @@
 			align-items: center;
 			gap: .625rem;
 			flex-wrap: wrap;
+		}
+
+		/* ---- Botones ---- */
+		.error-regla .boton {
+			padding: .75rem 1.375rem;
+			border: 1px solid var(--a-azul);
+			border-radius: 10px;
+			background: var(--a-azul);
+			color: #fff;
+			box-shadow: 0 3px 10px rgba(23, 68, 117, .22);
+			filter: none;
+			font-weight: 700;
+			letter-spacing: 0;
+		}
+		.error-regla .boton::after { display: none; }
+		.error-regla .boton:hover {
+			background: var(--a-azul-hover);
+			border-color: var(--a-azul-hover);
+			box-shadow: 0 4px 12px rgba(23, 68, 117, .28);
+			filter: none;
+			transform: none;
+		}
+		.error-regla .boton--primario,
+		.error-regla .boton--primario:hover {
+			border-color: var(--a-accion);
+			background: var(--a-accion);
+			color: #fff;
+			box-shadow: 0 3px 10px rgba(221, 145, 44, .28);
+		}
+		.error-regla .boton--primario:hover {
+			border-color: var(--a-accion-hover);
+			background: var(--a-accion-hover);
+			box-shadow: 0 4px 12px rgba(221, 145, 44, .36);
+		}
+		.error-regla .boton--fantasma {
+			border: 1px solid #dce5ef;
+			background: #fff;
+			color: var(--a-navy);
+			box-shadow: none;
+		}
+		.error-regla .boton--fantasma:hover {
+			border: 1px solid #c3d3e6;
+			background: #f3f7fc;
+			color: var(--a-navy);
+			box-shadow: none;
 		}
 
 		/* =================================================================

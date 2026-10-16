@@ -109,6 +109,27 @@ class BajaDeCatalogosTest {
 		return sesion;
 	}
 
+	/**
+	 * El catálogo superó las cincuenta operaciones y recorrerlas a ciegas era
+	 * lento: la pantalla trae el buscador declarativo que oculta las filas que
+	 * no coinciden, con su nota para cuando no queda ninguna, y la lista se
+	 * pagina de 10 en 10 en el navegador como las tablas de aptitudes.
+	 */
+	@Test
+	@DisplayName("El catálogo de operaciones trae el buscador de filas y su paginación")
+	void elCatalogoTraeElBuscadorDeFilas() throws Exception {
+		MockHttpSession sesion = iniciarSesion("th");
+
+		String html = mvc.perform(get("/operaciones").session(sesion)).andExpect(status().isOk()).andReturn()
+				.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+
+		assertThat(html).contains("data-buscar-filas=\".operacion-linea\"")
+				.as("la nota de 'sin coincidencias' va con el buscador")
+				.contains("data-buscar-vacio")
+				.as("la lista larga se paginada en el navegador, como en aptitudes")
+				.contains("data-paginar=\".operacion-linea\"");
+	}
+
 	@Test
 	@DisplayName("Una operación se elimina aunque tenga requisitos y programaciones que la citan")
 	void laOperacionSeEliminaConSusRequisitos() throws Exception {

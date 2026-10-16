@@ -341,14 +341,23 @@
 	});
 
 	/* =================================================================
-	   Tablas largas: 10 filas por página
+	   Listas largas: 10 filas por página
 
-	   Colaboradores, programaciones, auditoría y el acumulado de horas
-	   pueden traer decenas de filas, y de una sola pantalla no se ve nada.
-	   Se parten las filas ya pintadas en el navegador en lugar de paginar en
-	   el servidor: así los filtros de la página no se pierden, que es lo que
-	   obligaría a repetirlos en cada enlace si la página viajara al controller.
+	   Colaboradores, programaciones y auditoría pueden traer decenas de
+	   filas, y de una sola pantalla no se ve nada. Se parten las filas ya
+	   pintadas en el navegador en lugar de paginar en el servidor: así los
+	   filtros de la página no se pierden, que es lo que obligaría a
+	   repetirlos en cada enlace si la página viajara al controller.
+
+	   Las tablas entran solas (table.tabla dentro de .tabla-envoltura).
+	   Los listados por bloques —el de operaciones, que no es tabla porque
+	   cada línea trae sus formularios— se declaran con data-paginar en su
+	   contenedor. Ambos comparten esta barra y este POR_PAGINA.
 	   ================================================================= */
+
+	// El buscador de la misma lista avisa a su paginación para que vuelva a
+	// la primera página con lo que todavía coincide.
+	var refrescarPaginasBloques = [];
 
 	(function () {
 		var POR_PAGINA = 10;
@@ -434,8 +443,98 @@
 			pintar();
 		}
 
+		/* ---------------------------------------------------------------
+		   Listados por bloques (data-paginar=".clase" en el contenedor):
+		   mismos 10 por página y misma barra que en las tablas. Cada bloque
+		   recuerda si el buscador lo dejó fuera (data-coincide) para que
+		   buscar y paginar no se peleen por la visibilidad de la fila.
+		   --------------------------------------------------------------- */
+		function paginarBloques(contenedor) {
+			var selector = contenedor.getAttribute("data-paginar");
+			var elementos = selector
+					? Array.prototype.slice.call(contenedor.querySelectorAll(selector))
+					: [];
+			if (elementos.length <= POR_PAGINA) {
+				return;
+			}
+
+			var pagina = 1;
+
+			function coincide(elemento) {
+				return elemento.dataset.coincide !== "0";
+			}
+
+			function totalPaginasDe() {
+				var filtrados = elementos.filter(coincide).length;
+				return Math.max(1, Math.ceil(filtrados / POR_PAGINA));
+			}
+
+			var barra = document.createElement("div");
+			barra.className = "paginacion";
+
+			var atras = document.createElement("button");
+			atras.type = "button";
+			atras.className = "boton boton--fantasma boton--chico";
+			atras.innerHTML = '<i class="fas fa-angle-left"></i> Anterior';
+
+			var estado = document.createElement("span");
+			estado.className = "paginacion__estado";
+
+			var adelante = document.createElement("button");
+			adelante.type = "button";
+			adelante.className = "boton boton--fantasma boton--chico";
+			adelante.innerHTML = 'Siguiente <i class="fas fa-angle-right"></i>';
+
+			function pintar() {
+				var total = totalPaginasDe();
+				if (pagina > total) {
+					pagina = total;
+				}
+				var visibles = elementos.filter(coincide);
+				var desde = (pagina - 1) * POR_PAGINA;
+				elementos.forEach(function (elemento) {
+					elemento.hidden = true;
+				});
+				visibles.slice(desde, desde + POR_PAGINA).forEach(function (elemento) {
+					elemento.hidden = false;
+				});
+				estado.textContent = "Página " + pagina + " de " + total;
+				atras.disabled = pagina === 1;
+				adelante.disabled = pagina === total;
+			}
+
+			function mover(destino) {
+				pagina = destino;
+				pintar();
+				barra.scrollIntoView({ block: "nearest" });
+			}
+
+			atras.addEventListener("click", function () {
+				if (pagina > 1) {
+					mover(pagina - 1);
+				}
+			});
+			adelante.addEventListener("click", function () {
+				if (pagina < totalPaginasDe()) {
+					mover(pagina + 1);
+				}
+			});
+
+			barra.appendChild(atras);
+			barra.appendChild(estado);
+			barra.appendChild(adelante);
+			contenedor.parentNode.insertBefore(barra, contenedor.nextSibling);
+			pintar();
+
+			refrescarPaginasBloques.push(function () {
+				pagina = 1;
+				pintar();
+			});
+		}
+
 		function iniciar() {
 			document.querySelectorAll("table.tabla").forEach(paginar);
+			document.querySelectorAll("[data-paginar]").forEach(paginarBloques);
 		}
 
 		if (document.readyState === "loading") {
@@ -444,6 +543,96 @@
 			iniciar();
 		}
 	})();
+
+	/* =================================================================
+	   Buscadores declarativos: data-buscar-filas / data-buscar-select
+
+	   El catálogo de operaciones pasó de veinte a más de cincuenta filas
+	   y elegir "Descarga de maíz" a ciegas en un desplegable con la misma
+	   cantidad de opciones se volvió el paso más lento de preparar una
+	   programación. Son dos atributos, como el resto de la interfaz:
+
+	     data-buscar-filas=".clase"   Oculta las filas de esa clase en la
+	                                  página cuyo texto no coincida. La
+	                                  nota [data-buscar-vacio] aparece
+	                                  cuando no queda ninguna visible.
+
+	     data-buscar-select           Oculta las opciones del <select> del
+	                                  mismo campo. La primera opción vacía
+	                                  (el "Sin operación…") solo se muestra
+	                                  con el buscador limpio, para no
+	                                  dejar el desplegable sin punto de
+	                                  partida.
+
+	   La comparación se hace en minúsculas y sin acentos: "maiz"
+	   encuentra "Maíz". Si el JavaScript no carga, todo se ve completo:
+	   un buscador nunca puede ser la razón de que no aparezca un dato.
+	   ================================================================= */
+
+	function normalizar(texto) {
+		// NFD separa la letra de su tilde y el rango combinante la quita.
+		return (texto || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+	}
+
+	function filtrarFilas(entrada) {
+		var selector = entrada.getAttribute("data-buscar-filas");
+		if (!selector) {
+			return;
+		}
+		var texto = normalizar(entrada.value);
+		var visibles = 0;
+		document.querySelectorAll(selector).forEach(function (fila) {
+			var coincide = texto === "" || normalizar(fila.textContent).indexOf(texto) !== -1;
+			fila.hidden = !coincide;
+			// Si la lista está paginada, la barra relee este dato al repartir.
+			fila.dataset.coincide = coincide ? "1" : "0";
+			if (coincide) {
+				visibles++;
+			}
+		});
+		refrescarPaginasBloques.forEach(function (refrescar) {
+			refrescar();
+		});
+		var ambito = entrada.closest(".tarjeta__cuerpo") || document;
+		var nota = ambito.querySelector("[data-buscar-vacio]");
+		if (nota) {
+			// La clase .vacio-nota fija display:block, así que con style
+			// directo el estado "sin coincidencias" sí se puede ocultar.
+			nota.style.display = (texto !== "" && visibles === 0) ? "block" : "none";
+		}
+	}
+
+	function filtrarSelect(entrada) {
+		var etiqueta = entrada.closest("label.campo") || entrada.parentNode;
+		var select = etiqueta && etiqueta.querySelector ? etiqueta.querySelector("select") : null;
+		if (!select) {
+			return;
+		}
+		var texto = normalizar(entrada.value);
+		Array.prototype.forEach.call(select.options, function (opcion, indice) {
+			if (texto === "") {
+				opcion.hidden = false;
+				return;
+			}
+			if (indice === 0 && opcion.value === "") {
+				opcion.hidden = true;
+				return;
+			}
+			opcion.hidden = normalizar(opcion.textContent).indexOf(texto) === -1;
+		});
+	}
+
+	document.addEventListener("input", function (evento) {
+		var entrada = evento.target;
+		if (!entrada || entrada.tagName !== "INPUT" || !entrada.type || entrada.type !== "search") {
+			return;
+		}
+		if (entrada.hasAttribute("data-buscar-filas")) {
+			filtrarFilas(entrada);
+		} else if (entrada.hasAttribute("data-buscar-select")) {
+			filtrarSelect(entrada);
+		}
+	});
 
 	if (document.readyState === "loading") {
 		document.addEventListener("DOMContentLoaded", marcarErrores);

@@ -22,8 +22,12 @@ public record NivelacionFilaDto(Long colaboradorId, String nombreCompleto, Strin
 	/**
 	 * El detalle por tipo de hora, para debajo del total en pantalla.
 	 *
-	 * @return algo como {@code "6.00 diurnas · 2.00 nocturnas"}; vacío cuando
-	 *         todas las horas están en un solo tipo (ya lo dice el total).
+	 * <p>Siempre lista cada tipo que tenga horas, aunque sea uno solo: la
+	 * fila dice de qué hechas son sus horas sin tener que mirar el Excel ni
+	 * adivinarlo por el total.
+	 *
+	 * @return algo como {@code "6.00 diurnas · 2.00 nocturnas"}; vacío solo
+	 *         cuando no hay horas por tipo.
 	 */
 	public String desgloseHoras() {
 		Map<TipoHoraExtra, BigDecimal> conHoras = new EnumMap<>(TipoHoraExtra.class);
@@ -32,7 +36,7 @@ public record NivelacionFilaDto(Long colaboradorId, String nombreCompleto, Strin
 				conHoras.put(entrada.getKey(), entrada.getValue());
 			}
 		}
-		if (conHoras.size() <= 1) {
+		if (conHoras.isEmpty()) {
 			return "";
 		}
 		StringBuilder texto = new StringBuilder();
@@ -51,6 +55,8 @@ public record NivelacionFilaDto(Long colaboradorId, String nombreCompleto, Strin
 			case EXTRA_NOCTURNA -> "nocturnas";
 			case EXTRA_DOMINICAL_DIURNA -> "dom. diurnas";
 			case EXTRA_DOMINICAL_NOCTURNA -> "dom. nocturnas";
+			case TURNO_DIURNO -> "turno diurno";
+			case TURNO_NOCTURNO -> "turno nocturno";
 		};
 	}
 }

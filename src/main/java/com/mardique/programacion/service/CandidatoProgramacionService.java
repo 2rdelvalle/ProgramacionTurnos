@@ -2,8 +2,10 @@ package com.mardique.programacion.service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -18,8 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.mardique.programacion.domain.Colaborador;
 import com.mardique.programacion.domain.ColaboradorNoDisponible;
 import com.mardique.programacion.domain.EstadoProgramacion;
+import com.mardique.programacion.domain.Novedad;
 import com.mardique.programacion.domain.ProgramacionExtendido;
-import com.mardique.programacion.domain.TipoNoDisponibilidad;
 import com.mardique.programacion.repository.ColaboradorHabilitacionRepository;
 import com.mardique.programacion.repository.ColaboradorNoDisponibleRepository;
 import com.mardique.programacion.repository.ColaboradorRepository;
@@ -28,6 +30,7 @@ import com.mardique.programacion.repository.ParametroLaboralRepository;
 import com.mardique.programacion.repository.ProgramacionExtendidoRepository;
 import com.mardique.programacion.repository.TipoOperacionHabilitacionRepository;
 import com.mardique.programacion.service.dto.CandidatoProgramacionDto;
+import com.mardique.programacion.service.dto.CandidatoSugeridoDto;
 
 @Service
 public class CandidatoProgramacionService {
@@ -200,6 +203,85 @@ public class CandidatoProgramacionService {
 	}
 
 	/**
+	 * Sugeridos de un área para un turno puntual, con las observaciones en la
+	 * lista y sin descartar a nadie.
+	 *
+	 * <p>Es el criterio inverso al del bloqueo: aptitud, nivelación, descanso
+	 * mínimo y ausencia registrada se informan como avisos con prefijo
+	 * {@code AVISO: } y la decisión de programar a esa persona o no queda en
+	 * manos del coordinador. Solo un turno nulo no se evalúa, porque sin fecha y
+	 * hora no hay nada que observar.
+	 *
+	 * <p>El orden pone primero a quien no tiene observaciones y, a igualdad de
+	 * avisos, al de menor acumulado de horas: es el mismo criterio de
+	 * sugerencia de siempre, con la diferencia de que ahora el que tiene avisos
+	 * igual llega a la lista.
+	 *
+	 * @param areaId        área a evaluar; debe estar visible para el usuario.
+	 * @param tipoOperacionId operación cuyos requisitos de aptitud se advierten,
+	 *                      o {@code null} si el turno no es para una operación
+	 *                      concreta.
+	 * @param fechaTurno    instante exacto del turno propuesto.
+	 * @return todos los candidatos del área, ordenados por avisos y horas.
+	 */
+	@Transactional(readOnly = true)
+	public List<CandidatoSugeridoDto> obtenerCandidatosEvaluados(Long areaId, Long tipoOperacionId,
+			LocalDateTime fechaTurno) {
+		alcance.verificar(areaId);
+		if (fechaTurno == null) {
+			throw new IllegalArgumentException("Indique la fecha y hora del turno a asignar.");
+		}
+		LocalDate fecha = fechaTurno.toLocalDate();
+		List<Colaborador> personal = colaboradores.findByAreaIdAndActivoTrue(areaId);
+		var idsPersonal = personal.stream().map(Colaborador::getId).toList();
+		var evaluaciones = evaluarVarios(areaId, tipoOperacionId, fecha, idsPersonal);
+		BigDecimal descansoMinimo = descansoMinimo(fecha);
+
+		Map<Long, LocalDateTime> finesPrevios = new HashMap<>();
+		for (ProgramacionExtendido programacion : programaciones.findChoqueDeHorarioEfectivo(idsPersonal,
+				fechaTurno.minusHours(descansoMinimo.longValue()), fechaTurno, ESTADOS_EXCLUIDOS_DE_CHOQUE)) {
+			Long id = programacion.getColaborador().getId();
+			finesPrevios.merge(id, programacion.getFinEfectivo(),
+					(primero, segundo) -> primero.isAfter(segundo) ? primero : segundo);
+		}
+		Map<Long, ColaboradorNoDisponible> ausencias = noDisponible.findSolapadosDe(idsPersonal, fechaTurno,
+				fechaTurno).stream()
+						.collect(Collectors.toMap(n -> n.getColaborador().getId(), n -> n, (p, s) -> p));
+
+		return personal.stream().map(persona -> {
+			EvaluacionCandidato evaluacion = evaluaciones.get(persona.getId());
+			List<String> avisos = new ArrayList<>();
+			if (!evaluacion.cumpleAptitud()) {
+				for (String razon : evaluacion.razones()) {
+					avisos.add("AVISO: " + razon);
+				}
+			}
+			if (evaluacion.requiereNivelacion()) {
+				avisos.add("AVISO: Requiere nivelación (supera el umbral del área)");
+			}
+			LocalDateTime finPrevio = finesPrevios.get(persona.getId());
+			if (finPrevio != null && !finPrevio.isAfter(fechaTurno)) {
+				BigDecimal cumplidos = BigDecimal.valueOf(Duration.between(finPrevio, fechaTurno).toMinutes())
+						.divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
+				if (cumplidos.compareTo(descansoMinimo) < 0) {
+					avisos.add("AVISO: No cumple el descanso mínimo reglamentario (faltan "
+							+ descansoMinimo.subtract(cumplidos).setScale(1, RoundingMode.HALF_UP) + " h)");
+				}
+			}
+			ColaboradorNoDisponible ausencia = ausencias.get(persona.getId());
+			if (ausencia != null && esCurso(ausencia)) {
+				avisos.add("AVISO: Tiene curso/capacitación programado" + etiquetaDe(ausencia));
+			} else if (ausencia != null) {
+				avisos.add("AVISO: Ausencia registrada: " + ausencia.getTipo().name());
+			}
+			return new CandidatoSugeridoDto(persona, evaluacion.horasAcumuladas(), avisos,
+					evaluacion.cumpleAptitud() && avisos.isEmpty());
+		}).sorted(Comparator.comparingInt((CandidatoSugeridoDto c) -> c.avisos().size())
+				.thenComparing(CandidatoSugeridoDto::horasAcumuladas)
+				.thenComparing(c -> c.colaborador().getNombreCompleto())).toList();
+	}
+
+	/**
 	 * Por qué una persona no se puede contar para ese tramo, o una lista vacía si sí se
 	 * puede.
 	 *
@@ -223,13 +305,13 @@ public class CandidatoProgramacionService {
 	}
 
 	/**
-	 * Agenda de un tramo: choque de horario, ausencia registrada y descanso mínimo de
-	 * cada persona del área, en tres consultas para el conjunto y no una por persona.
+	 * Agenda de un tramo: choque de horario, ausencia registrada, curso
+	 * programado y descanso mínimo de cada persona del área, en tres consultas
+	 * para el conjunto y no una por persona.
 	 */
 	private AgendaDelDia agenda(List<Long> idsPersonal, LocalDateTime inicio, LocalDateTime fin,
 			LocalDate fecha) {
-		BigDecimal descansoMinimo = parametros.findVigentePorClave("DESCANSO_MINIMO_HORAS", fecha)
-				.map(p -> p.getValor()).orElse(DESCANSO_MINIMO_POR_OMISION);
+		BigDecimal descansoMinimo = descansoMinimo(fecha);
 
 		// Una sola ventana que cubre lo anterior al inicio y el tramo propuesto. Así
 		// el descanso y el choque salen de la misma consulta, y no hace falta una
@@ -248,11 +330,31 @@ public class CandidatoProgramacionService {
 			fines.merge(id, finEfectivo, (primero, segundo) -> primero.isAfter(segundo) ? primero : segundo);
 		}
 
-		Map<Long, TipoNoDisponibilidad> ausencias = noDisponible.findSolapadosDe(idsPersonal, inicio, fin).stream()
-				.collect(Collectors.toMap(n -> n.getColaborador().getId(), ColaboradorNoDisponible::getTipo,
-						(primero, segundo) -> primero));
+		Map<Long, ColaboradorNoDisponible> ausencias = noDisponible.findSolapadosDe(idsPersonal, inicio, fin)
+				.stream().collect(Collectors.toMap(n -> n.getColaborador().getId(), n -> n, (p, s) -> p));
 
 		return new AgendaDelDia(inicio, descansoMinimo, fines, chocan, ausencias);
+	}
+
+	/** Descanso mínimo reglamentario para la fecha, u ocho horas si no hay parámetro. */
+	private BigDecimal descansoMinimo(LocalDate fecha) {
+		return parametros.findVigentePorClave("DESCANSO_MINIMO_HORAS", fecha)
+				.map(p -> p.getValor()).orElse(DESCANSO_MINIMO_POR_OMISION);
+	}
+
+	/** El registro es una novedad de curso o capacitación, no una ausencia. */
+	private static boolean esCurso(ColaboradorNoDisponible registro) {
+		Novedad novedad = registro.getNovedad();
+		if (novedad == null) {
+			return false;
+		}
+		String nombre = novedad.getNombre().toLowerCase(java.util.Locale.ROOT);
+		return nombre.contains("curso") || nombre.contains("capacitaci");
+	}
+
+	/** Etiqueta de la novedad entre paréntesis, o vacía si el registro no tiene. */
+	private static String etiquetaDe(ColaboradorNoDisponible registro) {
+		return registro.getNovedad() == null ? "" : " (" + registro.getNovedad().getNombre() + ")";
 	}
 
 	/**
@@ -290,10 +392,11 @@ public class CandidatoProgramacionService {
 	 * Estado de un tramo para una persona concreta.
 	 *
 	 * @param bloqueos lo que impide programar a esta persona: choque de horario y
-	 *                 ausencia registrada.
-	 * @param avisos  lo que solo se informa: el descanso mínimo. No impide la
-	 *                 propuesta, porque un turno partido con poco descanso es una
-	 *                 decisión del coordinador.
+	 *                 ausencia registrada que no sea de curso.
+	 * @param avisos  lo que solo se informa: descanso mínimo y curso o
+	 *                 capacitación programado. No impiden la propuesta: el turno
+	 *                 partido con poco descanso es una decisión del coordinador,
+	 *                 y un curso se puede reprogramar.
 	 */
 	private record Disponibilidad(List<String> bloqueos, List<String> avisos) {
 
@@ -322,7 +425,7 @@ public class CandidatoProgramacionService {
 
 	/** El mismo cálculo para todo el área, agrupado por persona. */
 	private record AgendaDelDia(LocalDateTime inicio, BigDecimal descansoMinimo, Map<Long, LocalDateTime> fines,
-			Map<Long, Boolean> chocan, Map<Long, TipoNoDisponibilidad> ausencias) {
+			Map<Long, Boolean> chocan, Map<Long, ColaboradorNoDisponible> ausencias) {
 
 		static final AgendaDelDia SIN_TRAMO = new AgendaDelDia(null, BigDecimal.ZERO, Map.of(), Map.of(), Map.of());
 
@@ -334,11 +437,13 @@ public class CandidatoProgramacionService {
 			if (Boolean.TRUE.equals(chocan.get(colaboradorId))) {
 				bloqueos.add("Choque de horario");
 			}
-			TipoNoDisponibilidad ausencia = ausencias.get(colaboradorId);
-			if (ausencia != null) {
-				bloqueos.add("Ausencia registrada: " + ausencia.name());
-			}
 			List<String> avisos = new java.util.ArrayList<>();
+			ColaboradorNoDisponible ausencia = ausencias.get(colaboradorId);
+			if (ausencia != null && esCurso(ausencia)) {
+				avisos.add("Curso o capacitación programado" + etiquetaDe(ausencia));
+			} else if (ausencia != null) {
+				bloqueos.add("Ausencia registrada: " + ausencia.getTipo().name());
+			}
 			BigDecimal cumplidos = descansoCumplido(colaboradorId);
 			if (cumplidos != null && cumplidos.compareTo(descansoMinimo) < 0) {
 				avisos.add("Descanso mínimo: faltan "

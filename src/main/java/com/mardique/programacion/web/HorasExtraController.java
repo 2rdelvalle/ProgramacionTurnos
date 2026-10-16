@@ -3,6 +3,7 @@ package com.mardique.programacion.web;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -17,6 +18,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import com.mardique.programacion.domain.EstadoProgramacion;
 import com.mardique.programacion.domain.HoraExtraEjecutada;
 import com.mardique.programacion.domain.TipoHoraExtra;
+import com.mardique.programacion.domain.TipoProgramacion;
 import com.mardique.programacion.service.ConsultaService;
 import com.mardique.programacion.service.HoraExtraService;
 import com.mardique.programacion.service.TransicionNoValidaException;
@@ -76,6 +78,7 @@ public class HorasExtraController {
 		modelo.addAttribute("estadosConfirmacion",
 				List.of(EstadoProgramacion.NOTIFICADA, EstadoProgramacion.EJECUTADA));
 		modelo.addAttribute("tiposHora", TipoHoraExtra.values());
+		modelo.addAttribute("tipoPorDefecto", tipoPorDefecto(programaciones, confirmadas));
 		modelo.addAttribute("busqueda", q);
 		modelo.addAttribute("dia", dia);
 		modelo.addAttribute("avisoVacio", avisoVacio(estadoElegido, q, dia, programaciones.isEmpty()));
@@ -136,6 +139,26 @@ public class HorasExtraController {
 		}
 		return "No hay programaciones notificadas todavía en tus áreas. Talento Humano las mueve a «Notificada» "
 				+ "desde Programaciones → Revisión (botón Notificar); ese mismo acto deja el SMS en cola.";
+	}
+
+	/**
+	 * El tipo con el que se pinta el desplegable de quien todavía no tiene horas
+	 * confirmadas.
+	 *
+	 * <p>Un {@code INGRESO} son horas de turno, no de recargo, y siempre van a un
+	 * horario propio: si todavía no se confirmó nada, se propone el turno que
+	 * corresponde a la hora en que empieza (nocturno de 19:00 a 06:00, diurno el
+	 * resto). Es una propuesta: el usuario la puede cambiar en el desplegable.
+	 */
+	private static Map<Long, TipoHoraExtra> tipoPorDefecto(List<ProgramacionFilaDto> programaciones,
+			Map<Long, HoraExtraEjecutada> confirmadas) {
+		Map<Long, TipoHoraExtra> porProgramacion = new HashMap<>();
+		for (ProgramacionFilaDto p : programaciones) {
+			if (p.tipo() == TipoProgramacion.INGRESO && !confirmadas.containsKey(p.id())) {
+				porProgramacion.put(p.id(), TipoHoraExtra.turnoDe(p.inicioEfectivo()));
+			}
+		}
+		return porProgramacion;
 	}
 
 	/** Solo los dos estados de la pantalla; cualquier otra cosa, lo pendiente. */

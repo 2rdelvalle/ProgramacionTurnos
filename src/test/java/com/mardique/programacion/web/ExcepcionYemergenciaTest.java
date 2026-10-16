@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -36,7 +37,9 @@ import com.mardique.programacion.audit.EntidadAuditada;
 import com.mardique.programacion.domain.Colaborador;
 import com.mardique.programacion.domain.ColaboradorNoDisponible;
 import com.mardique.programacion.domain.EstadoProgramacion;
+import com.mardique.programacion.domain.HoraExtraEjecutada;
 import com.mardique.programacion.domain.ProgramacionExtendido;
+import com.mardique.programacion.domain.TipoHoraExtra;
 import com.mardique.programacion.domain.TipoNoDisponibilidad;
 import com.mardique.programacion.domain.TipoOperacion;
 import com.mardique.programacion.domain.TipoOperacionHabilitacion;
@@ -46,6 +49,7 @@ import com.mardique.programacion.repository.AreaRepository;
 import com.mardique.programacion.repository.AuditoriaRepository;
 import com.mardique.programacion.repository.ColaboradorNoDisponibleRepository;
 import com.mardique.programacion.repository.ColaboradorRepository;
+import com.mardique.programacion.repository.HoraExtraEjecutadaRepository;
 import com.mardique.programacion.repository.ProgramacionExtendidoRepository;
 import com.mardique.programacion.repository.TipoOperacionHabilitacionRepository;
 import com.mardique.programacion.repository.UsuarioRepository;
@@ -67,13 +71,15 @@ class ExcepcionYemergenciaTest {
 	 * Cada prueba usa un dia distinto. Con el choque de horario como bloqueo, dos
 	 * escenarios en el mismo dia y a la misma hora se pisan entre si.
 	 */
-	private static final LocalDate DIA_SIN_EXIGENCIA = LocalDate.of(2032, 3, 1);
+	private static final LocalDate DIA_SIN_EXIGENCIA = LocalDate.of(2043, 3, 1);
 
-	private static final LocalDate DIA_APTITUD = LocalDate.of(2032, 3, 2);
+	private static final LocalDate DIA_APTITUD = LocalDate.of(2043, 3, 2);
 
-	private static final LocalDate DIA_EMERGENCIA = LocalDate.of(2032, 3, 3);
+	private static final LocalDate DIA_EMERGENCIA = LocalDate.of(2043, 3, 3);
 
-	private static final LocalDate DIA_CHOQUE = LocalDate.of(2032, 3, 4);
+	private static final LocalDate DIA_CHOQUE = LocalDate.of(2043, 3, 4);
+
+	private static final LocalDate DIA_TOPE = LocalDate.of(2043, 3, 5);
 
 	private static final LocalTimeTurno TURNO_18_A_22 = new LocalTimeTurno("18:00", "22:00");
 
@@ -101,6 +107,9 @@ class ExcepcionYemergenciaTest {
 	@Autowired
 	private AuditoriaRepository auditoria;
 
+	@Autowired
+	private HoraExtraEjecutadaRepository horasEjecutadas;
+
 	private Long idArea;
 
 	private Usuario coordinador;
@@ -108,6 +117,8 @@ class ExcepcionYemergenciaTest {
 	private List<Long> propuestasCreadas;
 
 	private List<Long> ausenciasCreadas;
+
+	private List<Long> horasCreadas;
 
 	@BeforeEach
 	void preparar() {
@@ -117,12 +128,14 @@ class ExcepcionYemergenciaTest {
 				.orElseThrow(() -> new AssertionError("el usuario de arranque debe existir"));
 		propuestasCreadas = new ArrayList<>();
 		ausenciasCreadas = new ArrayList<>();
+		horasCreadas = new ArrayList<>();
 	}
 
 	@AfterEach
 	void limpiar() {
 		programaciones.deleteAllById(propuestasCreadas);
 		noDisponible.deleteAllById(ausenciasCreadas);
+		horasEjecutadas.deleteAllById(horasCreadas);
 	}
 
 	@Test
@@ -167,8 +180,8 @@ class ExcepcionYemergenciaTest {
 		MvcResult pintado = mvc.perform(get("/programaciones/nueva").session(sesion()))
 				.andExpect(status().isOk()).andReturn();
 		assertThat(etiquetaCon(pintado.getResponse().getContentAsString(), "extendidos[0].fecha"))
-				.as("la fecha inicial es la de manana, en el formato que el navegador acepta")
-				.contains("value=\"" + LocalDate.now().plusDays(1) + "\"");
+				.as("la fecha inicial es la de hoy, en el formato que el navegador acepta")
+				.contains("value=\"" + LocalDate.now() + "\"");
 
 		MvcResult resultado = mvc.perform(peticion(ficha).session(sesion()))
 				.andExpect(status().isOk()).andExpect(view().name("programacion-form")).andReturn();
@@ -226,6 +239,19 @@ class ExcepcionYemergenciaTest {
 	}
 
 	@Test
+	@DisplayName("Con las horas de la semana sobre el tope, la propuesta no se guarda")
+	void elTopeSemanalDeHorasNoSePasa() throws Exception {
+		Colaborador persona = persona(0);
+		horasDe(persona, DIA_TOPE.with(DayOfWeek.MONDAY), "46.00");
+
+		rechazar(ficha(persona, DIA_TOPE), "colaboradorId", "tope");
+
+		Colaborador libre = persona(1);
+		ProgramacionExtendido creada = crear(ficha(libre, DIA_TOPE));
+		assertThat(creada.getId()).as("quien esta dentro del tope si se guarda").isNotNull();
+	}
+
+	@Test
 	@DisplayName("Fuera de emergencia el choque de horario rechaza la propuesta")
 	void elChoqueDeHorarioBloquea() throws Exception {
 		Colaborador persona = persona(2);
@@ -278,7 +304,7 @@ class ExcepcionYemergenciaTest {
 		ProgramacionExtendido creada = crear(ficha(persona(1), DIA_EMERGENCIA).conOperacion(operacion.getId())
 				.comoEmergencia("Cierre de inventario").sinMotivo());
 		enviar(creada.getId());
-		ajustar(creada.getId(), "2032-03-03T20:00", "2032-03-03T23:00");
+		ajustar(creada.getId(), "2043-03-03T20:00", "2043-03-03T23:00");
 
 		Map<String, Object> rastro = valoresAuditados(creada.getId(), AccionAuditada.AJUSTAR);
 
@@ -288,10 +314,10 @@ class ExcepcionYemergenciaTest {
 				.as("en emergencia el motivo no se rellena con el evento: ya esta en referenciaEvento")
 				.isNull();
 		assertThat(instante(rastro, "inicioProgramado")).as("y el horario corregido queda en el rastro, no solo en el motivo")
-				.isEqualTo(LocalDateTime.parse("2032-03-03T19:00"));
-		assertThat(instante(rastro, "inicioProgramado")).isEqualTo(LocalDateTime.parse("2032-03-03T19:00"));
-		assertThat(instante(rastro, "inicioAjustado")).isEqualTo(LocalDateTime.parse("2032-03-03T20:00"));
-		assertThat(instante(rastro, "finAjustado")).isEqualTo(LocalDateTime.parse("2032-03-03T23:00"));
+				.isEqualTo(LocalDateTime.parse("2043-03-03T19:00"));
+		assertThat(instante(rastro, "inicioProgramado")).isEqualTo(LocalDateTime.parse("2043-03-03T19:00"));
+		assertThat(instante(rastro, "inicioAjustado")).isEqualTo(LocalDateTime.parse("2043-03-03T20:00"));
+		assertThat(instante(rastro, "finAjustado")).isEqualTo(LocalDateTime.parse("2043-03-03T23:00"));
 	}
 
 	/**
@@ -313,8 +339,8 @@ class ExcepcionYemergenciaTest {
 				.comoEmergencia("Cierre de inventario").sinMotivo());
 		enviar(creada.getId());
 
-		MvcResult listado = mvc.perform(get("/programaciones").session(sesionDe("th"))).andExpect(status().isOk())
-				.andReturn();
+		MvcResult listado = mvc.perform(get("/programaciones").param("dia", DIA_EMERGENCIA.toString())
+				.session(sesionDe("th"))).andExpect(status().isOk()).andReturn();
 		String htmlListado = listado.getResponse().getContentAsString();
 		assertThat(htmlListado).as("la etiqueta de emergencia lleva el evento que la origino")
 				.contains("title=\"Evento: Cierre de inventario\"");
@@ -518,6 +544,18 @@ class ExcepcionYemergenciaTest {
 		ausencia.setHasta(dia.plusDays(1).atStartOfDay());
 		ausencia.setObservacion("Ausencia sembrada por ExcepcionYemergenciaTest");
 		ausenciasCreadas.add(noDisponible.save(ausencia).getId());
+	}
+
+	/** Horas ejecutadas sembradas, para probar el tope semanal. */
+	private void horasDe(Colaborador persona, LocalDate fecha, String cantidad) {
+		HoraExtraEjecutada hora = new HoraExtraEjecutada();
+		hora.setColaborador(persona);
+		hora.setFecha(fecha);
+		hora.setTipoHora(TipoHoraExtra.EXTRA_DIURNA);
+		hora.setHoras(new BigDecimal(cantidad));
+		hora.setRegistradoPor(coordinador);
+		hora.setObservacion("Horas sembradas por ExcepcionYemergenciaTest");
+		horasCreadas.add(horasEjecutadas.save(hora).getId());
 	}
 
 	private MockHttpSession sesion() throws Exception {

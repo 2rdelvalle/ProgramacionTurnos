@@ -1,6 +1,7 @@
 package com.mardique.programacion.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
 import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.authenticated;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -12,9 +13,11 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.Callable;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,6 +27,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -33,6 +38,7 @@ import com.mardique.programacion.domain.Colaborador;
 import com.mardique.programacion.domain.ColaboradorNoDisponible;
 import com.mardique.programacion.domain.EstadoProgramacion;
 import com.mardique.programacion.domain.HoraExtraEjecutada;
+import com.mardique.programacion.domain.Novedad;
 import com.mardique.programacion.domain.ProgramacionExtendido;
 import com.mardique.programacion.domain.TipoHoraExtra;
 import com.mardique.programacion.domain.TipoNoDisponibilidad;
@@ -42,8 +48,13 @@ import com.mardique.programacion.repository.AreaRepository;
 import com.mardique.programacion.repository.ColaboradorNoDisponibleRepository;
 import com.mardique.programacion.repository.ColaboradorRepository;
 import com.mardique.programacion.repository.HoraExtraEjecutadaRepository;
+import com.mardique.programacion.repository.NovedadRepository;
 import com.mardique.programacion.repository.ProgramacionExtendidoRepository;
 import com.mardique.programacion.repository.UsuarioRepository;
+import com.mardique.programacion.security.UsuarioDetailsServiceImpl;
+import com.mardique.programacion.security.UsuarioPrincipal;
+import com.mardique.programacion.service.CandidatoProgramacionService;
+import com.mardique.programacion.service.dto.CandidatoSugeridoDto;
 
 /**
  * El listado de candidatos de una ficha: qué señales devuelve para cada persona y en
@@ -93,6 +104,15 @@ class CandidatosProgramacionTest {
 
 	@Autowired
 	private HoraExtraEjecutadaRepository horas;
+
+	@Autowired
+	private CandidatoProgramacionService candidatosSugeridos;
+
+	@Autowired
+	private NovedadRepository novedades;
+
+	@Autowired
+	private UsuarioDetailsServiceImpl detalles;
 
 	private Long idArea;
 
@@ -202,6 +222,59 @@ class CandidatosProgramacionTest {
 				.isLessThan(posicion(enEmergencia, conChoque.getId()));
 	}
 
+	@Test
+	@DisplayName("Los sugeridos traen a todo el área con los avisos puestos, sin filtrar a nadie")
+	void losSugeridosNoDescartanNadie() throws Exception {
+		Colaborador conAusencia = persona(1);
+		ausenciaDe(conAusencia, DIA.atTime(0, 0), DIA.atTime(23, 59), TipoNoDisponibilidad.VACACIONES);
+
+		List<CandidatoSugeridoDto> sugeridos = comoCoordinador(
+				() -> candidatosSugeridos.obtenerCandidatosEvaluados(idArea, null, INICIO));
+
+		assertThat(sugeridos).extracting(s -> s.colaborador().getId())
+				.as("nadie queda fuera: sale el área entera")
+				.containsExactlyInAnyOrderElementsOf(colaboradores.findByAreaIdAndActivoTrue(idArea).stream()
+						.map(Colaborador::getId).toList());
+		CandidatoSugeridoDto ausente = buscarSugerido(sugeridos, conAusencia.getId());
+		assertThat(ausente.avisos()).contains("AVISO: Ausencia registrada: VACACIONES");
+		assertThat(ausente.aptoSinObservaciones()).as("tiene aviso, no esta limpio").isFalse();
+
+		List<CandidatoSugeridoDto> enOrden = new ArrayList<>(sugeridos);
+		enOrden.sort(Comparator.comparingInt((CandidatoSugeridoDto s) -> s.avisos().size())
+				.thenComparing(CandidatoSugeridoDto::horasAcumuladas)
+				.thenComparing(s -> s.colaborador().getNombreCompleto()));
+		assertThat(sugeridos).as("el orden documentado: menos avisos primero, y a igualdad horas y nombre")
+				.containsExactlyElementsOf(enOrden);
+
+		comoCoordinador(() -> {
+			assertThatThrownBy(() -> candidatosSugeridos.obtenerCandidatosEvaluados(idArea, null, null))
+					.isInstanceOf(IllegalArgumentException.class)
+					.hasMessage("Indique la fecha y hora del turno a asignar.");
+			return null;
+		});
+	}
+
+	@Test
+	@DisplayName("Un curso programado se avisa en la lista y no bloquea al guardar")
+	void elCursoSeAvisaEnLugarDeBloquear() throws Exception {
+		Colaborador persona = persona(2);
+		ausenciaDe(persona, DIA.atTime(0, 0), DIA.atTime(23, 59), TipoNoDisponibilidad.OTRO, "CURSO DE ALTURA");
+
+		Candidato enPantalla = buscar(consultar(DIA, INICIO, FIN, false), persona.getId());
+		assertThat(enPantalla.detalle()).contains("Curso o capacitación programado (CURSO DE ALTURA)");
+		assertThat(enPantalla.detalle()).as("el curso no se pinta como ausencia bloqueante")
+				.doesNotContain("Ausencia registrada");
+
+		List<String> bloqueos = comoCoordinador(
+				() -> candidatosSugeridos.motivosDeBloqueo(idArea, persona.getId(), INICIO, FIN, DIA));
+		assertThat(bloqueos).as("un curso se reprograma: no bloquea la propuesta").isEmpty();
+
+		List<CandidatoSugeridoDto> sugeridos = comoCoordinador(
+				() -> candidatosSugeridos.obtenerCandidatosEvaluados(idArea, null, INICIO));
+		assertThat(buscarSugerido(sugeridos, persona.getId()).avisos())
+				.contains("AVISO: Tiene curso/capacitación programado (CURSO DE ALTURA)");
+	}
+
 	// ------------------------------------------------------------------
 	// Utilidades
 	// ------------------------------------------------------------------
@@ -235,13 +308,47 @@ class CandidatosProgramacionTest {
 
 	private void ausenciaDe(Colaborador persona, LocalDateTime desde, LocalDateTime hasta,
 			TipoNoDisponibilidad tipo) {
+		ausenciaDe(persona, desde, hasta, tipo, null);
+	}
+
+	/** Igual, con la etiqueta del diccionario de novedades, si la trae. */
+	private void ausenciaDe(Colaborador persona, LocalDateTime desde, LocalDateTime hasta,
+			TipoNoDisponibilidad tipo, String novedad) {
 		ColaboradorNoDisponible ausencia = new ColaboradorNoDisponible();
 		ausencia.setColaborador(persona);
 		ausencia.setTipo(tipo);
 		ausencia.setDesde(desde);
 		ausencia.setHasta(hasta);
 		ausencia.setObservacion("Ausencia sembrada por CandidatosProgramacionTest");
+		if (novedad != null) {
+			Novedad etiqueta = novedades.findByNombre(novedad)
+					.orElseThrow(() -> new AssertionError("la novedad " + novedad + " debe estar en el catalogo"));
+			ausencia.setNovedad(etiqueta);
+		}
 		ausenciasCreadas.add(noDisponible.save(ausencia).getId());
+	}
+
+	/**
+	 * Ejecuta como si el coordinador de operaciones tuviera la sesión abierta.
+	 *
+	 * <p>Los métodos de sugeridos y bloqueo leen el alcance del usuario, que en
+	 * una prueba unitaria no viene de ninguna petición: aquí se monta el mismo
+	 * principal que deja el login y se retira al terminar.
+	 */
+	private <T> T comoCoordinador(Callable<T> accion) throws Exception {
+		UsuarioPrincipal principal = (UsuarioPrincipal) detalles.loadUserByUsername("operaciones");
+		SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(principal,
+				principal.getPassword(), principal.getAuthorities()));
+		try {
+			return accion.call();
+		} finally {
+			SecurityContextHolder.clearContext();
+		}
+	}
+
+	private CandidatoSugeridoDto buscarSugerido(List<CandidatoSugeridoDto> sugeridos, Long colaboradorId) {
+		return sugeridos.stream().filter(s -> s.colaborador().getId().equals(colaboradorId)).findFirst()
+				.orElseThrow(() -> new AssertionError("la persona " + colaboradorId + " no vino en los sugeridos"));
 	}
 
 	private void horasDe(Colaborador persona, LocalDate fecha, String cantidad) {

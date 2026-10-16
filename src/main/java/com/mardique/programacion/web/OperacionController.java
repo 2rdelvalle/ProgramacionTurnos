@@ -46,6 +46,7 @@ public class OperacionController {
 	@GetMapping("/operaciones/aptitudes")
 	public String pantallaAptitudes(Model modelo) {
 		modelo.addAttribute("habilitaciones", catalogo.habilitaciones());
+		modelo.addAttribute("maquinarias", catalogo.maquinarias());
 		return "aptitudes-cursos";
 	}
 
@@ -60,6 +61,16 @@ public class OperacionController {
 			@RequestParam(required = false) String descripcion, RedirectAttributes redireccion) {
 		return ejecutar(() -> catalogo.crearHabilitacion(codigo, nombre, descripcion), redireccion,
 				"/operaciones/aptitudes");
+	}
+
+	@PostMapping("/operaciones/maquinarias")
+	public String crearMaquinaria(@RequestParam String identificador, RedirectAttributes redireccion) {
+		return ejecutar(() -> catalogo.crearMaquinaria(identificador), redireccion, "/operaciones/aptitudes");
+	}
+
+	@PostMapping("/operaciones/maquinarias/{maquinariaId}/eliminar")
+	public String eliminarMaquinaria(@PathVariable Long maquinariaId, RedirectAttributes redireccion) {
+		return ejecutar(() -> catalogo.eliminarMaquinaria(maquinariaId), redireccion, "/operaciones/aptitudes");
 	}
 
 	@PostMapping("/operaciones/requisitos")

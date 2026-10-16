@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -33,6 +34,9 @@ import com.mardique.programacion.security.ActualUsuario;
 public class HoraExtraService {
 
 	private static final String EXPRESION_REGISTRO = "hasAnyRole('COORD_OPERACIONES','COORD_AREA','TALENTO_HUMANO','NOMINA')";
+
+	private static final List<String> MESES = List.of("enero", "febrero", "marzo", "abril", "mayo", "junio",
+			"julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre");
 
 	private final HoraExtraEjecutadaRepository horas;
 
@@ -136,8 +140,8 @@ public class HoraExtraService {
 				.orElseThrow(() -> new IllegalArgumentException("La programacion no existe."));
 		alcance.verificar(programa.getArea().getId());
 		if (programa.getInicioEfectivo().isAfter(LocalDateTime.now())) {
-			throw new IllegalStateException(
-					"La programacion aun no se ha ejecutado: el turno empieza " + programa.getInicioEfectivo() + ".");
+			throw new IllegalStateException("La programación aún no se ha ejecutado: el turno empieza el "
+					+ fechaLarga(programa.getInicioEfectivo()) + ".");
 		}
 		LocalDate fecha = programa.getInicioEfectivo().toLocalDate();
 		verificarCorteCerrado(fecha);
@@ -185,6 +189,15 @@ public class HoraExtraService {
 		}
 		return horas.findByProgramacionIdIn(programacionIds).stream()
 				.collect(Collectors.toMap(ejecutada -> ejecutada.getProgramacion().getId(), ejecutada -> ejecutada));
+	}
+
+	/**
+	 * La fecha de un turno como la leería una persona: {@code 15 de octubre
+	 * de 2026 a las 19:00}, no el {@code 2026-10-15T19:00} del sistema.
+	 */
+	private static String fechaLarga(LocalDateTime momento) {
+		return momento.getDayOfMonth() + " de " + MESES.get(momento.getMonthValue() - 1) + " de " + momento.getYear()
+				+ " a las " + String.format("%02d:%02d", momento.getHour(), momento.getMinute());
 	}
 
 	private void verificarCorteCerrado(LocalDate fecha) {

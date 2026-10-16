@@ -81,6 +81,26 @@ class ValorHorasServiceTest {
 	}
 
 	@Test
+	@DisplayName("Un turno no lleva recargo: paga la hora base, no una de hora extra")
+	void losTurnosNoLlevanRecargo() {
+		BigDecimal salario = new BigDecimal("2400000");
+
+		assertThat(parametros.findVigentePorClave("RECARGO_TURNO_DIURNO", HOY))
+				.as("un turno no tiene recargo sembrado: no es hora extra")
+				.isEmpty();
+		assertThat(parametros.findVigentePorClave("RECARGO_TURNO_NOCTURNO", HOY))
+				.as("ni el nocturno")
+				.isEmpty();
+
+		assertThat(valorar(Map.of(TipoHoraExtra.TURNO_DIURNO, new BigDecimal("8")), salario))
+				.as("8 h de turno diurno: 10.000 por hora, recargo 0")
+				.isEqualByComparingTo("80000.00");
+		assertThat(valorar(Map.of(TipoHoraExtra.TURNO_NOCTURNO, new BigDecimal("8")), salario))
+				.as("8 h de turno nocturno: tambien la hora base, sin el recargo nocturno de la extra")
+				.isEqualByComparingTo("80000.00");
+	}
+
+	@Test
 	@DisplayName("Sin parametros vigentes no se valora: no se inventa la cifra")
 	void sinParametroVigenteNoSeValora() {
 		assertThat(valores.valorDe(Map.of(TipoHoraExtra.EXTRA_DIURNA, new BigDecimal("8")),

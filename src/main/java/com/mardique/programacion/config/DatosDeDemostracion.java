@@ -83,14 +83,15 @@ public class DatosDeDemostracion implements ApplicationRunner {
 		// TNOCHE la pone la migración V17 sobre lo que ya esté en la base.
 		Turno dia = turno("TDIA", "Turno de día", LocalTime.of(7, 0), LocalTime.of(15, 0), false);
 		Turno noche = turno("TNOCHE", "Turno de noche", LocalTime.of(19, 0), LocalTime.of(7, 0), true);
-		// La jornada real de la operación: mañanas de lunes y martes hasta las
-		// 5 pm, de miércoles a viernes hasta las 4 pm, sábado hasta las 11 am,
-		// y las dos franjas de noche de 19:00 a 23:00 y de 23:00 a 07:00. Las
-		// mañanas no son jornada larga: son ocho horas efectivas, las diez de
-		// reloj de lunes y martes descuentan el almuerzo, y esa redistribución
-		// existe para no trabajar sábados.
-		turno("TMAN_LM", "Mañana lunes y martes", LocalTime.of(7, 0), LocalTime.of(17, 0), false);
-		turno("TMAN_MJV", "Mañana miércoles a viernes", LocalTime.of(7, 0), LocalTime.of(16, 0), false);
+		// La jornada real de la operación: un solo turno de mañana, de 7:00 am
+		// a las 4 pm, con salida a las 5 pm los lunes y martes (columna de fin
+		// especial, no un segundo turno: es la misma jornada con el fin
+		// distinto de esos dos días). Sábado hasta las 11 am, y las dos
+		// franjas de noche de 19:00 a 23:00 y de 23:00 a 07:00. Las mañanas
+		// no son jornada larga: son ocho horas efectivas, las diez de reloj de
+		// lunes y martes descuentan el almuerzo, y esa redistribución existe
+		// para no trabajar sábados.
+		turno("TMAN", "Mañana", LocalTime.of(7, 0), LocalTime.of(16, 0), LocalTime.of(17, 0), false);
 		turno("TSAB", "Sábado", LocalTime.of(7, 0), LocalTime.of(11, 0), false);
 		turno("TNOCHE_19", "Noche 7:00 pm – 11:00 pm", LocalTime.of(19, 0), LocalTime.of(23, 0), false);
 		turno("TNOCHE_23", "Noche 11:00 pm – 7:00 am", LocalTime.of(23, 0), LocalTime.of(7, 0), false);
@@ -149,12 +150,19 @@ public class DatosDeDemostracion implements ApplicationRunner {
 	}
 
 	private Turno turno(String codigo, String nombre, LocalTime inicio, LocalTime fin, boolean permiteDoceHoras) {
+		return turno(codigo, nombre, inicio, fin, null, permiteDoceHoras);
+	}
+
+	/** Igual que {@link #turno}, con fin especial de lunes y martes opcional. */
+	private Turno turno(String codigo, String nombre, LocalTime inicio, LocalTime fin, LocalTime finLunesMartes,
+			boolean permiteDoceHoras) {
 		return turnos.findByCodigo(codigo).orElseGet(() -> {
 			Turno nuevo = new Turno();
 			nuevo.setCodigo(codigo);
 			nuevo.setNombre(nombre);
 			nuevo.setHoraInicio(inicio);
 			nuevo.setHoraFin(fin);
+			nuevo.setHoraFinLunesMartes(finLunesMartes);
 			nuevo.setPermiteDoceHoras(permiteDoceHoras);
 			nuevo.setActivo(true);
 			return turnos.save(nuevo);
@@ -172,6 +180,11 @@ public class DatosDeDemostracion implements ApplicationRunner {
 		nuevo.setTurno(turno);
 		nuevo.setFechaIngreso(ingreso);
 		nuevo.setActivo(true);
+		// Celular inventado, no vacío: las notificaciones SMS exigen un
+		// número colombiano de diez dígitos y los reportes quieren mostrar el
+		// contacto de todos. Un vacío corta el envío y deja la pantalla sin
+		// el dato de la persona.
+		nuevo.setCelular(celularDe(documento));
 		Colaborador guardado = colaboradores.save(nuevo);
 
 		ColaboradorSalario vigente = new ColaboradorSalario();
@@ -180,6 +193,20 @@ public class DatosDeDemostracion implements ApplicationRunner {
 		vigente.setVigenciaDesde(ingreso);
 		salarios.save(vigente);
 		return guardado;
+	}
+
+	/**
+	 * El celular inventado de una persona, en formato colombiano de diez
+	 * dígitos que empieza por 3 (lo que exige {@code celularEnviado}).
+	 *
+	 * <p>Se deriva del documento para que sea distinto por persona y siempre
+	 * el mismo en cada corrida: "3" más los nueve dígitos del documento con
+	 * ceros a la izquierda.
+	 */
+	private static String celularDe(String documento) {
+		String digitos = documento.replaceAll("\\D", "");
+		long valor = digitos.isEmpty() ? 0 : Long.parseLong(digitos);
+		return "3" + String.format("%09d", valor % 1_000_000_000L);
 	}
 
 }

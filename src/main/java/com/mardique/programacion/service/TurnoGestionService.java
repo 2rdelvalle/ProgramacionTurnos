@@ -79,7 +79,7 @@ public class TurnoGestionService {
 	@PreAuthorize("hasAnyRole('TALENTO_HUMANO','ADMIN')")
 	@Transactional
 	public Turno crearTurno(String codigo, String nombre, LocalTime horaInicio, LocalTime horaFin,
-			boolean permiteDoceHoras) {
+			LocalTime horaFinLunesMartes, boolean permiteDoceHoras) {
 		validar(codigo, nombre, horaInicio, horaFin);
 		String limpio = codigo.trim().toUpperCase();
 		if (turnos.findByCodigo(limpio).isPresent()) {
@@ -90,6 +90,7 @@ public class TurnoGestionService {
 		turno.setNombre(nombre.trim());
 		turno.setHoraInicio(horaInicio);
 		turno.setHoraFin(horaFin);
+		turno.setHoraFinLunesMartes(horaFinLunesMartes);
 		turno.setPermiteDoceHoras(permiteDoceHoras);
 		Turno guardado = turnos.save(turno);
 		auditoria.registrar(RegistroAuditoria.de(AccionAuditada.CREAR, EntidadAuditada.TURNO)
@@ -100,7 +101,7 @@ public class TurnoGestionService {
 	@PreAuthorize("hasAnyRole('TALENTO_HUMANO','ADMIN')")
 	@Transactional
 	public Turno actualizarTurno(Long turnoId, String codigo, String nombre, LocalTime horaInicio, LocalTime horaFin,
-			boolean activo, boolean permiteDoceHoras) {
+			LocalTime horaFinLunesMartes, boolean activo, boolean permiteDoceHoras) {
 		Turno turno = turnos.findById(turnoId)
 				.orElseThrow(() -> new IllegalArgumentException("El turno no existe."));
 		validar(codigo, nombre, horaInicio, horaFin);
@@ -112,6 +113,10 @@ public class TurnoGestionService {
 		turno.setNombre(nombre.trim());
 		turno.setHoraInicio(horaInicio);
 		turno.setHoraFin(horaFin);
+		// Vacío en el formulario = sin fin especial: el parámetro no llega y se
+		// limpia el campo a propósito, para poder deshacer un fin especial que
+		// ya no aplica sin tener que editar la base.
+		turno.setHoraFinLunesMartes(horaFinLunesMartes);
 		turno.setActivo(activo);
 		turno.setPermiteDoceHoras(permiteDoceHoras);
 		Turno guardado = turnos.save(turno);

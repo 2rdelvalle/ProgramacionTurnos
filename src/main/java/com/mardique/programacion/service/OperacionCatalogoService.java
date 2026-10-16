@@ -11,11 +11,13 @@ import com.mardique.programacion.audit.AuditoriaService;
 import com.mardique.programacion.audit.EntidadAuditada;
 import com.mardique.programacion.audit.RegistroAuditoria;
 import com.mardique.programacion.domain.Habilitacion;
+import com.mardique.programacion.domain.Maquinaria;
 import com.mardique.programacion.domain.TipoOperacion;
 import com.mardique.programacion.domain.TipoOperacionHabilitacion;
 import com.mardique.programacion.domain.TipoOperacionHabilitacionId;
 import com.mardique.programacion.repository.ColaboradorHabilitacionRepository;
 import com.mardique.programacion.repository.HabilitacionRepository;
+import com.mardique.programacion.repository.MaquinariaRepository;
 import com.mardique.programacion.repository.ProgramacionExtendidoRepository;
 import com.mardique.programacion.repository.TipoOperacionHabilitacionRepository;
 import com.mardique.programacion.repository.TipoOperacionRepository;
@@ -33,16 +35,20 @@ public class OperacionCatalogoService {
 
 	private final ProgramacionExtendidoRepository programaciones;
 
+	private final MaquinariaRepository maquinarias;
+
 	private final AuditoriaService auditoria;
 
 	public OperacionCatalogoService(TipoOperacionRepository operaciones, HabilitacionRepository habilitaciones,
 			TipoOperacionHabilitacionRepository requisitos, ColaboradorHabilitacionRepository colaboradoresHabilitacion,
-			ProgramacionExtendidoRepository programaciones, AuditoriaService auditoria) {
+			ProgramacionExtendidoRepository programaciones, MaquinariaRepository maquinarias,
+			AuditoriaService auditoria) {
 		this.operaciones = operaciones;
 		this.habilitaciones = habilitaciones;
 		this.requisitos = requisitos;
 		this.colaboradoresHabilitacion = colaboradoresHabilitacion;
 		this.programaciones = programaciones;
+		this.maquinarias = maquinarias;
 		this.auditoria = auditoria;
 	}
 
@@ -62,6 +68,39 @@ public class OperacionCatalogoService {
 	@Transactional(readOnly = true)
 	public List<TipoOperacionHabilitacion> requisitos(Long operacionId) {
 		return requisitos.findByTipoOperacionId(operacionId);
+	}
+
+	@PreAuthorize("hasAnyRole('COORD_OPERACIONES','TALENTO_HUMANO','ADMIN')")
+	@Transactional(readOnly = true)
+	public List<Maquinaria> maquinarias() {
+		return maquinarias.findAllByOrderByIdentificadorAsc();
+	}
+
+	@PreAuthorize("hasAnyRole('COORD_OPERACIONES','TALENTO_HUMANO','ADMIN')")
+	@Transactional
+	public void crearMaquinaria(String identificador) {
+		if (identificador == null || identificador.isBlank()) {
+			throw new IllegalArgumentException("El identificador de la maquinaria es obligatorio.");
+		}
+		String limpio = identificador.trim().toUpperCase();
+		if (maquinarias.findByIdentificador(limpio).isPresent()) {
+			throw new IllegalStateException("La maquinaria ya existe.");
+		}
+		Maquinaria equipo = new Maquinaria();
+		equipo.setIdentificador(limpio);
+		Maquinaria guardada = maquinarias.save(equipo);
+		auditoria.registrar(RegistroAuditoria.de(AccionAuditada.CREAR, EntidadAuditada.MAQUINARIA)
+				.entidadId(guardada.getId()).motivo("Maquinaria agregada al catálogo"));
+	}
+
+	@PreAuthorize("hasAnyRole('COORD_OPERACIONES','TALENTO_HUMANO','ADMIN')")
+	@Transactional
+	public void eliminarMaquinaria(Long maquinariaId) {
+		Maquinaria equipo = maquinarias.findById(maquinariaId)
+				.orElseThrow(() -> new IllegalArgumentException("La maquinaria no existe."));
+		maquinarias.delete(equipo);
+		auditoria.registrar(RegistroAuditoria.de(AccionAuditada.ELIMINAR, EntidadAuditada.MAQUINARIA)
+				.entidadId(maquinariaId).motivo("Maquinaria quitada del catálogo"));
 	}
 
 	@PreAuthorize("hasAnyRole('COORD_OPERACIONES','TALENTO_HUMANO','ADMIN')")

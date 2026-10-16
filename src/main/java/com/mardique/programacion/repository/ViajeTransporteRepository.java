@@ -59,6 +59,15 @@ public interface ViajeTransporteRepository extends JpaRepository<ViajeTransporte
 	List<ViajeTransporte> findByEstadoOrderBySalidaAsc(EstadoViaje estado);
 
 	/**
+	 * Historial de salidas: todas las no canceladas, de la más reciente a la
+	 * más antigua. No corta por fecha: el historial se abre desde cualquier
+	 * día y debe mostrar todo lo registrado, con su vehículo y destino ya
+	 * cargados.
+	 */
+	@EntityGraph(attributePaths = { "vehiculo", "destino" })
+	List<ViajeTransporte> findByEstadoNotOrderBySalidaDesc(EstadoViaje estado);
+
+	/**
 	 * Todas las salidas de un vehículo, sin importar su estado.
 	 *
 	 * <p>Existe para el borrado del vehículo: las salidas cuelgan de él por clave

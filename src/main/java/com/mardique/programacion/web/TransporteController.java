@@ -2,7 +2,10 @@ package com.mardique.programacion.web;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -15,7 +18,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.mardique.programacion.service.TransporteService;
+import com.mardique.programacion.domain.ProgramacionExtendido;
 import com.mardique.programacion.domain.PropietarioVehiculo;
+import com.mardique.programacion.domain.TipoViaje;
 import com.mardique.programacion.domain.ViajeTransporte;
 
 @Controller
@@ -33,7 +38,11 @@ public class TransporteController {
 		LocalDate fecha = dia == null ? LocalDate.now() : dia;
 		LocalDateTime desde = fecha.atStartOfDay();
 		LocalDateTime hasta = fecha.plusDays(1).atStartOfDay();
-		var salidas = transporte.salidas(desde, hasta);
+		var viajes = transporte.salidas(desde, hasta);
+		// Los del día vienen mezclados: se separan para las dos tablas. El cupo,
+		// el conteo y la asignación siguen mirando el conjunto completo.
+		var salidas = viajes.stream().filter(viaje -> viaje.getTipo() == TipoViaje.SALIDA).toList();
+		var ingresos = viajes.stream().filter(viaje -> viaje.getTipo() == TipoViaje.INGRESO).toList();
 		Map<Long, Integer> conteos = new LinkedHashMap<>();
 		/*
 		 * La misma vuelta que cuenta los pasajeros sirve para saber a quién ya se le
@@ -41,7 +50,7 @@ public class TransporteController {
 		 * asignar" con los botones puestos y se le podía subir dos veces.
 		 */
 		Map<Long, ViajeTransporte> viajeDeProgramacion = new LinkedHashMap<>();
-		salidas.forEach(viaje -> {
+		viajes.forEach(viaje -> {
 			var gente = transporte.pasajeros(viaje.getId());
 			conteos.put(viaje.getId(), gente.size());
 			gente.forEach(pasajero -> {
@@ -50,29 +59,44 @@ public class TransporteController {
 				}
 			});
 		});
-		// Cupo libre de cada salida, para ofrecer en la barra de asignación masiva.
+		// Cupo libre de cada viaje, para ofrecer en la barra de asignación masiva.
 		Map<Long, Integer> cupos = new LinkedHashMap<>();
-		salidas.forEach(viaje -> cupos.put(viaje.getId(),
+		viajes.forEach(viaje -> cupos.put(viaje.getId(),
 				viaje.getVehiculo().getCapacidad() - conteos.get(viaje.getId())));
 
-		var programaciones = transporte.programacionesAprobadas(desde, hasta);
 		/*
-		 * Por cada persona, solo las salidas donde de verdad puede subir: el
-		 * vehículo no puede salir antes de que termine su turno, tampoco más de
-		 * 8 horas después (la misma ventana que exige el servidor) y si la
-		 * salida ya está llena tampoco sirve. Ofrecer las demás en el desplegable
-		 * era pedirle al usuario que adivine cuál falla.
+		 * Pendientes: quien termina turno hoy (para las salidas) más quien empieza
+		 * hoy (para los ingresos). Una misma persona puede calificar por las dos
+		 * vías; se muestra una sola vez.
 		 */
-		Map<Long, java.util.List<ViajeTransporte>> salidasCompatibles = new LinkedHashMap<>();
-		programaciones.forEach(programacion -> {
-			LocalDateTime fin = programacion.getFinEfectivo();
-			salidasCompatibles.put(programacion.getId(), salidas.stream()
-					.filter(viaje -> TransporteService.salidaDentroDeVentana(fin, viaje.getSalida())
-							&& cupos.get(viaje.getId()) > 0).toList());
-		});
+		List<ProgramacionExtendido> programaciones = new ArrayList<>();
+		var vistos = new HashSet<Long>();
+		transporte.programacionesAprobadas(desde, hasta)
+				.forEach(programacion -> agregarSiNueva(programaciones, vistos, programacion));
+		transporte.programacionesAprobadasPorInicio(desde, hasta)
+				.forEach(programacion -> agregarSiNueva(programaciones, vistos, programacion));
+		/*
+		 * Por cada persona, solo los viajes donde de verdad puede subir: en una
+		 * salida el vehículo no puede salir antes de que termine su turno ni más de
+		 * 8 horas después; en un ingreso no puede entrar después de que empiece ni
+		 * más de 8 horas antes (la misma ventana que exige el servidor), y si el
+		 * viaje ya está lleno tampoco sirve. Ofrecer los demás en el desplegable era
+		 * pedirle al usuario que adivine cuál falla.
+		 */
+		Map<Long, List<ViajeTransporte>> salidasCompatibles = new LinkedHashMap<>();
+		programaciones.forEach(programacion -> salidasCompatibles.put(programacion.getId(), viajes.stream()
+				.filter(viaje -> TransporteService
+						.viajeDentroDeVentana(viaje.getTipo(),
+								viaje.getTipo() == TipoViaje.INGRESO ? programacion.getInicioEfectivo()
+										: programacion.getFinEfectivo(),
+								viaje.getSalida())
+						&& cupos.get(viaje.getId()) > 0)
+				.toList()));
 
 		modelo.addAttribute("dia", fecha);
+		modelo.addAttribute("viajes", viajes);
 		modelo.addAttribute("salidas", salidas);
+		modelo.addAttribute("ingresos", ingresos);
 		modelo.addAttribute("programaciones", programaciones);
 		modelo.addAttribute("vehiculos", transporte.vehiculosActivos());
 		modelo.addAttribute("destinos", transporte.destinosActivos());
@@ -81,6 +105,14 @@ public class TransporteController {
 		modelo.addAttribute("viajeDeProgramacion", viajeDeProgramacion);
 		modelo.addAttribute("salidasCompatibles", salidasCompatibles);
 		return "transporte";
+	}
+
+	/** Agrega la programación al listado solo si no estaba ya (por su id). */
+	private static void agregarSiNueva(List<ProgramacionExtendido> programaciones, HashSet<Long> vistos,
+			ProgramacionExtendido programacion) {
+		if (vistos.add(programacion.getId())) {
+			programaciones.add(programacion);
+		}
 	}
 
 	/**
@@ -101,24 +133,75 @@ public class TransporteController {
 		return "vehiculos";
 	}
 
+	/**
+	 * Reporte imprimible del día.
+	 *
+	 * <p>Sin parámetros trae todos los viajes del día (salidas e ingresos). Con
+	 * {@code tipo} se limita a un sentido y con {@code viaje} a un solo viaje,
+	 * que es como lo abren los botones de cada sección y de cada fila.
+	 */
 	@GetMapping("/transporte/reporte")
-	public String reporte(@RequestParam(required = false) LocalDate dia, Model modelo) {
+	public String reporte(@RequestParam(required = false) LocalDate dia,
+			@RequestParam(required = false) TipoViaje tipo, @RequestParam(required = false) Long viaje,
+			Model modelo) {
 		LocalDate fecha = dia == null ? LocalDate.now() : dia;
-		var salidas = transporte.salidas(fecha.atStartOfDay(), fecha.plusDays(1).atStartOfDay());
+		var viajes = transporte.salidas(fecha.atStartOfDay(), fecha.plusDays(1).atStartOfDay());
+		if (tipo != null) {
+			viajes = viajes.stream().filter(v -> v.getTipo() == tipo).toList();
+		}
+		if (viaje != null) {
+			viajes = viajes.stream().filter(v -> v.getId().equals(viaje)).toList();
+		}
 		Map<Long, Object> acumulado = new LinkedHashMap<>();
-		salidas.forEach(viaje -> acumulado.put(viaje.getId(), transporte.pasajeros(viaje.getId())));
+		viajes.forEach(v -> acumulado.put(v.getId(), transporte.pasajeros(v.getId())));
 		modelo.addAttribute("dia", fecha);
-		modelo.addAttribute("salidas", salidas);
+		modelo.addAttribute("salidas", viajes);
 		modelo.addAttribute("pasajeros", acumulado);
 		return "transporte-reporte";
 	}
 
+	/**
+	 * Historial de salidas: todas las registradas, de la más reciente a la más
+	 * antigua, con su gente y su reporte a mano — el espejo del historial de
+	 * meriendas.
+	 *
+	 * <p>El conteo de pasajeros sale de la misma vuelta que usa la pantalla del
+	 * día: sin la ocupación a la vista no se sabe qué filas valen la pena
+	 * reabrir.
+	 */
+	@GetMapping("/transporte/historial")
+	public String historial(Model modelo) {
+		var salidas = transporte.historial();
+		Map<Long, Integer> conteos = new LinkedHashMap<>();
+		salidas.forEach(viaje -> conteos.put(viaje.getId(), transporte.pasajeros(viaje.getId()).size()));
+		modelo.addAttribute("salidas", salidas);
+		modelo.addAttribute("conteos", conteos);
+		return "transporte-historial";
+	}
+
+	/**
+	 * Crea la salida del día o, si llega {@code hasta}, la repite cada día
+	 * hasta esa fecha con la misma hora, vehículo y destino.
+	 *
+	 * <p>Al terminar vuelve al primer día del tramo, que es donde se ve el
+	 * resultado más rápido; los días que ya tenían la salida se saltan y el
+	 * resumen lo dice, en vez de fallar por completo.
+	 */
 	@PostMapping("/transporte/viajes")
 	public String crearViaje(@RequestParam LocalDateTime salida, @RequestParam Long vehiculoId,
-			@RequestParam Long destinoId, RedirectAttributes redireccion) {
+			@RequestParam Long destinoId, @RequestParam(required = false) TipoViaje tipo,
+			@RequestParam(required = false) LocalDate hasta, RedirectAttributes redireccion) {
+		boolean ingreso = tipo == TipoViaje.INGRESO;
 		try {
-			transporte.crear(salida, vehiculoId, destinoId);
-			redireccion.addFlashAttribute("mensaje", "Salida creada. Ahora asigne las personas programadas.");
+			if (hasta == null) {
+				transporte.crear(salida, vehiculoId, destinoId, tipo);
+				redireccion.addFlashAttribute("mensaje", ingreso
+						? "Ingreso creado. Ahora asigne las personas programadas."
+						: "Salida creada. Ahora asigne las personas programadas.");
+			} else {
+				redireccion.addFlashAttribute("mensaje",
+						transporte.crearRango(salida, hasta, vehiculoId, destinoId, tipo).resumen());
+			}
 		} catch (IllegalArgumentException | IllegalStateException excepcion) {
 			redireccion.addFlashAttribute("error", excepcion.getMessage());
 		}
@@ -215,11 +298,18 @@ public class TransporteController {
 						.forEach(pasajero -> yaSubidos.add(pasajero.getColaborador().getId())));
 		int cupo = viaje.getVehiculo().getCapacidad() - transporte.pasajeros(viajeId).size();
 		if (cupo <= 0) {
-			return java.util.List.of();
+			return List.of();
 		}
-		return transporte.programacionesAprobadas(desde, hasta).stream()
+		// El conjunto de candidatas cambia con el sentido: una salida recoge a quien
+		// termina turno hoy, un ingreso a quien empieza.
+		var candidatas = viaje.getTipo() == TipoViaje.INGRESO
+				? transporte.programacionesAprobadasPorInicio(desde, hasta)
+				: transporte.programacionesAprobadas(desde, hasta);
+		return candidatas.stream()
 				.filter(programacion -> !yaSubidos.contains(programacion.getColaborador().getId()))
-				.filter(programacion -> TransporteService.salidaDentroDeVentana(programacion.getFinEfectivo(),
+				.filter(programacion -> TransporteService.viajeDentroDeVentana(viaje.getTipo(),
+						viaje.getTipo() == TipoViaje.INGRESO ? programacion.getInicioEfectivo()
+								: programacion.getFinEfectivo(),
 						viaje.getSalida()))
 				.limit(cupo).map(programacion -> programacion.getId()).toList();
 	}

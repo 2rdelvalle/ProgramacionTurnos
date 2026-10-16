@@ -351,6 +351,7 @@ public class PerfilColaboradorService {
 	private static String etiquetaTipo(TipoProgramacion tipo) {
 		return switch (tipo) {
 			case EXTENDIDO -> "Extendido";
+			case INGRESO -> "Ingreso";
 			case SABADO -> "Sábado";
 			case DOMINGO -> "Domingo";
 			case FESTIVO -> "Festivo";
@@ -363,6 +364,8 @@ public class PerfilColaboradorService {
 			case EXTRA_NOCTURNA -> "Nocturnas";
 			case EXTRA_DOMINICAL_DIURNA -> "Dominicales diurnas";
 			case EXTRA_DOMINICAL_NOCTURNA -> "Dominicales nocturnas";
+			case TURNO_DIURNO -> "Turno diurno";
+			case TURNO_NOCTURNO -> "Turno nocturno";
 		};
 	}
 }

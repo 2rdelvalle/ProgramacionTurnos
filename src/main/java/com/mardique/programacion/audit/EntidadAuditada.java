@@ -48,7 +48,13 @@ public enum EntidadAuditada {
 
 	VIAJE_PASAJERO("viaje_pasajero"),
 
-	HORARIO_FRECUENTE("horario_frecuente");
+	HORARIO_FRECUENTE("horario_frecuente"),
+
+	LISTA_ALIMENTACION("lista_alimentacion"),
+
+	MAQUINARIA("maquinaria"),
+
+	NOVEDAD("novedad");
 
 	private final String nombreTabla;
 

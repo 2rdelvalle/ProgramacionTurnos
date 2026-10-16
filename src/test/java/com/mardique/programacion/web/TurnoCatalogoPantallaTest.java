@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -140,24 +141,37 @@ class TurnoCatalogoPantallaTest {
 	// ------------------------------------------------------------------
 
 	@Test
-	@DisplayName("El catálogo trae los turnos parametrizados de la operación y el máximo ampliado")
+	@DisplayName("El catálogo trae los turnos parametrizados de la operación, con la marca de jornada larga donde corresponde")
 	void losTurnosParametrizadosVienenSembrados() throws Exception {
 		crearSololectura();
 		MockHttpSession sesion = iniciarSesion("th");
 
-		assertThat(turnos.findByCodigo("TMAN_LM").orElseThrow().isPermiteDoceHoras())
-				.as("la mañana hasta las 5 pm es jornada larga").isTrue();
-		assertThat(turnos.findByCodigo("TMAN_MJV").orElseThrow().isPermiteDoceHoras())
-				.as("la mañana hasta las 4 pm también").isTrue();
+		assertThat(turnos.findByCodigo("TMAN"))
+				.as("las mañanas son un solo turno: 7:00 a 4 pm, con salida a las 5 pm lunes y martes")
+				.hasValueSatisfying(manana -> {
+					assertThat(manana.getHoraInicio()).isEqualTo(LocalTime.of(7, 0));
+					assertThat(manana.getHoraFin()).isEqualTo(LocalTime.of(16, 0));
+					assertThat(manana.getHoraFinLunesMartes()).isEqualTo(LocalTime.of(17, 0));
+					assertThat(manana.isPermiteDoceHoras())
+							.as("las mañanas son de ocho horas efectivas: el almuerzo no se cuenta y "
+									+ "la jornada redistribuida evita el sábado, no es jornada larga")
+							.isFalse();
+				});
+		assertThat(turnos.findByCodigo("TMAN_LM"))
+				.as("los dos códigos viejos se fusionaron en el turno único").isEmpty();
+		assertThat(turnos.findByCodigo("TMAN_MJV")).isEmpty();
 		assertThat(turnos.findByCodigo("TSAB").orElseThrow().isPermiteDoceHoras())
 				.as("el sábado de cuatro horas no necesita la excepción").isFalse();
 		assertThat(turnos.findByCodigo("TNOCHE").orElseThrow().isPermiteDoceHoras())
-				.as("el turno de noche existente lo hereda por migración, no por resembrado").isTrue();
+				.as("el turno de noche sí dura doce de reloj y lo hereda por migración, no por resembrado")
+				.isTrue();
 
 		String html = pantalla(sesion);
 		assertThat(html).as("los turnos nuevos aparecen en la tabla")
-				.contains("Mañana lunes y martes").contains("Mañana miércoles a viernes")
+				.contains("Mañana").doesNotContain("Mañana lunes y martes")
 				.contains("Noche 11:00 pm – 7:00 am");
+		assertThat(html).as("la salida especial de lunes y martes se anuncia en la tabla")
+				.contains("L/M hasta 17:00");
 		assertThat(html).as("y el turno de noche anuncia su máximo")
 				.contains("Hasta 12 h");
 		assertThat(html).as("las horas rápidas de cierre de jornada llegan con la migración")
@@ -240,7 +254,7 @@ class TurnoCatalogoPantallaTest {
 	void laMarcaDeDoceHorasSeEnciendeEnLaEdicion() throws Exception {
 		MockHttpSession sesion = iniciarSesion("th");
 		Turno turno = crearTurno(sesion, "T" + clave(), "Turno por marcar", "05:00", "13:00");
-		assertThat(turno.isPermiteDoceHoras()).as("sin la casilla, aplica el máximo de 8 horas").isFalse();
+		assertThat(turno.isPermiteDoceHoras()).as("sin la casilla, no anuncia jornada larga").isFalse();
 
 		mvc.perform(post("/turnos/{turnoId}", turno.getId()).with(csrf()).session(sesion)
 				.param("codigo", turno.getCodigo()).param("nombre", "Turno de jornada larga")
@@ -250,8 +264,37 @@ class TurnoCatalogoPantallaTest {
 				.andExpect(flash().attribute("mensaje", containsString("Turno actualizado.")));
 
 		Turno despues = turnos.findById(turno.getId()).orElseThrow();
-		assertThat(despues.isPermiteDoceHoras()).as("marcado, sus propuestas admiten 12 horas").isTrue();
+		assertThat(despues.isPermiteDoceHoras()).as("marcado, la tabla lo anuncia como jornada larga").isTrue();
 		assertThat(pantalla(sesion)).contains("Turno de jornada larga").contains("Hasta 12 h");
+	}
+
+	@Test
+	@DisplayName("La salida especial de lunes y martes se crea, se edita y se puede dejar vacía de nuevo")
+	void laSalidaDeLunesYMartesSeGuardaYSeQuita() throws Exception {
+		MockHttpSession sesion = iniciarSesion("th");
+		String codigo = "T" + clave();
+
+		mvc.perform(post("/turnos").with(csrf()).session(sesion).param("codigo", codigo)
+				.param("nombre", "Turno con fin especial").param("horaInicio", "07:00")
+				.param("horaFin", "16:00").param("horaFinLunesMartes", "17:30"))
+				.andExpect(status().is3xxRedirection())
+				.andExpect(flash().attribute("mensaje", containsString("Turno creado.")));
+
+		Turno creado = turnos.findByCodigo(codigo).orElseThrow();
+		turnosCreados.add(creado.getId());
+		assertThat(creado.getHoraFinLunesMartes())
+				.as("el alta guarda el fin especial de lunes y martes").isEqualTo(LocalTime.of(17, 30));
+
+		// Sin el parámetro (casilla vacía en el formulario) el fin especial se
+		// limpia: poder deshacerlo es lo que hace que el campo sea editable.
+		mvc.perform(post("/turnos/{turnoId}", creado.getId()).with(csrf()).session(sesion)
+				.param("codigo", codigo).param("nombre", "Turno con fin especial")
+				.param("horaInicio", "07:00").param("horaFin", "16:00").param("activo", "true"))
+				.andExpect(status().is3xxRedirection())
+				.andExpect(flash().attribute("mensaje", containsString("Turno actualizado.")));
+
+		assertThat(turnos.findById(creado.getId()).orElseThrow().getHoraFinLunesMartes())
+				.as("editarlo sin el campo lo deja sin fin especial").isNull();
 	}
 
 	// ------------------------------------------------------------------

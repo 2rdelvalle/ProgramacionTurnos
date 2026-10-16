@@ -18,36 +18,264 @@
 		muestra su estado); "WhatsApp" abre wa.me con el mismo texto armado,
 		que es la vía gratuita de avisar a la persona.
 
-		Estructura visual: cada tarjeta lleva su .tarjeta__cuerpo, que aporta
-		el padding interno. Las tarjetas se separan entre sí con
-		margin-bottom, para que la pantalla respire igual que las demás.
+		Estilo: mismo sistema de colaboradores.html y transporte.html.
+		Todas las reglas van prefijadas con .perf.
 	-->
 	<style>
-		.perf { animation: none; }
-
-		/* Cada tarjeta con su animación y su separación respecto a la
-		   siguiente. Sin esto, todas se pegaban entre sí. */
+		/* =================================================================
+		   Horas extra · perfil del colaborador
+		   ================================================================= */
+		.perf {
+			--a-navy: #12304f;
+			--a-azul: #174475;
+			--a-azul-hover: #123860;
+			--a-circulo: #194779;
+			--a-accion: #dd912c;
+			--a-accion-hover: #c9811f;
+			--a-oro-claro: #e8c27e;
+			--a-borde: #e3ebf4;
+			--a-suave: #f3f7fb;
+			--a-texto: #1b2b3f;
+			--a-tenue: #5b7191;
+			animation: none;
+		}
 		.perf .tarjeta {
-			animation: mdqSube .42s var(--curva) .08s backwards;
-			margin-bottom: 1.5rem;
+			animation: none;
+			margin-bottom: 1.25rem;
+			border: 1px solid var(--a-borde);
+			border-radius: var(--radio);
+			background: #fff;
+			box-shadow: 0 2px 10px rgba(30, 58, 95, .05);
+			overflow: hidden;
 		}
+		.perf .tarjeta:hover { box-shadow: 0 2px 10px rgba(30, 58, 95, .05); border-color: var(--a-borde); }
 		.perf .tarjeta:last-child { margin-bottom: 0; }
-
-		/* ---- Filtros ----
-		   El form de filtros vive dentro de un .tarjeta__cuerpo. Como ya
-		   tiene cabecera propia, se le quitan el fondo degradado y el borde
-		   inferior que traía por defecto: solo aportan ruido cuando no hay
-		   una tabla justo debajo. */
-		.perf .filtros {
-			padding: 0;
-			border-bottom: 0;
-			background: transparent;
-			gap: 1rem .875rem;
+		.perf .tarjeta__cabecera {
+			justify-content: flex-start;
+			padding: 1.375rem 1.5rem;
+			gap: 1rem;
+			background: #f8fafd;
+			border-bottom: 1px solid var(--a-borde);
 		}
-		.perf .filtros .campo { flex: 1 1 11rem; }
-		.perf .filtros .campo--buscar { flex: 2 1 14rem; }
+		.perf .tarjeta__titulo-grupo { flex: 1 1 16rem; }
+		.perf .tarjeta__titulo-grupo h2 {
+			font-size: 1.1875rem;
+			font-weight: 700;
+			letter-spacing: -.005em;
+			color: var(--a-navy);
+		}
+		.perf .tarjeta__cabecera h2::before,
+		.perf .tarjeta__titulo-grupo h2::before { display: none; }
+		.perf .tarjeta__titulo-grupo p {
+			margin-top: .25rem;
+			max-width: 62ch;
+			font-size: .875rem;
+			color: var(--a-tenue);
+		}
+		.perf .tarjeta__cuerpo { padding: 1.5rem; }
 
-		/* ---- Ficha de identidad ---- */
+		/* ---- Portada ---- */
+		.perf .hero-inicio,
+		.perf .hero-inicio * { animation: none; }
+		.perf .hero-inicio {
+			flex-wrap: nowrap;
+			flex-direction: row;
+			justify-content: flex-start;
+			align-items: center;
+			gap: 1.25rem;
+			min-height: 9.5rem;
+			padding: 1.5rem 2rem;
+			margin-bottom: 1.25rem;
+			border-radius: var(--radio);
+			background-color: #12304f;
+			background-image:
+					linear-gradient(100deg, #0c223b 0%, #123049 38%, rgba(30, 62, 94, .78) 68%, rgba(52, 70, 88, .55) 100%),
+					var(--foto, linear-gradient(120deg, #17385a, #2a4a66));
+			background-size: cover;
+			background-position: right center;
+			box-shadow: 0 8px 24px rgba(11, 25, 41, .16);
+		}
+		.perf .hero-inicio::before,
+		.perf .hero-inicio::after { content: none; }
+		.perf .hero-icono {
+			flex: none;
+			display: grid;
+			place-items: center;
+			align-self: flex-start;
+			width: 3.25rem;
+			height: 3.25rem;
+			border-radius: 50%;
+			background: #e09837;
+			color: #fff;
+			font-size: 1.25rem;
+			box-shadow: 0 3px 10px rgba(224, 152, 55, .3);
+		}
+		.perf .hero-inicio__contenido { max-width: 46rem; flex: 1 1 auto; min-width: 0; }
+		.perf .hero-inicio__etiqueta {
+			display: block;
+			margin: 0 0 .25rem;
+			padding: 0;
+			background: none;
+			border-radius: 0;
+			color: var(--a-oro-claro);
+			font-size: .75rem;
+			font-weight: 700;
+			letter-spacing: .08em;
+			text-transform: uppercase;
+		}
+		.perf .hero-inicio h1 {
+			margin: 0 0 .5rem;
+			font-size: 1.75rem;
+			font-weight: 700;
+			letter-spacing: -.01em;
+		}
+		.perf .hero-inicio .hero-inicio__contenido p {
+			max-width: none;
+			color: rgba(255, 255, 255, .9);
+			font-size: .9375rem;
+			line-height: 1.55;
+		}
+		.perf .hero-inicio__acciones {
+			position: relative;
+			z-index: 1;
+			display: flex;
+			align-items: center;
+			gap: .625rem;
+			flex-wrap: wrap;
+		}
+
+		/* ---- Íconos de sección ---- */
+		.perf .sec-icono {
+			flex: none;
+			display: grid;
+			place-items: center;
+			width: 3.5rem;
+			height: 3.5rem;
+			border-radius: 50%;
+			color: #fff;
+			font-size: 1.25rem;
+		}
+		.perf .sec-icono--azul { background: var(--a-circulo); box-shadow: 0 3px 10px rgba(25, 71, 121, .25); }
+
+		/* ---- Botones ---- */
+		.perf .boton {
+			padding: .75rem 1.375rem;
+			border: 1px solid var(--a-azul);
+			border-radius: 10px;
+			background: var(--a-azul);
+			color: #fff;
+			box-shadow: 0 3px 10px rgba(23, 68, 117, .22);
+			filter: none;
+			font-weight: 700;
+			letter-spacing: 0;
+		}
+		.perf .boton::after { display: none; }
+		.perf .boton:hover {
+			background: var(--a-azul-hover);
+			border-color: var(--a-azul-hover);
+			box-shadow: 0 4px 12px rgba(23, 68, 117, .28);
+			filter: none;
+			transform: none;
+		}
+		.perf .boton--chico { padding: .5rem .875rem; font-size: .75rem; }
+		.perf .boton--contorno {
+			border: 1px solid #cfe0f2;
+			background: #f3f7fc;
+			color: var(--a-navy);
+			box-shadow: none;
+		}
+		.perf .boton--contorno:hover:not(:disabled) {
+			border: 1px solid #b6cfe9;
+			background: #e9f1fa;
+			color: var(--a-navy);
+			box-shadow: none;
+		}
+		.perf .boton--fantasma {
+			border: 1px solid #dce5ef;
+			background: #fff;
+			color: var(--a-navy);
+			box-shadow: none;
+		}
+		.perf .boton--fantasma:hover {
+			border: 1px solid #c3d3e6;
+			background: #f3f7fc;
+			color: var(--a-navy);
+			box-shadow: none;
+		}
+		.perf .hero-inicio .boton--fantasma {
+			background: rgba(255, 255, 255, .08);
+			border-color: rgba(255, 255, 255, .22);
+			color: #fff;
+		}
+		.perf .hero-inicio .boton--fantasma:hover {
+			background: rgba(255, 255, 255, .16);
+			border-color: rgba(255, 255, 255, .4);
+		}
+
+		/* ---- Campos ---- */
+		.perf .campo__etiqueta,
+		.perf .campo:focus-within .campo__etiqueta {
+			margin-bottom: .375rem;
+			color: var(--a-navy);
+			font-size: .875rem;
+			font-weight: 700;
+			letter-spacing: 0;
+			text-transform: none;
+		}
+		.perf input[type="date"],
+		.perf input[type="search"] {
+			padding: .625rem .875rem;
+			border: 1px solid #d5e0ed;
+			border-radius: 10px;
+			background-color: #fff;
+			font-size: .9375rem;
+			font-weight: 500;
+			color: var(--a-texto);
+		}
+		.perf input[type="date"]:focus,
+		.perf input[type="search"]:focus {
+			border-color: var(--a-azul);
+			box-shadow: 0 0 0 3px rgba(23, 68, 117, .14);
+		}
+
+		/* ---- Filtros dentro del cuerpo de una tarjeta ---- */
+		.perf .filtros {
+			display: flex;
+			align-items: flex-end;
+			flex-wrap: wrap;
+			gap: 1rem .875rem;
+			padding: 0;
+			border: 0;
+			background: transparent;
+			box-shadow: none;
+		}
+		.perf .filtros .campo { flex: 1 1 11rem; margin-bottom: 0; }
+		.perf .filtros .campo--buscar { flex: 2 1 14rem; }
+		.perf .filtros__fin { margin-left: auto; display: flex; gap: .5rem; flex-wrap: wrap; }
+
+		/* ---- Etiquetas ---- */
+		.perf .etiqueta {
+			display: inline-flex;
+			align-items: center;
+			gap: .375rem;
+			padding: .375rem .875rem;
+			border: 0;
+			border-radius: 999px;
+			background: #e6effa;
+			color: #24406a;
+			font-size: .75rem;
+			font-weight: 700;
+			letter-spacing: .04em;
+			white-space: nowrap;
+		}
+		.perf .etiqueta::before { content: none; display: none; animation: none; }
+		.perf .etiqueta--info { background: #e6effa; color: #24406a; }
+		.perf .etiqueta--gris { background: #eceff3; color: var(--a-tenue); }
+		.perf .etiqueta--ok { background: #dff3e6; color: #1f6b43; }
+		.perf .etiqueta--alerta { background: #fdf0d9; color: #9a5a0a; }
+		.perf .etiqueta--error { background: #fdecec; color: #b42318; }
+
+		/* ---- Ficha de identidad (dl/dt/dd) ---- */
 		.perf-datos {
 			display: grid;
 			grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
@@ -56,30 +284,79 @@
 		}
 		.perf-datos dt {
 			font-size: .6875rem;
-			font-weight: 800;
-			letter-spacing: .05em;
+			font-weight: 700;
+			letter-spacing: .06em;
 			text-transform: uppercase;
-			color: var(--tinta-tenue);
+			color: var(--a-tenue);
 		}
 		.perf-datos dd {
 			margin: .25rem 0 0;
 			font-weight: 700;
-			color: var(--marca-700);
+			color: var(--a-navy);
 			overflow-wrap: anywhere;
 		}
 
-		/* ---- KPIs ----
-		   Van en su propio grid, fuera de cualquier tarjeta. Solo necesitan
-		   separación respecto a lo que viene arriba y abajo. */
+		/* ---- KPIs ---- */
 		.perf__kpis {
 			display: grid;
 			grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
 			gap: 1rem;
-			margin-bottom: 1.5rem;
+			margin-bottom: 1.25rem;
 		}
-		.perf__kpis .kpi { margin: 0; }
+		.perf .kpi {
+			position: relative;
+			padding: 1.125rem 1.25rem;
+			margin: 0;
+			background: #fff;
+			border: 1px solid var(--a-borde);
+			border-radius: var(--radio);
+			box-shadow: 0 2px 10px rgba(30, 58, 95, .05);
+			overflow: hidden;
+			animation: none;
+		}
+		.perf .kpi::before { content: none; }
+		.perf .kpi:hover { transform: none; box-shadow: 0 2px 10px rgba(30, 58, 95, .05); }
+		.perf .kpi__rotulo {
+			display: flex;
+			align-items: center;
+			gap: .5rem;
+			font-size: .75rem;
+			font-weight: 700;
+			letter-spacing: .02em;
+			color: var(--a-tenue);
+			text-transform: none;
+		}
+		.perf .kpi__rotulo i {
+			display: inline-grid;
+			place-items: center;
+			width: 1.75rem;
+			height: 1.75rem;
+			flex: none;
+			border-radius: 50%;
+			background: var(--a-circulo);
+			color: #fff;
+			font-size: .75rem;
+		}
+		.perf .kpi__valor {
+			margin-top: .625rem;
+			font-size: 1.875rem;
+			font-weight: 700;
+			line-height: 1.1;
+			color: var(--a-navy);
+			font-variant-numeric: tabular-nums;
+			letter-spacing: -.02em;
+		}
+		.perf .kpi__detalle {
+			margin-top: .25rem;
+			font-size: .75rem;
+			font-weight: 500;
+			color: var(--a-tenue);
+		}
+		.perf .kpi--ok .kpi__valor { color: #1f6b43; }
+		.perf .kpi--alerta .kpi__valor { color: #9a5a0a; }
+		.perf .kpi--error .kpi__valor { color: #b42318; }
 
-		/* ---- Gráficas: barras verticales (día / mes) ---- */
+		/* ---- Gráficas: barras verticales ---- */
 		.perf-graficas {
 			display: grid;
 			grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
@@ -88,14 +365,14 @@
 		.gfj-caja h3 {
 			margin: 0 0 .875rem;
 			font-size: .875rem;
-			font-weight: 800;
-			color: var(--marca-700);
+			font-weight: 700;
+			color: var(--a-navy);
 		}
 		.gfj-caja h3 small {
 			display: block;
 			font-weight: 500;
 			font-size: .75rem;
-			color: var(--tinta-tenue);
+			color: var(--a-tenue);
 			margin-top: .125rem;
 		}
 		.gfj {
@@ -109,8 +386,8 @@
 		.gfj__col { flex: 1 0 1.5rem; min-width: 0; display: flex; flex-direction: column; }
 		.gfj__val {
 			font-size: .5625rem;
-			font-weight: 800;
-			color: var(--marca-700);
+			font-weight: 700;
+			color: var(--a-navy);
 			text-align: center;
 			margin-bottom: .25rem;
 			font-variant-numeric: tabular-nums;
@@ -120,18 +397,18 @@
 			width: 72%;
 			max-width: 1.75rem;
 			border-radius: .25rem .25rem 0 0;
-			background: linear-gradient(180deg, var(--marca-400), var(--marca-600));
-			box-shadow: 0 2px 6px rgba(33, 104, 168, .25);
+			background: var(--a-circulo);
+			box-shadow: none;
 		}
 		.gfj__rot {
 			font-size: .5625rem;
-			color: var(--tinta-tenue);
+			color: var(--a-tenue);
 			text-align: center;
 			margin-top: .25rem;
 			white-space: nowrap;
 		}
 
-		/* ---- Gráfica horizontal (tipos de hora) ---- */
+		/* ---- Gráfica horizontal (tipos) ---- */
 		.gfj-h { display: flex; flex-direction: column; gap: .75rem; }
 		.gfj-h__fila {
 			display: grid;
@@ -139,42 +416,50 @@
 			align-items: center;
 			gap: .625rem;
 		}
-		.gfj-h__rot { font-size: .75rem; font-weight: 700; color: var(--tinta-media); }
+		.gfj-h__rot { font-size: .75rem; font-weight: 600; color: var(--a-texto); }
 		.gfj-h__track {
 			height: .875rem;
 			border-radius: 100px;
-			background: var(--marca-050, #eef4fa);
+			background: var(--a-suave);
 			overflow: hidden;
-			box-shadow: inset 0 1px 2px rgba(30, 58, 95, .12);
+			box-shadow: none;
 		}
 		.gfj-h__fill {
 			display: block;
 			height: 100%;
 			border-radius: 100px;
-			background: linear-gradient(90deg, var(--marca-500), var(--cian, #38bdf8));
+			background: var(--a-circulo);
 		}
 		.gfj-h__val {
 			font-size: .75rem;
-			font-weight: 800;
-			color: var(--marca-700);
+			font-weight: 700;
+			color: var(--a-navy);
 			text-align: right;
 			font-variant-numeric: tabular-nums;
 		}
 
-		/* ---- Línea de tiempo ----
-		   El <ol> no debe tener padding: el hueco lateral ya lo pone el
-		   .tarjeta__cuerpo. Se le deja solo la separación entre items. */
-		.perf .linea-tiempo { margin: 0; padding: 0; }
-		.perf .linea-tiempo li { padding: 0 0 1rem 1.5rem; }
+		/* ---- Línea de tiempo ---- */
+		.perf .linea-tiempo {
+			margin: 0;
+			padding: 0;
+			list-style: none;
+		}
+		.perf .linea-tiempo li {
+			position: relative;
+			padding: 0 0 1rem 0;
+			border-left: 0;
+			animation: none;
+		}
+		.perf .linea-tiempo li::before { content: none; }
 		.perf .linea-tiempo li:last-child { padding-bottom: 0; }
 
 		/* ---- Tarjeta por programación ---- */
 		.perf-item {
-			background: var(--superficie);
-			border: 1px solid var(--linea);
-			border-radius: var(--radio);
-			padding: .875rem 1rem;
-			margin-bottom: .625rem;
+			background: #f8fafd;
+			border: 1px solid var(--a-borde);
+			border-radius: 12px;
+			padding: 1rem 1.125rem;
+			margin-bottom: .75rem;
 		}
 		.perf-item:last-child { margin-bottom: 0; }
 		.perf-item__cab {
@@ -186,20 +471,22 @@
 		}
 		.perf-item__hora {
 			font-size: .8125rem;
-			font-weight: 800;
-			color: var(--marca-700);
+			font-weight: 700;
+			color: var(--a-navy);
 		}
+		.perf-item__hora i { color: var(--a-tenue); margin-right: .25rem; }
 		.perf-item__desc {
 			font-size: .8125rem;
-			color: var(--tinta-media);
+			color: var(--a-texto);
 			margin: .25rem 0 .5rem;
-			line-height: 1.5;
+			line-height: 1.55;
 		}
-		.perf-item__desc strong { color: var(--marca-700); }
+		.perf-item__desc strong { color: var(--a-navy); }
 		.perf-item__ajuste {
 			font-size: .75rem;
-			color: var(--alerta-700, #a16207);
+			color: #9a5a0a;
 			margin-bottom: .5rem;
+			font-weight: 600;
 		}
 		.perf-item__datos {
 			display: grid;
@@ -211,17 +498,20 @@
 			display: flex;
 			gap: .5rem;
 			align-items: flex-start;
-			color: var(--tinta-media);
-			line-height: 1.5;
+			color: var(--a-texto);
+			line-height: 1.55;
 		}
 		.perf-item__dato i {
-			color: var(--marca-500);
-			margin-top: .125rem;
+			color: var(--a-circulo);
+			margin-top: .1875rem;
 			width: 1rem;
 			text-align: center;
 			flex: none;
+			font-size: .75rem;
 		}
-		.perf-item__dato strong { color: var(--marca-700); }
+		.perf-item__dato strong { color: var(--a-navy); }
+		.perf-item__dato .tenue { color: var(--a-tenue); font-style: italic; }
+		.perf-item__dato .etiqueta { padding: .125rem .5rem; font-size: .6875rem; }
 		.perf-item__acciones {
 			display: flex;
 			flex-wrap: wrap;
@@ -233,23 +523,126 @@
 		.perf-wa { display: inline-flex; align-items: center; gap: .375rem; }
 		.perf-wa i { font-size: .9375rem; }
 
-		/* ---- Vació ---- */
-		.perf .vacio { padding: 2rem 1rem; text-align: center; color: var(--tinta-tenue); }
-		.perf .vacio strong { display: block; margin-bottom: .25rem; color: var(--tinta-media); }
+		/* ---- Estado vacío ---- */
+		.perf .vacio {
+			padding: 1.75rem 1rem;
+			text-align: center;
+			color: var(--a-tenue);
+			font-size: .75rem;
+			line-height: 1.6;
+		}
+		.perf .vacio strong {
+			display: block;
+			margin-bottom: .375rem;
+			color: var(--a-navy);
+			font-size: .875rem;
+			font-weight: 700;
+		}
 
+		/* ---- Tabla dentro de recuadro (horas directas) ---- */
+		.perf .tabla-envoltura {
+			border: 1px solid #dfe8f3;
+			border-radius: 12px;
+			background: #fff;
+			overflow-x: auto;
+			-webkit-overflow-scrolling: touch;
+		}
+		.perf .tabla { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .8125rem; }
+		.perf .tabla thead th {
+			padding: .875rem 1.125rem;
+			background: var(--a-suave);
+			color: #2f4a70;
+			border-bottom: 1px solid #e3ebf4;
+			font-size: .75rem;
+			font-weight: 600;
+			letter-spacing: .06em;
+			text-transform: uppercase;
+			text-align: left;
+			white-space: nowrap;
+		}
+		.perf .tabla thead tr th:first-child { border-left: 0; }
+		.perf .tabla thead th.tabla__num { text-align: right; }
+		.perf .tabla tbody td {
+			padding: 1rem 1.125rem;
+			border-bottom: 1px solid #edf2f8;
+			vertical-align: middle;
+			color: var(--a-texto);
+			text-align: left;
+		}
+		.perf .tabla tbody td.tabla__num { text-align: right; font-variant-numeric: tabular-nums; }
+		.perf .tabla tbody tr { animation: none; }
+		.perf .tabla tbody tr:nth-child(even) { background: transparent; }
+		.perf .tabla tbody tr:hover { background: #f7fafd; }
+		.perf .tabla tbody tr:hover td:first-child { box-shadow: none; }
+		.perf .tabla tbody tr:last-child td { border-bottom: 0; }
+
+		/* =================================================================
+		   Móvil
+		   ================================================================= */
 		@media (max-width: 768px) {
+			.perf .hero-inicio {
+				flex-wrap: wrap;
+				padding: 1.25rem;
+				min-height: 0;
+			}
+			.perf .hero-inicio h1 { font-size: 1.5rem; }
+			.perf .hero-inicio__acciones { width: 100%; }
+			.perf .hero-inicio__acciones .boton { flex: 1 1 auto; justify-content: center; }
+			.perf .tarjeta__cabecera { padding: 1.125rem 1rem; }
+			.perf .sec-icono { width: 2.75rem; height: 2.75rem; font-size: 1rem; }
+			.perf .tarjeta__cuerpo { padding: 1rem; }
+
+			.perf .filtros { flex-direction: column; align-items: stretch; }
+			.perf .filtros .campo,
+			.perf .filtros__fin { width: 100%; min-width: 0; flex-basis: 100%; margin-left: 0; }
+			.perf .filtros__fin .boton { flex: 1; justify-content: center; }
+
+			.perf .campo input { font-size: 16px; }
+
 			.gfj-h__fila { grid-template-columns: 6.5rem 1fr 3rem; }
 			.perf-item__datos { grid-template-columns: 1fr; }
+
+			.perf .perf__kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .625rem; }
+			.perf .kpi { padding: .875rem .875rem; }
+			.perf .kpi__valor { font-size: 1.5rem; }
+
+			/* Tabla → tarjeta por fila */
+			.perf .tabla tbody tr { display: flex; flex-direction: column; }
+			.perf .tabla tbody td {
+				display: block;
+				text-align: left;
+				padding: .5rem .875rem;
+				border-bottom: 1px dashed #edf2f8;
+			}
+			.perf .tabla tbody td::before {
+				content: attr(data-label);
+				display: block;
+				margin-bottom: .25rem;
+				font-size: .625rem;
+				font-weight: 800;
+				letter-spacing: .06em;
+				text-transform: uppercase;
+				color: var(--a-tenue);
+			}
+			.perf .tabla tbody td.tabla__num { text-align: left; }
+			.perf .tabla tbody td:last-child { border-bottom: 0; }
+
+			.perf .perf-item__acciones .boton,
+			.perf .perf-item__acciones form { width: 100%; }
+			.perf .perf-item__acciones .boton { justify-content: center; }
+		}
+
+		@media (max-width: 480px) {
+			.perf .hero-icono { display: none; }
+			.perf .perf__kpis { grid-template-columns: minmax(0, 1fr); }
 		}
 	</style>
 
 	<!-- ======== PORTADA ======== -->
 	<section class="hero-inicio">
-		<div class="hero-inicio__decoracion"><i class="fas fa-id-badge"></i></div>
+		<span class="hero-icono" aria-hidden="true"><i class="fas fa-id-badge"></i></span>
 		<div class="hero-inicio__contenido">
-			<span class="hero-inicio__etiqueta">
-				<i class="fas fa-id-badge"></i> Perfil de horas extra
-			</span>
+			<span class="hero-inicio__etiqueta">PERFIL DE HORAS EXTRA</span>
 			<h1 th:text="${perfil.nombreCompleto}">Nombre del colaborador</h1>
 			<p>
 				<span th:text="${perfil.area}">Área</span>
@@ -259,7 +652,7 @@
 			</p>
 		</div>
 		<div class="hero-inicio__acciones">
-			<a class="boton boton--chico boton--fantasma" th:href="@{/horas-extra/acumulado}">
+			<a class="boton boton--chico boton--fantasma" th:href="@{/horas-extra/nivelacion}">
 				<i class="fas fa-arrow-left"></i> Horas extra
 			</a>
 		</div>

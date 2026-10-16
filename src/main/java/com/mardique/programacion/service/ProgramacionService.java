@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,8 +30,8 @@ import com.mardique.programacion.domain.EstadoProgramacion;
 import com.mardique.programacion.domain.ProgramacionExtendido;
 import com.mardique.programacion.domain.TipoOperacion;
 import com.mardique.programacion.domain.TipoProgramacion;
-import com.mardique.programacion.domain.Turno;
 import com.mardique.programacion.domain.Usuario;
+import com.mardique.programacion.event.TurnoExtendidoAsignadoEvent;
 import com.mardique.programacion.repository.AreaRepository;
 import com.mardique.programacion.repository.ColaboradorRepository;
 import com.mardique.programacion.repository.HoraExtraEjecutadaRepository;
@@ -39,6 +40,8 @@ import com.mardique.programacion.repository.TipoOperacionRepository;
 import com.mardique.programacion.repository.UsuarioRepository;
 import com.mardique.programacion.security.ActualUsuario;
 import com.mardique.programacion.security.UsuarioPrincipal;
+import com.mardique.programacion.service.asignacion.EvaluadorReglasAsignacion;
+import com.mardique.programacion.service.asignacion.ValidarHorarioRule;
 import com.mardique.programacion.service.dto.FichasPreparadas;
 import com.mardique.programacion.web.FormularioProgramacion;
 
@@ -86,7 +89,7 @@ public class ProgramacionService {
 
 	private final AuditoriaService auditoria;
 
-	private final NotificacionSmsService notificacionesSms;
+	private final ApplicationEventPublisher eventos;
 
 	private final ActualUsuario actualUsuario;
 
@@ -94,11 +97,16 @@ public class ProgramacionService {
 
 	private final HoraExtraEjecutadaRepository horasEjecutadas;
 
+	private final EvaluadorReglasAsignacion evaluador;
+
+	private final ValidarHorarioRule reglaHorario;
+
 	public ProgramacionService(ProgramacionExtendidoRepository programaciones, ColaboradorRepository colaboradores,
 							   AreaRepository areas, UsuarioRepository usuarios, TipoOperacionRepository tiposOperacion,
 							   AlcanceAreaService alcance, TransicionEstadoService transiciones, GrupoAreasService grupos,
-							   AuditoriaService auditoria, ActualUsuario actualUsuario, NotificacionSmsService notificacionesSms,
-							   CandidatoProgramacionService candidatos, HoraExtraEjecutadaRepository horasEjecutadas) {
+							   AuditoriaService auditoria, ActualUsuario actualUsuario, ApplicationEventPublisher eventos,
+							   CandidatoProgramacionService candidatos, HoraExtraEjecutadaRepository horasEjecutadas,
+							   EvaluadorReglasAsignacion evaluador, ValidarHorarioRule reglaHorario) {
 		this.programaciones = programaciones;
 		this.colaboradores = colaboradores;
 		this.areas = areas;
@@ -109,9 +117,11 @@ public class ProgramacionService {
 		this.grupos = grupos;
 		this.auditoria = auditoria;
 		this.actualUsuario = actualUsuario;
-		this.notificacionesSms = notificacionesSms;
+		this.eventos = eventos;
 		this.candidatos = candidatos;
 		this.horasEjecutadas = horasEjecutadas;
+		this.evaluador = evaluador;
+		this.reglaHorario = reglaHorario;
 	}
 
 	// ------------------------------------------------------------------
@@ -147,11 +157,12 @@ public class ProgramacionService {
 	private ProgramacionExtendido crear(PropuestaNueva propuesta, EvaluacionCandidato evaluacionPrevia) {
 		alcance.verificar(propuesta.areaId());
 
-		// El horario se comprueba aquí, no solo en el formulario. La columna es
-		// NOT NULL, así que si alguien llama a este método desde otro sitio sin
-		// pasar por la pantalla, el error tiene que ser un mensaje y no una
+		// La cadena de validaciones (horario, choque y ausencia, tope semanal)
+		// se corre aquí y no solo en el formulario: las columnas de inicio y fin
+		// son NOT NULL, así que si alguien llama a este método desde otro sitio
+		// sin pasar por la pantalla, el error tiene que ser un mensaje y no una
 		// excepción de PostgreSQL.
-		Map<String, String> problemas = problemasDeHorario(propuesta.inicio(), propuesta.fin());
+		Map<String, String> problemas = evaluador.ejecutarValidaciones(propuesta);
 		if (!problemas.isEmpty()) {
 			throw new PropuestaIncompletaException(problemas);
 		}
@@ -210,8 +221,8 @@ public class ProgramacionService {
 	 * <p>La regla se lee al revés de como se lee en la pantalla. En la pantalla la
 	 * excepción es una excepción: se puede elegir a alguien que no cumple y lo que se
 	 * pide es el motivo. En emergencia desaparece, porque el motivo ya está en la
-	 * referencia del evento, y lo que se salta es el bloqueo de horario y ausencia,
-	 * no el requisito de documentar por qué.
+	 * referencia del evento. El choque de horario y la ausencia quedan en la cadena
+	 * de reglas de la asignación, que en emergencia también los salta.
 	 *
 	 * @return campo -> problema. Vacío significa que la propuesta se puede guardar.
 	 */
@@ -222,13 +233,6 @@ public class ProgramacionService {
 				problemas.put("referenciaEvento", "Indique el evento que originó la emergencia.");
 			}
 			return problemas;
-		}
-
-		List<String> noDisponible = candidatos.motivosDeBloqueo(propuesta.areaId(), propuesta.colaboradorId(),
-				propuesta.inicio(), propuesta.fin(), propuesta.fecha());
-		if (!noDisponible.isEmpty()) {
-			problemas.put("colaboradorId",
-					"No se puede programar en ese horario: " + String.join("; ", noDisponible) + ".");
 		}
 		if (evaluacion.esExcepcion() && vacio(propuesta.motivoExcepcionCandidato())) {
 			problemas.put("motivoExcepcionCandidato", "Explique por qué se eligió a esta persona.");
@@ -303,7 +307,7 @@ public class ProgramacionService {
 		Map<Integer, Map<String, String>> problemas = new LinkedHashMap<>();
 		for (int indice = 0; indice < extendidos.size(); indice++) {
 			FormularioProgramacion ficha = extendidos.get(indice);
-			Map<String, String> deEsta = problemasDeHorario(ficha.getInicio(), ficha.getFin());
+			Map<String, String> deEsta = reglaHorario.validarHorario(ficha.getInicio(), ficha.getFin());
 			if (!deEsta.isEmpty()) {
 				problemas.put(indice, deEsta);
 			}
@@ -411,31 +415,8 @@ public class ProgramacionService {
 		}
 	}
 
-	/**
-	 * Regla de horario de una ficha, reutilizada por la propuesta individual y
-	 * por el lote.
-	 *
-	 * <p>Devuelve los dos problemas en el mismo campo a propósito: "falta la
-	 * fecha" y "falta la hora de fin" seCorrigen en el mismo bloque de la
-	 * pantalla, y separarlos obligaría a inventar un campo que no existe en el
-	 * formulario.
-	 */
-	private Map<String, String> problemasDeHorario(LocalDateTime inicio, LocalDateTime fin) {
-		Map<String, String> problemas = new HashMap<>();
-		if (inicio == null) {
-			problemas.put("fecha", "Indique la fecha y la hora de inicio.");
-		}
-		if (fin == null) {
-			problemas.put("fecha", "Indique la fecha y la hora de fin.");
-		}
-		if (inicio != null && fin != null && !fin.isAfter(inicio)) {
-			problemas.put("horaFin", "La hora de fin debe ser posterior a la de inicio.");
-		}
-		return problemas;
-	}
-
 	// ------------------------------------------------------------------
-	// Atajos del formulario: día completo y repetir un día
+	// Atajos del formulario: repetir un día, y la selección masiva
 	// ------------------------------------------------------------------
 
 	/**
@@ -459,44 +440,6 @@ public class ProgramacionService {
 	 */
 	private static final Set<EstadoProgramacion> ESTADOS_EXCLUIDOS_DE_CHOQUE = EnumSet
 			.of(EstadoProgramacion.RECHAZADA, EstadoProgramacion.CANCELADA);
-
-	/**
-	 * Fichas para programar un área entera en un día, con el turno de cada quien.
-	 *
-	 * <p>Es el "día completo" de un clic: en vez de abrir una ficha por persona,
-	 * el formulario queda cargado con todos los activos del área. Las horas salen
-	 * del turno de cada persona, no de una hora fija, porque "todo el día" para
-	 * el de mantenimiento no es lo mismo que para el de operación; quien no tenga
-	 * turno se le pone el diurno por defecto y queda a la vista para corregirlo.
-	 *
-	 * <p>El alcance se verifica aquí aunque la pantalla filtre: el atajo es un
-	 * atajo, no una puerta trasera para programar un área ajena.
-	 */
-	@Transactional(readOnly = true)
-	public FichasPreparadas fichasDelDia(Long areaId, LocalDate fecha) {
-		alcance.verificar(areaId);
-		List<Colaborador> gente = colaboradores.findByAreaIdAndActivoTrue(areaId);
-		int total = gente.size();
-
-		List<FormularioProgramacion> fichas = new ArrayList<>();
-		for (Colaborador persona : gente.subList(0, Math.min(total, FichasPreparadas.LIMITE))) {
-			FormularioProgramacion ficha = new FormularioProgramacion();
-			ficha.setAreaId(areaId);
-			ficha.setColaboradorId(persona.getId());
-			ficha.setFecha(fecha);
-			// Tipo fijo en EXTENDIDO: el atajo no adivina si el día cae en
-			// sábado o festivo, y una suposición equivocada llegaría a TH como
-			// un dato seguro. Quien programa el lote puede cambiarlo en cada
-			// ficha antes de enviar.
-			ficha.setTipo(TipoProgramacion.EXTENDIDO);
-			Turno turno = persona.getTurno();
-			ficha.setHoraInicio(turno != null ? turno.getHoraInicio() : LocalTime.of(7, 0));
-			ficha.setHoraFin(turno != null ? turno.getHoraFin() : LocalTime.of(15, 0));
-			ficha.setMotivo("Día completo" + (turno != null ? " · turno " + turno.getNombre() : ""));
-			fichas.add(ficha);
-		}
-		return FichasPreparadas.conTope(fichas, total);
-	}
 
 	/**
 	 * Copia las fichas de un día a otro, para repetir la programación sin
@@ -596,9 +539,29 @@ public class ProgramacionService {
 	@Transactional(readOnly = true)
 	public FichasPreparadas fichasSeleccionadas(List<Long> colaboradorIds, LocalDate fecha, LocalTime horaInicio,
 												LocalTime horaFin, String motivo) {
+		return fichasSeleccionadas(colaboradorIds, fecha, fecha, horaInicio, horaFin, motivo);
+	}
+
+	/**
+	 * Lo mismo, pero con una ficha por persona y por día de un tramo: las
+	 * horas y el motivo son iguales en todo el rango y solo cambia la fecha
+	 * de cada ficha, que es lo único que cambia de un día a otro en la
+	 * programación en bloque.
+	 *
+	 * <p>El motivo por defecto nombra la fecha de su propia ficha, no la del
+	 * inicio: cuando el lote se revisa ficha por ficha, "Programación en
+	 * bloque del 2026-10-13" al lado de una ficha del 2026-10-17 es peor que
+	 * no decir nada.
+	 *
+	 * @param desde primer día, incluido; validado en la pantalla.
+	 * @param hasta último día, incluido; validado en la pantalla.
+	 */
+	@Transactional(readOnly = true)
+	public FichasPreparadas fichasSeleccionadas(List<Long> colaboradorIds, LocalDate desde, LocalDate hasta,
+												LocalTime horaInicio, LocalTime horaFin, String motivo) {
 		Set<Long> pedidos = new LinkedHashSet<>(colaboradorIds);
 		List<FormularioProgramacion> fichas = new ArrayList<>();
-		int total = 0;
+		int personas = 0;
 		for (Colaborador persona : colaboradores.findAllById(pedidos)) {
 			if (persona.getArea() == null) {
 				continue;
@@ -607,23 +570,27 @@ public class ProgramacionService {
 			if (!persona.isActivo()) {
 				continue;
 			}
-			total++;
-			if (fichas.size() >= FichasPreparadas.LIMITE) {
-				continue;
+			personas++;
+			for (LocalDate fecha = desde; !fecha.isAfter(hasta); fecha = fecha.plusDays(1)) {
+				if (fichas.size() >= FichasPreparadas.LIMITE) {
+					break;
+				}
+				FormularioProgramacion ficha = new FormularioProgramacion();
+				ficha.setAreaId(persona.getArea().getId());
+				ficha.setColaboradorId(persona.getId());
+				ficha.setFecha(fecha);
+				ficha.setHoraInicio(horaInicio);
+				ficha.setHoraFin(horaFin);
+				// Igual que los otros atajos: el tipo no se adivina, quien arma el
+				// lote lo cambia en cada ficha si le toca.
+				ficha.setTipo(TipoProgramacion.EXTENDIDO);
+				ficha.setMotivo(vacio(motivo) ? "Programación en bloque del " + fecha : motivo.trim());
+				fichas.add(ficha);
 			}
-			FormularioProgramacion ficha = new FormularioProgramacion();
-			ficha.setAreaId(persona.getArea().getId());
-			ficha.setColaboradorId(persona.getId());
-			ficha.setFecha(fecha);
-			ficha.setHoraInicio(horaInicio);
-			ficha.setHoraFin(horaFin);
-			// Igual que los otros atajos: el tipo no se adivina, quien arma el
-			// lote lo cambia en cada ficha si le toca.
-			ficha.setTipo(TipoProgramacion.EXTENDIDO);
-			ficha.setMotivo(vacio(motivo) ? "Programación en bloque del " + fecha : motivo.trim());
-			fichas.add(ficha);
 		}
-		return FichasPreparadas.conTope(fichas, total);
+		long dias = ChronoUnit.DAYS.between(desde, hasta) + 1;
+		long total = (long) personas * dias;
+		return FichasPreparadas.conTope(fichas, total > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) total);
 	}
 
 	/**
@@ -795,7 +762,7 @@ public class ProgramacionService {
 		programaciones.save(programacion);
 		// Si ya tiene ruta asignada, el aviso sale con el vehículo; si no, la
 		// confirmación de siempre. Los dos quedan en cola, sin enviar acá.
-		notificacionesSms.crearNotificacion(programacion);
+		eventos.publishEvent(new TurnoExtendidoAsignadoEvent(programacion));
 		auditarCambioEstado(programacion, anterior, EstadoProgramacion.NOTIFICADA,
 				"Programacion notificada; SMS dejado en cola");
 		return programacion;

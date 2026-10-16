@@ -273,8 +273,8 @@ class NotificacionesSmsPantallaTest {
 	@Test
 	@DisplayName("El listado también lo ofrece al filtrar por APROBADA")
 	void elListadoTambienOfreceNotificar() throws Exception {
-		mvc.perform(get("/programaciones").param("estado", "APROBADA").session(sesionDe("th")))
-				.andExpect(status().isOk())
+		mvc.perform(get("/programaciones").param("estado", "APROBADA").param("dia", DIA.toString())
+				.session(sesionDe("th"))).andExpect(status().isOk())
 				.andExpect(content().string(containsString("Notificar")))
 				.andExpect(content().string(
 						containsString("/programaciones/" + montaje.programacion().getId() + "/notificar")));

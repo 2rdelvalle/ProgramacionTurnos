@@ -182,7 +182,9 @@ class ProgramacionesPaginacionTest {
 	}
 
 	private String pagina(MockHttpSession sesion, Integer numero) throws Exception {
-		var peticion = get("/programaciones").session(sesion);
+		// El listado abre en el día de hoy; esta prueba arma las doce en DIA, así
+		// que pide ese día explícitamente para verlas todas.
+		var peticion = get("/programaciones").param("dia", DIA.toString()).session(sesion);
 		if (numero != null) {
 			peticion = peticion.param("pagina", String.valueOf(numero));
 		}

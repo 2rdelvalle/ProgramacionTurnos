@@ -49,11 +49,12 @@ import com.mardique.programacion.repository.UsuarioRepository;
  * fecha y el tramo una sola vez, y el formulario llega con una ficha por
  * persona lista para enviar por lote.
  *
- * <p>La regla que esta pantalla agrega es que el tope de duración de una
- * propuesta sale del turno de la persona: ocho horas por defecto, doce para
- * los turnos de jornada larga, y en emergencia no se exige. Sin eso, un
- * bloque de 07:00 a 19:00 se rechazaría a medias o pasaría sin más, según
- * quién estuviera en la selección.
+ * <p>La duración de una propuesta no se bloquea en el servidor: la jornada de
+ * la operación se cuenta con almuerzo y redistribuida (mañanas más largas
+ * para no trabajar sábados), así que un bloque de 07:00 a 19:00 se guarda
+ * igual. El máximo del turno es un aviso de la pantalla, no una regla. Y el
+ * área se congela cuando el usuario solo tiene una: no hay selector que
+ * elegir, pero el valor viaja igual en el hidden.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -176,6 +177,34 @@ class MasivoProgramacionPantallaTest {
 				.andExpect(status().isForbidden());
 	}
 
+	@Test
+	@DisplayName("El calendario del masivo tampoco ofrece días anteriores a hoy")
+	void elCalendarioMasivoNoOfreceDiasPasados() throws Exception {
+		MockHttpSession sesion = iniciarSesion("operaciones");
+
+		String html = mvc.perform(get("/programaciones/masivo").session(sesion))
+				.andExpect(status().isOk()).andReturn()
+				.getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+		assertThat(html).as("la fecha de bloque lleva min de hoy, que es lo que bloquea el navegador")
+				.contains("min=\"" + LocalDate.now() + "\"");
+	}
+
+	@Test
+	@DisplayName("Preparar el masivo con un día pasado vuelve al selector con el aviso, sin fichas")
+	void prepararElMasivoConDiaPasadoVuelveConElAviso() throws Exception {
+		MockHttpSession sesion = iniciarSesion("operaciones");
+		Long persona = genteDe("OPE", 1).get(0).getId();
+
+		mvc.perform(get("/programaciones/nueva").session(sesion)
+				.param("masivo", "1").param("ids", String.valueOf(persona))
+				.param("fecha", LocalDate.now().minusDays(1).toString())
+				.param("horaInicio", "07:00").param("horaFin", "15:00"))
+				.andExpect(status().is3xxRedirection())
+				.andExpect(redirectedUrl("/programaciones/masivo"))
+				.andExpect(flash().attribute("error", "La fecha no puede ser anterior a hoy."));
+	}
+
 	// ------------------------------------------------------------------
 	// 3. El lote que sale de la selección
 	// ------------------------------------------------------------------
@@ -216,32 +245,33 @@ class MasivoProgramacionPantallaTest {
 	}
 
 	// ------------------------------------------------------------------
-	// 4. El tope de duración, que sale del turno
+	// 4. La duración: aviso, no bloqueo
 	// ------------------------------------------------------------------
 
 	@Test
-	@DisplayName("Un bloque de doce horas se rechaza para el turno estándar y se admite para el de jornada larga")
-	void elBloqueRespetaElMaximoDeHorasDelTurno() throws Exception {
+	@DisplayName("Un bloque de doce horas se guarda para cualquier turno: el máximo ya no bloquea")
+	void elBloqueDeDoceHorasSeGuardaParaCualquierTurno() throws Exception {
 		MockHttpSession sesion = iniciarSesion("operaciones");
 		Colaborador diurna = personaDeTurno("OPE", "TDIA");
 		Colaborador deNoche = personaDeTurno("OPE", "TNOCHE");
 
-		// 07:00 → 19:00 son 12 horas: para el turno de día, que no admite la
-		// excepción, no pasa de la validación.
-		mvc.perform(post("/programaciones/lote").with(csrf()).session(sesion)
+		// 07:00 → 19:00 son 12 horas de reloj para el turno de día: es la
+		// jornada real de la operación (las diez de lunes y martes descuentan
+		// el almuerzo), así que se guarda sin más.
+		MvcResult diurno = mvc.perform(post("/programaciones/lote").with(csrf()).session(sesion)
 				.param("extendidos[0].areaId", String.valueOf(areaDe("OPE").getId()))
 				.param("extendidos[0].colaboradorId", String.valueOf(diurna.getId()))
 				.param("extendidos[0].tipo", TipoProgramacion.EXTENDIDO.name())
 				.param("extendidos[0].fecha", DIA.toString()).param("extendidos[0].horaInicio", "07:00")
 				.param("extendidos[0].horaFin", "19:00")
-				.param("extendidos[0].motivo", "Bloque que pasa del máximo"))
-				.andExpect(status().isOk())
-				.andExpect(view().name("programacion-form"))
-				.andExpect(result -> assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
-						.contains("La propuesta puede durar máximo 8 horas para este turno."));
+				.param("extendidos[0].motivo", "Bloque de doce horas"))
+				.andExpect(status().is3xxRedirection())
+				.andExpect(flash().attribute("mensaje", containsString("Propuesta guardada")))
+				.andReturn();
+		programacionesCreadas.addAll(idsDelLoteEnUrl(diurno.getResponse().getRedirectedUrl()));
 
-		// 19:00 → 07:00 cruza la medianoche y dura 12: el turno de noche está
-		// marcado para admitirla.
+		// 19:00 → 07:00 cruza la medianoche y dura 12: también se guarda, con
+		// el mismo criterio para el turno de noche.
 		MvcResult nocturna = mvc.perform(post("/programaciones/lote").with(csrf()).session(sesion)
 				.param("extendidos[0].areaId", String.valueOf(areaDe("OPE").getId()))
 				.param("extendidos[0].colaboradorId", String.valueOf(deNoche.getId()))
@@ -256,7 +286,7 @@ class MasivoProgramacionPantallaTest {
 		List<Long> creadas = idsDelLoteEnUrl(nocturna.getResponse().getRedirectedUrl());
 		programacionesCreadas.addAll(creadas);
 		ProgramacionExtendido guardada = programaciones.findById(creadas.get(0)).orElseThrow();
-		assertThat(guardada.getHorasProgramadas()).as("doce horas exactas, dentro del tope")
+		assertThat(guardada.getHorasProgramadas()).as("doce horas exactas, sin tope que las corte")
 				.isGreaterThanOrEqualTo(java.math.BigDecimal.valueOf(12));
 	}
 
@@ -280,6 +310,63 @@ class MasivoProgramacionPantallaTest {
 				.andReturn();
 
 		programacionesCreadas.addAll(idsDelLoteEnUrl(creado.getResponse().getRedirectedUrl()));
+	}
+
+	// ------------------------------------------------------------------
+	// 5. El área congelada por rol
+	// ------------------------------------------------------------------
+
+	@Test
+	@DisplayName("Con un solo área no hay selector: el valor viaja en el hidden y el nombre queda a la vista")
+	void elAreaSeCongelaParaQuienSoloTieneUna() throws Exception {
+		MockHttpSession sesion = iniciarSesion("operaciones");
+
+		String masivo = mvc.perform(get("/programaciones/masivo").session(sesion))
+				.andExpect(status().isOk()).andReturn()
+				.getResponse().getContentAsString(StandardCharsets.UTF_8);
+		assertThat(masivo).as("el filtro no ofrece cambiar de área")
+				.doesNotContain("id=\"filtro-area\"");
+		assertThat(masivo).as("pero el parámetro sigue viajando")
+				.contains("type=\"hidden\" name=\"areaId\"")
+				.contains("<div class=\"campo--congelado\"");
+
+		String form = mvc.perform(get("/programaciones/nueva").session(sesion))
+				.andExpect(status().isOk()).andReturn()
+				.getResponse().getContentAsString(StandardCharsets.UTF_8);
+		assertThat(Pattern.compile("<select[^>]*name=\"extendidos\\[0\\]\\.areaId\"").matcher(form).find())
+				.as("la ficha tampoco ofrece selector de área").isFalse();
+		assertThat(Pattern.compile("<input[^>]*name=\"extendidos\\[0\\]\\.areaId\"[^>]*value=\"\\d+\"")
+				.matcher(form).find())
+				.as("y el hidden de la ficha viene con su área, no vacío").isTrue();
+		assertThat(form).contains("<div class=\"campo--congelado\"");
+	}
+
+	@Test
+	@DisplayName("Las horas rápidas salen en su hora real y en orden: 7:00 am no es 2:00 am")
+	void lasHorasRapidasSalenCorrectasYOrdenadas() throws Exception {
+		MockHttpSession sesion = iniciarSesion("operaciones");
+
+		String html = mvc.perform(get("/programaciones/nueva").session(sesion))
+				.andExpect(status().isOk()).andReturn()
+				.getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+		assertThat(html).as("el chip de las 7:00 am apunta a las 07:00")
+				.contains("title=\"Ingreso 7:00 am\" data-hora=\"07:00\"");
+		assertThat(html).as("ningún chip queda con el desfase de la base")
+				.doesNotContain("data-hora=\"02:00\"")
+				.doesNotContain("title=\"Salida 5:00 pm\" data-hora=\"12:00\"");
+		int siete = html.indexOf("data-hora=\"07:00\"");
+		int once = html.indexOf("data-hora=\"11:00\"");
+		int casiCuatro = html.indexOf("data-hora=\"15:40\"");
+		int cinco = html.indexOf("data-hora=\"17:00\"");
+		int sietePm = html.indexOf("data-hora=\"19:00\"");
+		int oncePm = html.indexOf("data-hora=\"23:00\"");
+		assertThat(siete).as("las horas están en pantalla").isGreaterThanOrEqualTo(0);
+		assertThat(once).isGreaterThan(siete);
+		assertThat(casiCuatro).isGreaterThan(once);
+		assertThat(cinco).isGreaterThan(casiCuatro);
+		assertThat(sietePm).isGreaterThan(cinco);
+		assertThat(oncePm).isGreaterThan(sietePm);
 	}
 
 	// ------------------------------------------------------------------

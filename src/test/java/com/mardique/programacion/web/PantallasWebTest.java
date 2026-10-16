@@ -175,14 +175,14 @@ class PantallasWebTest {
 	}
 
 	@Test
-	@DisplayName("Talento Humano abre la bitácora y el acumulado con el salario integrado")
+	@DisplayName("Talento Humano abre la bitácora y las horas extra con el salario integrado")
 	void talentoHumanoEntraASensibles() throws Exception {
 		MockHttpSession sesion = iniciarSesion("th");
 
 		mvc.perform(get("/auditoria").session(sesion)).andExpect(status().isOk())
 				.andExpect(view().name("auditoria"));
-		mvc.perform(get("/horas-extra/acumulado").session(sesion)).andExpect(status().isOk())
-				.andExpect(view().name("horas-extra-acumulado"));
+		mvc.perform(get("/horas-extra/nivelacion").session(sesion)).andExpect(status().isOk())
+				.andExpect(view().name("horas-extra-nivelacion"));
 	}
 
 	@Test
@@ -268,6 +268,34 @@ class PantallasWebTest {
 	}
 
 	/**
+	 * Las horas dependen del tipo elegido y ese trabajo lo hace el script de
+	 * la ficha: en EXTENDIDO la caja de "horario habitual" explica que el
+	 * inicio queda fija en la salida del turno (y el aviso cuenta horas
+	 * extra, fin menos salida); en sábado, domingo y festivo los dos campos
+	 * quedan libres (y el aviso cuenta las horas del tramo, fin menos
+	 * inicio).
+	 *
+	 * <p>Lo que se prueba es el marcado con el que el navegador hace todo
+	 * eso: sin la caja ni los textos del script, la pantalla no explica nada
+	 * y el coordinador vuelve a leer la duración completa del turno como si
+	 * fuera la propuesta.
+	 */
+	@Test
+	@DisplayName("La ficha trae la caja del horario habitual y el cálculo de horas por tipo")
+	void laFichaTraeElHorarioHabitualYLasHorasPorTipo() throws Exception {
+		MvcResult resultado = mvc.perform(get("/programaciones/nueva").session(iniciarSesion("operaciones")))
+				.andExpect(status().isOk()).andExpect(view().name("programacion-form")).andReturn();
+		String html = resultado.getResponse().getContentAsString();
+
+		assertThat(html).as("la caja que explica el modo EXTENDIDO está en la ficha")
+				.contains("data-parte=\"horario-habitual\"");
+		assertThat(html).as("el script fija el inicio en la salida del turno y dice la jornada")
+				.contains("Horario habitual: ").contains("Fija en la salida del turno");
+		assertThat(html).as("y el aviso pinta horas extra o las del tramo según el tipo")
+				.contains("Horas extra: ").contains("Horas del tramo: ");
+	}
+
+	/**
 	 * La fecha de ingreso viene de la base como {@code LocalDate} y el formulario la
 	 * pinta con {@code th:field}. Si Spring la formatea con el formato corto de la
 	 * localidad, el navegador la descarta ({@code input[type=date]} solo admite ISO)
@@ -309,5 +337,72 @@ class PantallasWebTest {
 
 		mvc.perform(get("/transporte/reporte").param("dia", "2033-05-04").session(sesion)).andExpect(status().isOk())
 				.andExpect(view().name("transporte-reporte"));
+	}
+
+	/**
+	 * La pantalla de meriendas y cenas y su historial tienen que seguir
+	 * dibujándose.
+	 *
+	 * <p>Se pide un día sin programación, como en transporte: un 200 en el día
+	 * vacío es lo que evita que una expresión mal escrita dentro de una fila
+	 * recién llegue a producción sin que nadie la vea.
+	 */
+	@Test
+	@DisplayName("Meriendas y cenas y su historial se dibujan, con o sin listas")
+	void alimentacionSeRenderiza() throws Exception {
+		MockHttpSession sesion = iniciarSesion("th");
+
+		mvc.perform(get("/alimentacion").queryParam("dia", "2033-05-04").session(sesion)).andExpect(status().isOk())
+				.andExpect(view().name("alimentacion"))
+				.andExpect(content().string(containsString("Sin meriendas para este día")));
+
+		mvc.perform(get("/alimentacion/historial").session(sesion)).andExpect(status().isOk())
+				.andExpect(view().name("alimentacion-historial"))
+				.andExpect(content().string(containsString("Listas guardadas")));
+	}
+
+	/**
+	 * La tarjeta "Hoy" lista los pendientes del día (salidas por subir, listas por
+	 * guardar y ausencias) y solo se pinta para quien gestiona ese día: el
+	 * coordinador de operaciones no tiene nada que cerrar hoy, y la tarjeta además
+	 * obligaría a dos consultas de servicio que su rol no puede ejecutar.
+	 */
+	@Test
+	@DisplayName("La tarjeta Hoy trae los pendientes del día para Talento Humano, no para el coordinador")
+	void laTarjetaDeHoySeOfreceSoloAQuienGestionaElDia() throws Exception {
+		String paraTalentoHumano = mvc.perform(get("/").session(iniciarSesion("th"))).andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString();
+
+		assertThat(paraTalentoHumano).contains("<div class=\"tarjeta tarjeta--hoy\"")
+				.contains("Transporte, alimentación y ausencias del día")
+				.contains("por subir").contains("por guardar").contains("con novedad");
+
+		String paraCoordinador = mvc.perform(get("/").session(iniciarSesion("operaciones")))
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+		assertThat(paraCoordinador).as("el coordinador no cierra el día: la tarjeta no se pinta")
+				.doesNotContain("<div class=\"tarjeta tarjeta--hoy\"");
+	}
+
+	/**
+	 * La barra de aptitud masiva se ofrece solo a Talento Humano: es quien
+	 * gestiona el catálogo de aptitudes, y el coordinador ni siquiera recibe el
+	 * desplegable (su vista no trae el catálogo).
+	 */
+	@Test
+	@DisplayName("La barra de aptitud masiva se pinta para Talento Humano y se esconde para el coordinador")
+	void laBarraDeAptitudMasivaSePintaSoloParaTalentoHumano() throws Exception {
+		String paraTalentoHumano = mvc.perform(get("/colaboradores").session(iniciarSesion("th")))
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+		assertThat(paraTalentoHumano).contains("id=\"aptitud-masiva\"").contains("name=\"habilitacionId\"")
+				.contains("Marcar todos").contains("Asignar aptitud").contains("class=\"celda-sel\"");
+
+		String paraCoordinador = mvc.perform(get("/colaboradores").session(iniciarSesion("operaciones")))
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+		assertThat(paraCoordinador).as("sin catálogo ni casillas: nada de asignación masiva")
+				.doesNotContain("name=\"habilitacionId\"").doesNotContain("Marcar todos")
+				.doesNotContain("Marcar para la aptitud masiva");
 	}
 }

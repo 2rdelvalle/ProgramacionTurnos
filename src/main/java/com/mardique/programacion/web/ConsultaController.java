@@ -1,9 +1,14 @@
 package com.mardique.programacion.web;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -16,16 +21,19 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import java.math.BigDecimal;
 
 import com.mardique.programacion.domain.Area;
 import com.mardique.programacion.domain.EstadoProgramacion;
+import com.mardique.programacion.domain.TipoNoDisponibilidad;
 import com.mardique.programacion.service.AuditoriaConsultaService;
-import com.mardique.programacion.service.AcumuladoHorasService;
+import com.mardique.programacion.service.AlimentacionService;
 import com.mardique.programacion.service.ColaboradorGestionService;
 import com.mardique.programacion.service.ConsultaService;
 import com.mardique.programacion.service.SalarioService;
+import com.mardique.programacion.service.TransporteService;
 import com.mardique.programacion.service.dto.ColaboradorGestionDto;
 import com.mardique.programacion.service.dto.AuditoriaFilaDto;
 import com.mardique.programacion.service.dto.ColaboradorFilaDto;
@@ -53,20 +61,32 @@ public class ConsultaController {
 
 	private final ColaboradorGestionService gestionColaboradores;
 
-	private final AcumuladoHorasService acumulados;
+	private final TransporteService transporte;
+
+	private final AlimentacionService alimentacion;
 
 
 	public ConsultaController(ConsultaService consulta, AuditoriaConsultaService auditoria, SalarioService salarios,
-			ColaboradorGestionService gestionColaboradores, AcumuladoHorasService acumulados) {
+			ColaboradorGestionService gestionColaboradores, TransporteService transporte,
+			AlimentacionService alimentacion) {
 		this.consulta = consulta;
 		this.auditoria = auditoria;
 		this.salarios = salarios;
 		this.gestionColaboradores = gestionColaboradores;
-		this.acumulados = acumulados;
+		this.transporte = transporte;
+		this.alimentacion = alimentacion;
 	}
 
+	/**
+	 * Panel de inicio: los indicadores de siempre más la tarjeta "Hoy".
+	 *
+	 * <p>La tarjeta de hoy es la lista de pendientes del día (transporte,
+	 * alimentación y ausencias) y solo se consulta si el usuario tiene el rol
+	 * que exigen sus servicios: para un coordinador la tarjeta no se pinta y
+	 * tampoco se paga una consulta que terminaría en 403.
+	 */
 	@GetMapping("/")
-	public String inicio(Model modelo) {
+	public String inicio(Model modelo, HttpServletRequest peticion) {
 		Map<EstadoProgramacion, Long> porEstado = consulta.programacionesPorEstado();
 
 		modelo.addAttribute("totalColaboradores", consulta.totalColaboradores());
@@ -75,12 +95,48 @@ public class ConsultaController {
 		modelo.addAttribute("totalProgramaciones", porEstado.values().stream().mapToLong(Long::longValue).sum());
 		modelo.addAttribute("areas", consulta.areasVisibles());
 		modelo.addAttribute("porEstado", porEstado);
+
+		LocalDate hoy = LocalDate.now();
+		modelo.addAttribute("hoy", hoy);
+		if (peticion.isUserInRole("TALENTO_HUMANO") || peticion.isUserInRole("ADMIN")) {
+			cargarResumenDeHoy(hoy, modelo);
+		}
+		if (peticion.isUserInRole("TALENTO_HUMANO")) {
+			modelo.addAttribute("ausentesHoy", gestionColaboradores.ausentesHoy());
+		}
 		return "inicio";
+	}
+
+	/**
+	 * Salidas y listas del día, con lo que falta de cada uno.
+	 *
+	 * <p>"Por subir" es quien termina turno hoy y aún no tiene vehículo, y
+	 * "por guardar" es quien ya entra en merienda o cena y todavía no está en
+	 * la lista: los dos números que hay que cerrar antes de que pase el día.
+	 */
+	private void cargarResumenDeHoy(LocalDate hoy, Model modelo) {
+		LocalDateTime desde = hoy.atStartOfDay();
+		LocalDateTime hasta = hoy.plusDays(1).atStartOfDay();
+
+		var salidas = transporte.salidas(desde, hasta);
+		Set<Long> subidos = new HashSet<>();
+		salidas.forEach(viaje -> transporte.pasajeros(viaje.getId())
+				.forEach(pasajero -> subidos.add(pasajero.getColaborador().getId())));
+		modelo.addAttribute("salidasHoy", salidas.size());
+		modelo.addAttribute("transportePendientes", transporte.programacionesAprobadas(desde, hasta).stream()
+				.filter(programacion -> !subidos.contains(programacion.getColaborador().getId())).count());
+
+		var candidatos = alimentacion.candidatos(hoy);
+		modelo.addAttribute("listasHoy", alimentacion.listasDelDia(hoy).size());
+		modelo.addAttribute("alimentacionPendientes", candidatos.programaciones().stream()
+				.filter(programacion -> !candidatos.enListaMerienda().contains(programacion.getColaborador().getId())
+						&& !candidatos.enListaCena().contains(programacion.getColaborador().getId()))
+				.count());
 	}
 
 	@GetMapping("/colaboradores")
 	public String colaboradores(@RequestParam(required = false) Long area,
-			@RequestParam(required = false) String q, Model modelo) {
+			@RequestParam(required = false) String q, HttpServletRequest peticion, Model modelo) {
 		List<ColaboradorFilaDto> filas = consulta.colaboradores(area, q);
 
 		modelo.addAttribute("areas", consulta.areasVisibles());
@@ -89,6 +145,13 @@ public class ConsultaController {
 		modelo.addAttribute("colaboradores", filas);
 		modelo.addAttribute("muestraSalario",
 				filas.stream().anyMatch(ColaboradorFilaDto::puedeVerSalario));
+		// El catálogo de aptitudes solo lo pide Talento Humano: el servicio lo
+		// protege con su propia anotación, y un coordinador no debe recibir un
+		// 403 (ni pagar la consulta) por abrir la lista de personal.
+		if (peticion.isUserInRole("TALENTO_HUMANO")) {
+			modelo.addAttribute("habilitaciones", gestionColaboradores.habilitacionesDisponibles());
+			modelo.addAttribute("hoy", LocalDate.now());
+		}
 		return "colaboradores";
 	}
 
@@ -137,6 +200,9 @@ public class ConsultaController {
 		modelo.addAttribute("gestion", gestion);
 		modelo.addAttribute("formulario", formularioDe(gestion));
 		agregarSalarioVigente(id, modelo);
+		modelo.addAttribute("novedades", gestionColaboradores.novedades(id));
+		modelo.addAttribute("novedadesCatalogo", gestionColaboradores.catalogoNovedades());
+		modelo.addAttribute("tiposNoDisponibilidad", TipoNoDisponibilidad.values());
 		return "colaborador-edicion";
 	}
 
@@ -207,12 +273,82 @@ public class ConsultaController {
 		return "redirect:/colaboradores/" + id + "/editar";
 	}
 
-	@PreAuthorize("hasAnyRole('TALENTO_HUMANO','ADMIN')")
+	@PreAuthorize("hasRole('TALENTO_HUMANO')")
+	@PostMapping("/colaboradores/aptitudes/masiva")
+	public String asignarAptitudMasiva(@RequestParam(name = "ids", required = false) List<Long> ids,
+			@RequestParam Long habilitacionId, @RequestParam LocalDate vigenteDesde,
+			@RequestParam(required = false) Long area, @RequestParam(required = false) String q,
+			RedirectAttributes redireccion) {
+		try {
+			int personas = gestionColaboradores.guardarAptitudMasiva(ids, habilitacionId, vigenteDesde);
+			redireccion.addFlashAttribute("mensaje",
+					"Aptitud asignada a " + personas + (personas == 1 ? " persona." : " personas."));
+		} catch (IllegalArgumentException | IllegalStateException excepcion) {
+			redireccion.addFlashAttribute("error", excepcion.getMessage());
+		}
+		return "redirect:" + conFiltros(area, q);
+	}
+
+	/**
+	 * La lista de colaboradores con sus filtros, para volver a ella sin
+	 * perder el área ni la búsqueda con las que se marcaron las personas.
+	 */
+	private static String conFiltros(Long area, String q) {
+		Optional<String> texto = q == null || q.isBlank() ? Optional.empty() : Optional.of(q);
+		return UriComponentsBuilder.newInstance().path("/colaboradores")
+				.queryParamIfPresent("area", Optional.ofNullable(area))
+				.queryParamIfPresent("q", texto)
+				.build().encode().toUriString();
+	}
+
 	@PostMapping("/colaboradores/{id}/aptitudes/{asignacionId}/retirar")
 	public String retirarAptitud(@PathVariable Long id, @PathVariable Long asignacionId,
 			RedirectAttributes redireccion) {
 		gestionColaboradores.eliminarAptitud(id, asignacionId);
 		redireccion.addFlashAttribute("mensaje", "Aptitud retirada correctamente.");
+		return "redirect:/colaboradores/" + id + "/editar";
+	}
+
+	@PreAuthorize("hasRole('TALENTO_HUMANO')")
+	@PostMapping("/colaboradores/{id}/novedades")
+	public String guardarNovedad(@PathVariable Long id, @RequestParam TipoNoDisponibilidad tipo,
+			@RequestParam Long novedadId, @RequestParam String desde, @RequestParam String hasta,
+			@RequestParam(required = false) String observacion, RedirectAttributes redireccion) {
+		try {
+			gestionColaboradores.guardarNovedad(id, tipo, novedadId, parsearFechaHora(desde),
+					parsearFechaHora(hasta), observacion);
+			redireccion.addFlashAttribute("mensaje", "Novedad registrada. La persona queda bloqueada en ese rango.");
+		} catch (IllegalArgumentException | IllegalStateException excepcion) {
+			redireccion.addFlashAttribute("error", excepcion.getMessage());
+		}
+		return "redirect:/colaboradores/" + id + "/editar";
+	}
+
+	/**
+	 * Fecha y hora de un campo datetime-local, con o sin segundos.
+	 *
+	 * <p>El navegador manda {@code yyyy-MM-dd'T'HH:mm} y el conversor por
+	 * defecto de Spring exige los segundos: parseando a mano con ISO se
+	 * aceptan las dos formas y el error llega como mensaje amable.
+	 */
+	private static LocalDateTime parsearFechaHora(String valor) {
+		try {
+			return LocalDateTime.parse(valor, java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+		} catch (RuntimeException excepcion) {
+			throw new IllegalArgumentException("La fecha y hora indicadas no son válidas.");
+		}
+	}
+
+	@PreAuthorize("hasRole('TALENTO_HUMANO')")
+	@PostMapping("/colaboradores/{id}/novedades/{registroId}/eliminar")
+	public String eliminarNovedad(@PathVariable Long id, @PathVariable Long registroId,
+			RedirectAttributes redireccion) {
+		try {
+			gestionColaboradores.eliminarNovedad(id, registroId);
+			redireccion.addFlashAttribute("mensaje", "Novedad eliminada correctamente.");
+		} catch (IllegalArgumentException | IllegalStateException excepcion) {
+			redireccion.addFlashAttribute("error", excepcion.getMessage());
+		}
 		return "redirect:/colaboradores/" + id + "/editar";
 	}
 
@@ -223,17 +359,22 @@ public class ConsultaController {
 	 * antiguo: así se ve todo el alcance sin que una sola pantalla cargue cientos
 	 * de filas, que era lo que pasaba cuando el listado venía con un tope fijo y
 	 * sin forma de pasar a la siguiente página.
+	 *
+	 * <p>El día arranca en hoy y no en "todos": esta pantalla es para despachar la
+	 * operación del día, así que abrir con la fecha de hoy es lo que se espera.
+	 * El filtro sigue ahí para consultar otra fecha cuando haga falta.
 	 */
 	@GetMapping("/programaciones")
 	public String programaciones(@RequestParam(required = false) EstadoProgramacion estado,
 			@RequestParam(required = false) String q, @RequestParam(required = false) LocalDate dia,
 			@RequestParam(defaultValue = "0") int pagina, Model modelo) {
-		var filas = consulta.programaciones(estado, q, dia, pagina);
+		LocalDate fecha = dia == null ? LocalDate.now() : dia;
+		var filas = consulta.programaciones(estado, q, fecha, pagina);
 
 		modelo.addAttribute("estados", EstadoProgramacion.values());
 		modelo.addAttribute("estadoSeleccionado", estado);
 		modelo.addAttribute("busqueda", q);
-		modelo.addAttribute("dia", dia);
+		modelo.addAttribute("dia", fecha);
 		modelo.addAttribute("programaciones", filas.getContent());
 		modelo.addAttribute("totalElementos", filas.getTotalElements());
 		modelo.addAttribute("pagina", filas.getNumber());
@@ -244,20 +385,24 @@ public class ConsultaController {
 		return "programaciones";
 	}
 
-	@GetMapping("/horas-extra/acumulado")
-	public String acumuladoHoras(@RequestParam(required = false) LocalDate desde,
-			@RequestParam(required = false) LocalDate hasta, @RequestParam(required = false) Long area, Model modelo) {
-		LocalDate fin = hasta == null ? LocalDate.now() : hasta;
-		LocalDate inicio = desde == null ? fin.withDayOfMonth(1) : desde;
-		modelo.addAttribute("desde", inicio);
-		modelo.addAttribute("hasta", fin);
-		modelo.addAttribute("areaSeleccionada", area);
-		modelo.addAttribute("areas", consulta.areasVisibles());
-		modelo.addAttribute("acumulados", acumulados.listar(inicio, fin, area));
-		modelo.addAttribute("muestraValor", salarios.usuarioActualPuedeVerSalario());
-		return "horas-extra-acumulado";
+	/**
+	 * Listado del personal extendido del día, listo para imprimir y entregar a la
+	 * transportadora.
+	 *
+	 * <p>Es la contraparte del reporte de transporte: en vez de una hoja por
+	 * salida, una sola hoja con todas las personas que se van a trabajar ese día,
+	 * con su horario, dónde vive y su celular, que es lo que el conductor
+	 * necesita para ubicar y recoger a cada una. Mismo despacho abierto que el
+	 * listado (sin anotación de rol extra): lo que acota quién ve a quién es el
+	 * alcance del usuario, igual que en {@link #programaciones}.
+	 */
+	@GetMapping("/programaciones/reporte")
+	public String reporteProgramaciones(@RequestParam(required = false) LocalDate dia, Model modelo) {
+		LocalDate fecha = dia == null ? LocalDate.now() : dia;
+		modelo.addAttribute("dia", fecha);
+		modelo.addAttribute("programaciones", consulta.programacionesQueSeTrabajan(fecha));
+		return "programaciones-reporte";
 	}
-
 
 	/**
 	 * El mismo filtro de roles que {@code AuditoriaConsultaService#veBitacoraCompleta}:

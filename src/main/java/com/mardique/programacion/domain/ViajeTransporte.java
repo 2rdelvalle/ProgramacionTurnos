@@ -41,6 +41,16 @@ public class ViajeTransporte extends EntidadConFechaCreacion {
 	@Column(name = "salida", nullable = false)
 	private LocalDateTime salida;
 
+	/**
+	 * Sentido del viaje. {@code SALIDA} (el valor de siempre) recoge al
+	 * personal al terminar su turno; {@code INGRESO} lo recoge antes de que
+	 * empiece. Cambia qué hora del programa se usa como referencia y el
+	 * encabezado del reporte.
+	 */
+	@Enumerated(EnumType.STRING)
+	@Column(name = "tipo", nullable = false, length = 10)
+	private TipoViaje tipo = TipoViaje.SALIDA;
+
 	@ManyToOne(fetch = FetchType.LAZY, optional = false)
 	@JoinColumn(name = "vehiculo_id", nullable = false)
 	private Vehiculo vehiculo;

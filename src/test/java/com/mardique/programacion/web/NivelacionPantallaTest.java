@@ -2,6 +2,7 @@ package com.mardique.programacion.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -59,6 +60,13 @@ class NivelacionPantallaTest {
 	private static final MediaType XLSX = MediaType
 			.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 
+	/**
+	 * Un mes lejano: los datos de demostración y los reales viven en el mes en
+	 * curso, así que las pruebas que siembran horas van a un mes futuro para
+	 * nunca tocarlos (ni borrarlos).
+	 */
+	private static final YearMonth MES_LEJANO = YearMonth.now().plusMonths(2);
+
 	@Autowired
 	private MockMvc mvc;
 
@@ -99,7 +107,7 @@ class NivelacionPantallaTest {
 	@Test
 	@DisplayName("La tabla trae el supuesto sueldo: salario más el valor de las horas de la quincena")
 	void laPantallaMuestraElSupuestoSueldoDeLaQuincena() throws Exception {
-		LocalDate dia = YearMonth.now().atDay(10);
+		LocalDate dia = MES_LEJANO.atDay(10);
 		Colaborador persona = persona(0);
 		hora(persona, dia, TipoHoraExtra.EXTRA_DIURNA, "8.00");
 		BigDecimal salario = salarioVigente(persona, dia);
@@ -108,7 +116,7 @@ class NivelacionPantallaTest {
 				.orElseThrow();
 		BigDecimal supuesto = salario.add(valor);
 
-		MvcResult pintado = mvc.perform(get("/horas-extra/nivelacion").param("mes", YearMonth.now().toString())
+		MvcResult pintado = mvc.perform(get("/horas-extra/nivelacion").param("mes", MES_LEJANO.toString())
 				.param("quincena", "1").session(sesionDe("th"))).andExpect(status().isOk())
 				.andExpect(view().name("horas-extra-nivelacion")).andReturn();
 		String html = pintado.getResponse().getContentAsString();
@@ -125,7 +133,7 @@ class NivelacionPantallaTest {
 	@Test
 	@DisplayName("La exportación trae el libro Excel con las mismas cifras")
 	void laExportacionTraeElLibroExcel() throws Exception {
-		LocalDate dia = YearMonth.now().atDay(10);
+		LocalDate dia = MES_LEJANO.atDay(10);
 		Colaborador persona = persona(0);
 		hora(persona, dia, TipoHoraExtra.EXTRA_DIURNA, "8.00");
 		BigDecimal salario = salarioVigente(persona, dia);
@@ -135,11 +143,11 @@ class NivelacionPantallaTest {
 		BigDecimal supuesto = salario.add(valor);
 
 		MvcResult descarga = mvc
-				.perform(get("/horas-extra/nivelacion/exportar").param("mes", YearMonth.now().toString())
+				.perform(get("/horas-extra/nivelacion/exportar").param("mes", MES_LEJANO.toString())
 						.param("quincena", "1").session(sesionDe("th")))
 				.andExpect(status().isOk()).andExpect(content().contentType(XLSX))
 				.andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
-						containsString("nivelacion-" + YearMonth.now() + "-q1.xlsx")))
+						containsString("nivelacion-" + MES_LEJANO + "-q1.xlsx")))
 				.andReturn();
 
 		try (XSSFWorkbook libro = new XSSFWorkbook(
@@ -153,9 +161,9 @@ class NivelacionPantallaTest {
 			assertThat(datos.getCell(3).getNumericCellValue()).isEqualTo(salario.doubleValue());
 			assertThat(datos.getCell(4).getNumericCellValue()).isEqualTo(8.00d);
 			assertThat(datos.getCell(5).getNumericCellValue()).isEqualTo(8.00d);
-			assertThat(datos.getCell(9).getNumericCellValue()).isEqualTo(valor.doubleValue());
-			assertThat(datos.getCell(10).getNumericCellValue()).isEqualTo(supuesto.doubleValue());
-			assertThat(datos.getCell(11).getStringCellValue()).isIn("Requiere nivelacion", "En rango");
+			assertThat(datos.getCell(11).getNumericCellValue()).isEqualTo(valor.doubleValue());
+			assertThat(datos.getCell(12).getNumericCellValue()).isEqualTo(supuesto.doubleValue());
+			assertThat(datos.getCell(13).getStringCellValue()).isIn("Requiere nivelacion", "En rango");
 		}
 	}
 
@@ -181,7 +189,7 @@ class NivelacionPantallaTest {
 	@Test
 	@DisplayName("La segunda quincena no muestra lo de la primera")
 	void laSegundaQuincenaNoMuestraLaPrimera() throws Exception {
-		YearMonth mes = YearMonth.now();
+		YearMonth mes = MES_LEJANO;
 		Colaborador deLaPrimera = persona(0);
 		Colaborador deLaSegunda = persona(1);
 		hora(deLaPrimera, mes.atDay(3), TipoHoraExtra.EXTRA_DIURNA, "4.00");
@@ -205,17 +213,13 @@ class NivelacionPantallaTest {
 				.session(sesionDe("th"))).andExpect(status().isOk())
 				.andExpect(content().string(containsString("Sin horas en la quincena")))
 				.andExpect(content().string(containsString("Aún no se han confirmado horas ejecutadas")))
-				.andExpect(content().string(containsString("Ejecución")));
+				.andExpect(content().string(containsString("Ve a Horas ejecutadas")));
 	}
 
 	@Test
 	@DisplayName("Si las horas están en la otra quincena, el aviso apunta hacia allá")
 	void laQuincenaVaciaApuntaALaOtra() throws Exception {
-		YearMonth mes = YearMonth.now();
-		// La base de pruebas no se recrea entre corridas: una hora real (o de una
-		// prueba anterior que no llegó a limpiarse) en la quincena que debe salir
-		// vacía tumba el aviso. El test parte limpiando el rango que va a pedir.
-		horas.deleteAll(horas.findByFechaBetween(mes.atDay(1), mes.atDay(15)));
+		YearMonth mes = MES_LEJANO.plusMonths(2);
 		Colaborador deLaSegunda = persona(0);
 		hora(deLaSegunda, mes.atDay(20), TipoHoraExtra.EXTRA_DIURNA, "4.00");
 
@@ -225,6 +229,53 @@ class NivelacionPantallaTest {
 				.andExpect(content().string(containsString("pero sí las hay en la 2a quincena")));
 	}
 
+	@Test
+	@DisplayName("El formulario trae el buscador de nombre o cédula y el desplegable de área, y los dos acotan")
+	void elFiltroDeNombreCedulaYAreaAcotaLaTabla() throws Exception {
+		YearMonth mes = MES_LEJANO;
+		Colaborador deLaPrimera = persona(0);
+		Colaborador deLaSegunda = persona(1);
+		hora(deLaPrimera, mes.atDay(3), TipoHoraExtra.EXTRA_DIURNA, "4.00");
+		hora(deLaSegunda, mes.atDay(4), TipoHoraExtra.EXTRA_DIURNA, "4.00");
+
+		String pantalla = tablaDe(mes, 1);
+		assertThat(pantalla).as("los dos controles nuevos viajan en el formulario")
+				.contains("name=\"q\"")
+				.contains("name=\"area\"")
+				.contains("Nombre o cédula")
+				.contains("Todas las áreas");
+
+		String porNombre = tablaConQ(mes, deLaSegunda.getNombreCompleto());
+		assertThat(porNombre).contains(deLaSegunda.getNombreCompleto())
+				.doesNotContain(deLaPrimera.getNombreCompleto());
+
+		String porCedula = tablaConQ(mes, deLaPrimera.getDocumento());
+		assertThat(porCedula).as("la cédula busca igual que el nombre")
+				.contains(deLaPrimera.getNombreCompleto())
+				.doesNotContain(deLaSegunda.getNombreCompleto());
+
+		Long ajena = areas.findAll().stream().map(Area::getId).filter(id -> !id.equals(idArea))
+				.findFirst().orElseThrow(() -> new AssertionError("debe existir un area ademas de OPE"));
+		mvc.perform(get("/horas-extra/nivelacion").param("mes", mes.toString()).param("quincena", "1")
+				.param("area", ajena.toString()).session(sesionDe("th"))).andExpect(status().isOk())
+				.andExpect(content().string(containsString("Sin coincidencias con el filtro")))
+				.andExpect(content().string(not(containsString("Sin horas en la quincena"))))
+				.andExpect(content().string(not(containsString(deLaPrimera.getNombreCompleto()))));
+
+		MvcResult descarga = mvc.perform(get("/horas-extra/nivelacion/exportar")
+				.param("mes", mes.toString()).param("quincena", "1")
+				.param("q", deLaPrimera.getDocumento()).session(sesionDe("th")))
+				.andExpect(status().isOk()).andReturn();
+		try (XSSFWorkbook libro = new XSSFWorkbook(
+				new ByteArrayInputStream(descarga.getResponse().getContentAsByteArray()))) {
+			Sheet hoja = libro.getSheetAt(0);
+			assertThat(hoja.getRow(2).getCell(0).getStringCellValue()).isEqualTo(deLaPrimera.getNombreCompleto());
+			assertThat(hoja.getRow(3))
+					.as("la descarga lleva el mismo filtro que la pantalla")
+					.isNull();
+		}
+	}
+
 	// ------------------------------------------------------------------
 	// Utilidades
 	// ------------------------------------------------------------------
@@ -232,6 +283,12 @@ class NivelacionPantallaTest {
 	private String tablaDe(YearMonth mes, int quincena) throws Exception {
 		return mvc.perform(get("/horas-extra/nivelacion").param("mes", mes.toString())
 				.param("quincena", String.valueOf(quincena)).session(sesionDe("th"))).andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString();
+	}
+
+	private String tablaConQ(YearMonth mes, String texto) throws Exception {
+		return mvc.perform(get("/horas-extra/nivelacion").param("mes", mes.toString()).param("quincena", "1")
+				.param("q", texto).session(sesionDe("th"))).andExpect(status().isOk())
 				.andReturn().getResponse().getContentAsString();
 	}
 

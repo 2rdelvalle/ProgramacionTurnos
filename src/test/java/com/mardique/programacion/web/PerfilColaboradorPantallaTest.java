@@ -74,7 +74,7 @@ import com.mardique.programacion.service.ValorHorasService;
 @AutoConfigureMockMvc
 class PerfilColaboradorPantallaTest {
 
-	/** Día 1 del mes en curso: cae siempre dentro del acumulado y la quincena. */
+	/** Día 1 del mes en curso: cae siempre dentro de la quincena en curso. */
 	private static final LocalDate DIA = YearMonth.now().atDay(1);
 
 	@Autowired
@@ -231,19 +231,12 @@ class PerfilColaboradorPantallaTest {
 	}
 
 	@Test
-	@DisplayName("La nivelación y el acumulado llevan el botón Más detalle al perfil")
+	@DisplayName("La pantalla de horas extra lleva el botón Más detalle al perfil")
 	void elBotonDeDetalleEstaEnLasPantallasDeOrigen() throws Exception {
-		String nivelacion = mvc.perform(get("/horas-extra/nivelacion")
+		String horasExtra = mvc.perform(get("/horas-extra/nivelacion")
 				.param("mes", YearMonth.now().toString()).param("quincena", "1").session(sesionDe("th")))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-		assertThat(nivelacion).contains("Más detalle")
-				.contains("/horas-extra/perfil/" + montaje.persona().getId());
-
-		String acumulado = mvc.perform(get("/horas-extra/acumulado")
-				.param("desde", YearMonth.now().atDay(1).toString())
-				.param("hasta", YearMonth.now().atEndOfMonth().toString()).session(sesionDe("th")))
-				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-		assertThat(acumulado).contains("Más detalle")
+		assertThat(horasExtra).contains("Más detalle")
 				.contains("/horas-extra/perfil/" + montaje.persona().getId());
 	}
 

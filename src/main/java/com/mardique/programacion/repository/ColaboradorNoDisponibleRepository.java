@@ -60,4 +60,22 @@ public interface ColaboradorNoDisponibleRepository extends JpaRepository<Colabor
 			""")
 	List<ColaboradorNoDisponible> findVigentesEn(@Param("colaboradorId") Long colaboradorId,
 			@Param("instante") LocalDateTime instante);
+
+	/**
+	 * Cuántas personas distintas tienen una ausencia que solapa el tramo.
+	 *
+	 * <p>Es el número del panel de hoy: gente con vacación, permiso, licencia
+	 * o novedad que no debería aparecer en la programación de ese día. Cuenta
+	 * personas, no registros: dos novedades solapadas de la misma persona son
+	 * una ausente.
+	 */
+	@Query("""
+			select count(distinct n.colaborador.id) from ColaboradorNoDisponible n
+			where n.desde < :hasta
+			  and n.hasta > :desde
+			""")
+	long contarSolapadas(@Param("desde") LocalDateTime desde, @Param("hasta") LocalDateTime hasta);
+
+	/** Todos los registros de no-disponibilidad de una persona, del más reciente al más viejo. */
+	List<ColaboradorNoDisponible> findByColaboradorIdOrderByDesdeDesc(Long colaboradorId);
 }

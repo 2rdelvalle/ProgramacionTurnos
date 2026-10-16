@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -90,6 +91,10 @@ class HorasExtraEjecucionTest {
 
 	private static final LocalDate DIA_PASADO_8 = LocalDate.now().minusDays(10);
 
+	private static final LocalDate DIA_PASADO_9 = LocalDate.now().minusDays(11);
+
+	private static final LocalDate DIA_PASADO_10 = LocalDate.now().minusDays(12);
+
 	@Autowired
 	private MockMvc mvc;
 
@@ -160,10 +165,27 @@ class HorasExtraEjecucionTest {
 		assertThat(etiquetaCon(html, "horasEjecutadas"))
 				.as("las horas vienen prellenadas con las efectivas, las que TH aprobo")
 				.contains("value=\"8.00\"");
-		assertThat(html).as("los cuatro tipos de hora se pueden elegir")
+		assertThat(html).as("los seis tipos de hora se pueden elegir: los cuatro extra y los dos turnos")
 				.contains("value=\"EXTRA_DIURNA\"").contains("value=\"EXTRA_NOCTURNA\"")
-				.contains("value=\"EXTRA_DOMINICAL_DIURNA\"").contains("value=\"EXTRA_DOMINICAL_NOCTURNA\"");
+				.contains("value=\"EXTRA_DOMINICAL_DIURNA\"").contains("value=\"EXTRA_DOMINICAL_NOCTURNA\"")
+				.contains("value=\"TURNO_DIURNO\"").contains("value=\"TURNO_NOCTURNO\"");
 		assertThat(opcionMarcada(html, "NOTIFICADA")).as("por defecto se ve lo pendiente de confirmar").isTrue();
+	}
+
+	@Test
+	@DisplayName("La fila de Horas ejecutadas identifica el área con su nombre, no solo el código")
+	void laFilaDiceElNombreDelArea() throws Exception {
+		Colaborador gente = persona(0);
+		ProgramacionExtendido turno = programar(gente, DIA_PASADO, EstadoProgramacion.NOTIFICADA);
+
+		MvcResult pintado = mvc.perform(get("/horas-extra/ejecucion").param("dia", DIA_PASADO.toString())
+				.session(sesion())).andExpect(status().isOk()).andReturn();
+		String fila = filaDelTurno(pintado.getResponse().getContentAsString(), turno.getId());
+
+		assertThat(fila).as("la celda del colaborador trae el nombre del area legible, como en los demas listados")
+				.contains("<span>Operaciones</span>");
+		assertThat(fila).as("y conserva el codigo del area y la cedula del colaborador")
+				.contains("class=\"codigo-area\">OPE<").contains(gente.getDocumento());
 	}
 
 	@Test
@@ -324,6 +346,44 @@ class HorasExtraEjecucionTest {
 	}
 
 	@Test
+	@DisplayName("Un ingreso trae propuesto el turno según su hora: nocturno de noche, diurno de día")
+	void elIngresoProponeElTurnoSegunLaHoraDeInicio() throws Exception {
+		ProgramacionExtendido deNoche = programar(persona(0), DIA_PASADO_9, EstadoProgramacion.NOTIFICADA,
+				TipoProgramacion.INGRESO, DIA_PASADO_9.atTime(20, 0));
+		ProgramacionExtendido deDia = programar(persona(1), DIA_PASADO_9, EstadoProgramacion.NOTIFICADA,
+				TipoProgramacion.INGRESO, DIA_PASADO_9.atTime(8, 0));
+
+		MvcResult pintado = mvc.perform(get("/horas-extra/ejecucion").param("dia", DIA_PASADO_9.toString())
+				.session(sesion())).andExpect(status().isOk()).andReturn();
+		String html = pintado.getResponse().getContentAsString();
+
+		String filaNoche = filaDelTurno(html, deNoche.getId());
+		assertThat(opcionMarcada(filaNoche, "TURNO_NOCTURNO")).as("al empezar a las 20:00 el turno es nocturno")
+				.isTrue();
+		assertThat(opcionMarcada(filaNoche, "TURNO_DIURNO")).as("y no diurno").isFalse();
+
+		String filaDia = filaDelTurno(html, deDia.getId());
+		assertThat(opcionMarcada(filaDia, "TURNO_DIURNO")).as("al empezar a las 8:00 el turno es diurno")
+				.isTrue();
+		assertThat(opcionMarcada(filaDia, "TURNO_NOCTURNO")).as("y no nocturno").isFalse();
+	}
+
+	@Test
+	@DisplayName("El turno propuesto se confirma y queda guardado como ese turno, no como hora extra")
+	void elTurnoPropuestoSeConfirmaYSeGuarda() throws Exception {
+		ProgramacionExtendido deNoche = programar(persona(2), DIA_PASADO_10, EstadoProgramacion.NOTIFICADA,
+				TipoProgramacion.INGRESO, DIA_PASADO_10.atTime(21, 0));
+
+		confirmar(deNoche.getId(), "8.00", TipoHoraExtra.TURNO_NOCTURNO, sesion())
+				.andExpect(status().is3xxRedirection())
+				.andExpect(flash().attribute("mensaje", containsString("confirmadas")));
+
+		assertThat(horas.findByProgramacionId(deNoche.getId()).orElseThrow().getTipoHora())
+				.as("el turno es lo que se guarda, para que la nomina no lo cuente como recargo")
+				.isEqualTo(TipoHoraExtra.TURNO_NOCTURNO);
+	}
+
+	@Test
 	@DisplayName("Sin rol que registre horas, la pantalla ni se abre")
 	void laPantallaSeLeVedaSinRol() throws Exception {
 		crearUsuarioSinRolDeRegistro();
@@ -368,14 +428,24 @@ class HorasExtraEjecucionTest {
 	// Utilidades
 	// ------------------------------------------------------------------
 
-	/** Una programacion sembrada directamente, con el estado que la prueba pida. */
+	/** Una programacion extendida sembrada directamente, de 18:00 a 02:00. */
 	private ProgramacionExtendido programar(Colaborador persona, LocalDate dia, EstadoProgramacion estado) {
+		return programar(persona, dia, estado, TipoProgramacion.EXTENDIDO, dia.atTime(18, 0));
+	}
+
+	/**
+	 * Una programacion sembrada con el tipo y la hora de inicio que la prueba
+	 * pida; termina ocho horas despues. El tipo importa porque un {@code INGRESO}
+	 * propone turno en la pantalla y los demas proponen hora extra.
+	 */
+	private ProgramacionExtendido programar(Colaborador persona, LocalDate dia, EstadoProgramacion estado,
+			TipoProgramacion tipo, LocalDateTime inicio) {
 		ProgramacionExtendido turno = new ProgramacionExtendido();
 		turno.setColaborador(persona);
 		turno.setArea(areas.findById(persona.getArea().getId()).orElseThrow());
-		turno.setTipo(TipoProgramacion.EXTENDIDO);
-		turno.setInicioProgramado(dia.atTime(18, 0));
-		turno.setFinProgramado(dia.plusDays(1).atTime(2, 0));
+		turno.setTipo(tipo);
+		turno.setInicioProgramado(inicio);
+		turno.setFinProgramado(inicio.plusHours(8));
 		turno.setHorasProgramadas(new BigDecimal("8.00"));
 		turno.setMotivo("Turno sembrado por HorasExtraEjecucionTest");
 		turno.setEstado(estado);
@@ -462,6 +532,15 @@ class HorasExtraEjecucionTest {
 		MvcResult resultado = mvc.perform(formLogin().user(usuario).password("basico"))
 				.andExpect(authenticated().withUsername(usuario)).andReturn();
 		return (MockHttpSession) resultado.getRequest().getSession(false);
+	}
+
+	/** La fila completa de una programacion, localizada por su id en el formulario. */
+	private static String filaDelTurno(String html, Long programacionId) {
+		int posicion = html.indexOf("name=\"programacionId\" value=\"" + programacionId + "\"");
+		assertThat(posicion).as("la programacion %d debe estar en la lista", programacionId).isGreaterThan(-1);
+		int inicio = html.lastIndexOf("<tr", posicion);
+		int fin = html.indexOf("</tr>", posicion);
+		return html.substring(inicio, fin + 5);
 	}
 
 	/** ¿La opcion con ese valor quedo marcada como seleccionada? */
