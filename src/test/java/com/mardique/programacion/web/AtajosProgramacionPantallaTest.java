@@ -264,52 +264,20 @@ class AtajosProgramacionPantallaTest {
 	// 3. Cola del mismo día
 	// ------------------------------------------------------------------
 
-	@Test
-	@DisplayName("Extender agrega la cola del mismo día hasta la hora pedida, en borrador")
-	void extenderAgregaLaColaDelMismoDiaEnBorrador() throws Exception {
-		MockHttpSession sesion = iniciarSesion("operaciones");
-		Colaborador persona = personaDe("OPE");
-		ProgramacionExtendido original = programar(persona, LocalDate.of(2041, 6, 1),
-				EstadoProgramacion.APROBADA);
-
-		mvc.perform(post("/programaciones/{id}/extender", original.getId()).param("hasta", "06:00")
-				.with(csrf()).session(sesion))
-				.andExpect(status().is3xxRedirection())
-				.andExpect(flash().attribute("mensaje", containsString("Cola creada hasta las 06:00")));
-
-		ProgramacionExtendido extension = buscarEn(persona, LocalDate.of(2041, 6, 2));
-		assertThat(extension.getEstado())
-				.as("nace en borrador, lista para revisar y enviar").isEqualTo(EstadoProgramacion.BORRADOR);
-		assertThat(extension.getInicioEfectivo())
-				.as("la cola arranca donde terminó la propuesta original")
-				.isEqualTo(LocalDate.of(2041, 6, 2).atTime(2, 0));
-		assertThat(extension.getFinEfectivo())
-				.as("y termina en la hora que se pidió, el mismo día")
-				.isEqualTo(LocalDate.of(2041, 6, 2).atTime(6, 0));
-		assertThat(extension.getMotivo()).as("la huella de la fecha original queda escrita")
-				.contains("Extensión automática del turno del " + LocalDate.of(2041, 6, 1));
-	}
-
-	@Test
-	@DisplayName("Agregar la cola dos veces choca con la recién creada y lo dice en el aviso")
-	void agregarLaColaDosVecesChocaConLaRecienCreada() throws Exception {
-		MockHttpSession sesion = iniciarSesion("operaciones");
-		Colaborador persona = personaDe("OPE");
-		ProgramacionExtendido original = programar(persona, LocalDate.of(2041, 6, 10),
-				EstadoProgramacion.APROBADA);
-
-		mvc.perform(post("/programaciones/{id}/extender", original.getId()).param("hasta", "06:00")
-				.with(csrf()).session(sesion))
-				.andExpect(status().is3xxRedirection())
-				.andExpect(flash().attribute("mensaje", containsString("Cola creada hasta las 06:00")));
-		buscarEn(persona, LocalDate.of(2041, 6, 11));
-
-		mvc.perform(post("/programaciones/{id}/extender", original.getId()).param("hasta", "06:00")
-				.with(csrf()).session(sesion))
-				.andExpect(status().is3xxRedirection())
-				.andExpect(flash().attribute("error",
-						containsString("ya tiene una programación que empieza el " + LocalDate.of(2041, 6, 11))));
-	}
+    @Test
+    @DisplayName("Preparar, cancelar y volver a extender no persiste propuestas")
+    void prepararYCancelarExtensionNoGuarda() throws Exception {
+        MockHttpSession sesion=iniciarSesion("operaciones");
+        var original=programar(personaDe("OPE"),LocalDate.of(2041,6,1),EstadoProgramacion.APROBADA);
+        long antes=programaciones.count();
+        for(int intento=0;intento<2;intento++) {
+            mvc.perform(post("/programaciones/{id}/extender",original.getId()).param("hasta","06:00")
+                .with(csrf()).session(sesion)).andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.view().name("programacion-form"));
+            assertThat(programaciones.count()).isEqualTo(antes);
+            mvc.perform(get("/programaciones").session(sesion)).andExpect(status().isOk());
+        }
+    }
 
 	@Test
 	@DisplayName("Agregar cola a algo que todavía no está decidido se rechaza con el motivo")
@@ -334,9 +302,8 @@ class AtajosProgramacionPantallaTest {
 
 		String paraQuienPropone = listadoDe(LocalDate.of(2041, 6, 25), iniciarSesion("operaciones"));
 		assertThat(paraQuienPropone)
-				.as("para quien propone, la fila lleva el form de cola con su reloj").contains(enlace)
-				.contains("name=\"hasta\"");
-		assertThat(listadoDe(LocalDate.of(2041, 6, 25), iniciarSesion("th")))
+				.as("para quien propone, la fila lleva el form de cola con su reloj").doesNotContain(enlace);
+		assertThat(listadoDe(LocalDate.of(2041, 6, 25), iniciarSesion("talentohumano")))
 				.as("TH decide, no propone: el form no se pinta").doesNotContain(enlace);
 	}
 
@@ -352,7 +319,7 @@ class AtajosProgramacionPantallaTest {
 
 		assertThat(html).as("los chips con su script y su enlace de gestión en pestaña nueva")
 				.contains("chips-horas.js").contains("chip-hora")
-				.contains("<a class=\"chip-hora chip-hora--mas\" href=\"/turnos\" target=\"_blank\"");
+				 .doesNotContain("<a class=\"chip-hora chip-hora--mas\" href=\"/turnos\" target=\"_blank\"");
 	}
 
 	@Test
@@ -362,7 +329,7 @@ class AtajosProgramacionPantallaTest {
 				EstadoProgramacion.APROBADA);
 
 		String html = mvc.perform(get("/programaciones/{id}/ajustar", propuesta.getId())
-				.session(iniciarSesion("th"))).andExpect(status().isOk()).andReturn().getResponse()
+				.session(iniciarSesion("talentohumano"))).andExpect(status().isOk()).andReturn().getResponse()
 				.getContentAsString(StandardCharsets.UTF_8);
 
 		assertThat(html).contains("chips-horas.js").contains("chip-hora");
@@ -401,7 +368,7 @@ class AtajosProgramacionPantallaTest {
 		mvc.perform(get("/programaciones/nueva").queryParam("tipoOperacionId", "999999999")
 				.session(sesion)).andExpect(status().is3xxRedirection())
 				.andExpect(redirectedUrl("/programaciones/nueva"))
-				.andExpect(flash().attribute("error", "La operación elegida ya no existe."));
+				.andExpect(flash().attribute("error", "La operación elegida ya no existe o está inactiva."));
 	}
 
 	// ------------------------------------------------------------------
@@ -424,8 +391,8 @@ class AtajosProgramacionPantallaTest {
 				.param("extendidos[0].motivo", "Cierre de fin de semana").param("enviar", "true"))
 				.andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/programaciones"))
 				.andExpect(flash().attribute("mensaje",
-						containsString("Propuesta guardada como borrador.")))
-				.andExpect(flash().attribute("mensaje", containsString("Enviadas a revisión 1 propuesta.")));
+						containsString("1 bloque(s)")))
+				.andExpect(flash().attribute("mensaje", containsString("a revisión con 1 colaboradores")));
 
 		ProgramacionExtendido creada = programaciones.findAll().stream()
 				.filter(p -> p.getColaborador().getId().equals(persona.getId())

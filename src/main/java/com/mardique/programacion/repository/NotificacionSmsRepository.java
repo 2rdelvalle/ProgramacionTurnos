@@ -13,6 +13,16 @@ import com.mardique.programacion.domain.EstadoSms;
 import com.mardique.programacion.domain.NotificacionSms;
 
 public interface NotificacionSmsRepository extends JpaRepository<NotificacionSms, Long> {
+    @org.springframework.data.jpa.repository.Query("""
+        select n.id from NotificacionSms n where n.envioWhatsapp = :whatsapp and n.envioAndroid = false
+        and n.estado in (PENDIENTE, FALLIDO) and n.intentos < :max
+        and (:whatsapp = true or n.createdAt < :limite) order by n.id
+        """)
+    List<Long> pendientesDeEnvio(boolean whatsapp, LocalDateTime limite, int max, Pageable pagina);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select n from NotificacionSms n where n.id = :id")
+    java.util.Optional<NotificacionSms> bloquearEnvio(Long id);
 
 	/**
 	 * SMS pendientes de reintento. La toma el proceso programado con
@@ -32,7 +42,19 @@ public interface NotificacionSmsRepository extends JpaRepository<NotificacionSms
 	@EntityGraph(attributePaths = { "colaborador", "programacion" })
 	Page<NotificacionSms> findAllByOrderByCreatedAtDesc(Pageable pageable);
 
-	long countByEstado(EstadoSms estado);
+	List<NotificacionSms> findTop1ByCelularDestinoAndIdGreaterThanEqualAndEstadoInAndIntentosLessThanOrderByCreatedAtAsc(
+            String celular, long desde, Collection<EstadoSms> estados, int intentos);
+
+    @org.springframework.data.jpa.repository.Query("select coalesce(max(n.id), 0) + 1 from NotificacionSms n")
+    long siguienteIdParaDemo();
+
+    List<NotificacionSms> findFirstByEnvioAndroidTrueAndEstadoInAndIntentosLessThanOrderByIdAsc(
+            Collection<EstadoSms> estados, int intentos);
+
+    List<NotificacionSms> findFirstByEnvioWhatsappTrueAndEstadoInAndIntentosLessThanOrderByIdAsc(
+            Collection<EstadoSms> estados, int intentos);
+
+    long countByEstado(EstadoSms estado);
 
 	List<NotificacionSms> findByProgramacionIdOrderByCreatedAtAsc(Long programacionId);
 

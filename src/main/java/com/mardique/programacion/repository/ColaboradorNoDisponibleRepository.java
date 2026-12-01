@@ -47,6 +47,7 @@ public interface ColaboradorNoDisponibleRepository extends JpaRepository<Colabor
 			  and n.desde < :hasta
 			  and n.hasta > :desde
 			""")
+	@org.springframework.data.jpa.repository.EntityGraph(attributePaths={"novedad","colaborador"})
 	List<ColaboradorNoDisponible> findSolapadosDe(@Param("colaboradorIds") Collection<Long> colaboradorIds,
 			@Param("desde") LocalDateTime desde, @Param("hasta") LocalDateTime hasta);
 

@@ -72,6 +72,20 @@ public class OperacionCatalogoService {
 
 	@PreAuthorize("hasAnyRole('COORD_OPERACIONES','TALENTO_HUMANO','ADMIN')")
 	@Transactional(readOnly = true)
+	public java.util.Map<Long,List<TipoOperacionHabilitacion>> requisitosDe(java.util.Collection<Long> ids) {
+		java.util.Map<Long,List<TipoOperacionHabilitacion>> resultado = new java.util.LinkedHashMap<>();
+		ids.forEach(id -> resultado.put(id, new java.util.ArrayList<>()));
+		if (!ids.isEmpty()) {
+			for (var requisito : requisitos.findByTipoOperacionIdIn(ids)) {
+				resultado.get(requisito.getTipoOperacion().getId()).add(requisito);
+			}
+		}
+		resultado.values().forEach(lista -> lista.sort(java.util.Comparator.comparing(r -> r.getHabilitacion().getNombre())));
+		return resultado;
+	}
+
+	@PreAuthorize("hasAnyRole('COORD_OPERACIONES','TALENTO_HUMANO','ADMIN')")
+	@Transactional(readOnly = true)
 	public List<Maquinaria> maquinarias() {
 		return maquinarias.findAllByOrderByIdentificadorAsc();
 	}
@@ -142,7 +156,7 @@ public class OperacionCatalogoService {
 	@Transactional
 	public void agregarRequisito(Long operacionId, Long habilitacionId) {
 		if (requisitos.existsByIdTipoOperacionIdAndIdHabilitacionId(operacionId, habilitacionId)) {
-			return;
+			throw new IllegalStateException("Esta aptitud ya está asignada a la operación.");
 		}
 		TipoOperacion operacion = operaciones.findById(operacionId)
 				.orElseThrow(() -> new IllegalArgumentException("La operación no existe."));

@@ -293,7 +293,7 @@
 		.op-cat .etiqueta::before { content: none; display: none; animation: none; }
 		.op-cat .etiqueta--gris { background: #eceff3; color: var(--a-tenue); }
 		.op-cat .etiqueta--ok { background: var(--ok-100); color: var(--ok-700); }
-		.op-cat .etiqueta--alerta { background: #fdf0d9; color: #9a5a0a; }
+		.op-cat .etiqueta--alerta { background: #e8eef5; color: #9a5a0a; }
 		.op-cat .etiqueta--error { background: #fdecec; color: #b42318; }
 		.op-cat .etiqueta--chico { padding: .1875rem .5rem; font-size: .625rem; }
 
@@ -410,8 +410,8 @@
 		.op-cat .tarjeta__titulo-grupo { flex: 1 1 16rem; }
 		.op-cat .tarjeta__cabecera > .etiqueta { align-self: center; }
 		.op-cat .sec-icono--cian { background: var(--a-circulo); box-shadow: 0 3px 10px rgba(25, 71, 121, .25); }
-		.op-cat .tarjeta--alta { border-color: #f1d8b2; border-top: 1px solid #f1d8b2; }
-		.op-cat .tarjeta--alta .tarjeta__cabecera { background: #fdf8f0; border-bottom-color: #f1d8b2; }
+		.op-cat .tarjeta--alta { border-color: #dce5ef; border-top: 1px solid #dce5ef; }
+		.op-cat .tarjeta--alta .tarjeta__cabecera { background: #f3f6fa; border-bottom-color: #dce5ef; }
 		.op-cat .tarjeta__cuerpo { padding: 1.5rem; }
 		.op-cat .tarjeta__titulo-grupo p a { color: var(--a-azul); font-weight: 700; }
 
@@ -507,7 +507,7 @@
 		}
 		.op-cat .turno-horario .flecha { padding: 0 .375rem; color: var(--a-tenue); }
 		.op-cat .tabla td .etiqueta--info { margin-left: .375rem; }
-		.op-cat .tabla tr.fila-editando td { background: #fdf8f0; }
+		.op-cat .tabla tr.fila-editando td { background: #f3f6fa; }
 		.op-cat .bandera-editando {
 			display: inline-block;
 			margin-left: .5rem;
@@ -728,9 +728,9 @@
 					</td>
 					<td data-label="Horario">
 						<span class="turno-horario">
-							<span th:text="${turno.horaInicio}">07:00</span>
+							<span th:text="${#temporals.format(turno.horaInicio, 'hh:mm a')}">07:00 AM</span>
 							<span class="flecha">→</span>
-							<span th:text="${turno.horaFin}">15:00</span>
+							<span th:text="${#temporals.format(turno.horaFin, 'hh:mm a')}">03:00 PM</span>
 						</span>
 						<span class="etiqueta etiqueta--info" th:if="${turno.horaFinLunesMartes}"
 							  th:title="|Los lunes y martes este turno termina a las ${turno.horaFinLunesMartes}|"
@@ -793,7 +793,7 @@
 							<span class="tabla__principal" th:text="${horario.etiqueta}">Ingreso 3:40 pm</span>
 						</td>
 						<td data-label="Hora">
-							<span class="turno-horario" th:text="${horario.hora}">15:40</span>
+							<span class="turno-horario" th:text="${#temporals.format(horario.hora, 'hh:mm a')}">03:40 PM</span>
 						</td>
 						<td class="tabla__acciones" data-label="Acción">
 							<form th:action="@{/turnos/horarios/{id}/eliminar(id=${horario.id})}" method="post"

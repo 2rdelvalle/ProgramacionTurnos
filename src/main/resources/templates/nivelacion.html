@@ -330,7 +330,7 @@
 		}
 		.niv .etiqueta::before { content: none; display: none; animation: none; }
 		.niv .etiqueta--ok { background: #e3f2ea; color: var(--a-verde); }
-		.niv .etiqueta--alerta { background: #fdf0d9; color: var(--a-ambar); }
+		.niv .etiqueta--alerta { background: #e8eef5; color: var(--a-ambar); }
 		.niv .etiqueta--error { background: #fdeaea; color: var(--a-rojo); }
 
 		/* ---- Tabla ---- */
@@ -485,12 +485,12 @@
 			</div>
 			<div class="campo">
 				<label class="campo__etiqueta" for="filtro-q">Colaborador</label>
-				<input id="filtro-q" type="search" name="q" th:value="${busqueda}"
+				<input maxlength="160" id="filtro-q" type="search" name="q" th:value="${busqueda}"
 					   placeholder="Nombre o cédula…" autocomplete="off">
 			</div>
 			<div class="campo">
 				<label class="campo__etiqueta" for="filtro-mes">Mes</label>
-				<input id="filtro-mes" type="month" name="mes" th:value="${panel.periodo}">
+				<input id="filtro-mes" type="month" name="mes" data-filtro-dia th:value="${panel.periodo}">
 			</div>
 			<div class="filtros__fin">
 				<button type="submit" class="boton">
@@ -577,7 +577,7 @@
 					<td>
 						<i class="fas fa-chart-column vacio-icono" aria-hidden="true"></i>
 						<strong>Sin datos para graficar</strong>
-						<span>No hay horas extra ejecutadas en el mes con los filtros elegidos.</span>
+						<span>No hay horas extra ejecutadas en el mes con los filtros elegidos. Aprobar o notificar un turno no registra horas reales: deben confirmarse en Horas ejecutadas antes del cierre.</span>
 					</td>
 				</tr>
 				</tbody>
@@ -647,7 +647,7 @@
 					<td colspan="6">
 						<i class="fas fa-chart-column vacio-icono" aria-hidden="true"></i>
 						<strong>Sin colaboradores para mostrar</strong>
-						<span>No hay horas extra ejecutadas en el mes con los filtros elegidos.</span>
+						<span>No hay horas extra ejecutadas en el mes con los filtros elegidos. Aprobar o notificar un turno no registra horas reales: deben confirmarse en Horas ejecutadas antes del cierre.</span>
 					</td>
 				</tr>
 				</tbody>

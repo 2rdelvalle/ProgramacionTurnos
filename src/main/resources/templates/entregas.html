@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" th:replace="~{fragments/layout :: pagina('Recepción de alimentos', 'entregas', ~{::contenido})}">
+<body>
+<main th:fragment="contenido" class="entrega-pagina">
+<header class="gestion-hero"><span class="gestion-icono"><i class="fas fa-utensils" aria-hidden="true"></i></span><div><span class="gestion-eyebrow">PROGRAMACIÓN DE TURNOS</span><h1>Recepción de alimentos</h1><p>Seleccione la lista del día y registre quién recibió las meriendas o cenas.</p></div></header>
+<div class="alerta alerta--error" th:if="${error}" th:text="${error}">
+</div>
+<div class="alerta" th:if="${mensaje}" th:text="${mensaje}">
+</div>
+<form method="get" class="filtros">
+<label class="campo">Día <input type="date" name="dia" th:value="${dia}" required>
+</label>
+<button class="boton">Consultar</button>
+<a class="boton boton--fantasma" href="?">Hoy</a>
+</form>
+<section class="gestion-selector"><h2><i class="fas fa-utensils" aria-hidden="true"></i> Meriendas y cenas</h2><form method="get" class="filtros"><input type="hidden" name="dia" th:value="${dia}"><label class="campo">Lista de alimentación<select name="lista" required><option value="">Seleccione una lista</option><option th:each="op : ${listas}" th:value="${op.id}" th:selected="${listaSeleccionada != null and op.id == listaSeleccionada.id}" th:text="${op.tipo + ' · Lista ' + op.id + ' · ' + (op.estado_entrega == 'RECIBIDA' ? 'Recibido completo' : (op.estado_entrega == 'CON_NOVEDAD' ? 'Recibido con novedad' : 'Pendiente'))}"></option></select></label><button class="boton boton--primario">Ver recepción</button></form><p class="tenue" th:if="${#lists.isEmpty(listas)}">No hay listas de alimentación guardadas para este día.</p></section>
+<div class="catalogos-grid">
+<section class="tarjeta" th:if="${listaSeleccionada != null}" th:with="l=${listaSeleccionada}">
+<div class="tarjeta__cuerpo">
+<h3 th:text="${l.tipo + ' · Lista ' + l.id}">
+</h3>
+<p>Estado: <strong class="etiqueta" th:text="${l.estado_entrega == 'RECIBIDA' ? 'Recibido completo' : (l.estado_entrega == 'CON_NOVEDAD' ? 'Recibido con novedad' : 'Pendiente de recepción')}">
+</strong>
+</p>
+<p>Responsable: <span th:text="${l.responsable ?: 'Por asignar'}">
+</span>
+</p>
+<p th:text="${l.observacion_recepcion}">
+</p>
+<form th:unless="${l.estado_entrega == 'RECIBIDA' or l.estado_entrega == 'CON_NOVEDAD'}" th:action="@{/entregas/alimentacion/{id}(id=${l.id})}" method="post">
+<input type="hidden" name="dia" th:value="${dia}">
+<label class="campo">Responsable de recibir <select name="responsable" required>
+<option value="">Seleccione una persona de esta lista</option>
+<option th:each="p : ${responsables}" th:value="${p.id}" th:selected="${p.id == l.responsable_id}" th:text="${p.nombre}">
+</option>
+</select>
+</label>
+<label class="campo">Actualizar estado <select name="estado">
+<option value="RECIBIDA">Sí, recibido completo</option><option value="CON_NOVEDAD">No, recibido con novedad</option>
+</select>
+</label>
+<label class="campo">Motivo / comentario <textarea name="motivo" required minlength="5" maxlength="500" rows="2" placeholder="Explique el motivo (5 a 500 caracteres)">
+</textarea>
+</label>
+<button class="boton">Registrar entrega</button>
+</form>
+</div>
+</section>
+</div>
+<section class="tarjeta gestion-registros"><header class="tarjeta__cabecera"><span class="gestion-icono"><i class="fas fa-clipboard-check"></i></span><div><h2>Historial · Resumen de recepción del día</h2><p th:text="${#temporals.format(dia,'dd/MM/yyyy') + ' · ' + #lists.size(resumen) + ' recepciones: ' + (#lists.size(resumen) - conNovedad) + ' completas y ' + conNovedad + ' con novedad'}"></p></div><a class="boton boton--contorno" style="margin-left:auto" th:href="@{/entregas/historial}"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i> Historial</a></header><div class="tarjeta__cuerpo"><p th:if="${#lists.isEmpty(resumen)}">Todavía no se han confirmado recepciones en este día.</p><article class="resumen-recepcion" th:each="r : ${resumen}"><strong th:text="${r.descripcion == 'MERIENDA' ? 'Merienda' : 'Cena'}"></strong><p><span th:text="${r.responsable}"></span> registró <strong th:text="${r.resultado == 'CON_NOVEDAD' ? 'recepción con novedad' : 'recepción completa'}"></strong> a las <span th:text="${#dates.format(r.recibido_en,'dd/MM/yyyy hh:mm a')}"></span>.</p><p th:text="${r.motivo}"></p><small th:text="${'Confirmación registrada por ' + r.registrado_por}"></small></article></div></section></main>
+</body>
+</html>

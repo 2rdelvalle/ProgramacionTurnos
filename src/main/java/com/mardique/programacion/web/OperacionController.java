@@ -28,8 +28,7 @@ public class OperacionController {
 	@GetMapping("/operaciones")
 	public String pantalla(Model modelo) {
 		var operaciones = catalogo.operaciones();
-		Map<Long, List<TipoOperacionHabilitacion>> requisitos = new LinkedHashMap<>();
-		operaciones.forEach(operacion -> requisitos.put(operacion.getId(), catalogo.requisitos(operacion.getId())));
+		var requisitos = catalogo.requisitosDe(operaciones.stream().map(com.mardique.programacion.domain.TipoOperacion::getId).toList());
 		modelo.addAttribute("operaciones", operaciones);
 		modelo.addAttribute("requisitos", requisitos);
 		modelo.addAttribute("habilitaciones", catalogo.habilitaciones());

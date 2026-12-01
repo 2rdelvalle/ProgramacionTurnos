@@ -20,8 +20,7 @@ import lombok.RequiredArgsConstructor;
  * para que nadie llegue a guardarse con un choque que la lista ya le mostraba.
  * La frase del error es idéntica a la de siempre.
  *
- * <p>En emergencia la regla no aplica: saltar el bloqueo de horario y ausencia
- * es justamente para qué existe la emergencia.
+ * <p>Una emergencia conserva la excepción de ausencia. Un horario ocupado sigue bloqueado.
  */
 @Component
 @Order(2)
@@ -32,12 +31,15 @@ public class ValidarSolapamientoRule implements ReglaAsignacionTurno {
 
 	@Override
 	public Map<String, String> validar(PropuestaNueva propuesta) {
-		if (propuesta.esEmergencia() || propuesta.colaboradorId() == null || propuesta.inicio() == null
+		if (propuesta.colaboradorId() == null || propuesta.inicio() == null
 				|| propuesta.fin() == null || !propuesta.fin().isAfter(propuesta.inicio())) {
 			return Map.of();
 		}
 		List<String> bloqueos = candidatos.motivosDeBloqueo(propuesta.areaId(), propuesta.colaboradorId(),
 				propuesta.inicio(), propuesta.fin(), propuesta.fecha());
+		if (propuesta.esEmergencia()) {
+			bloqueos = bloqueos.stream().filter(CandidatoProgramacionService.CHOQUE_DE_HORARIO::equals).toList();
+		}
 		if (bloqueos.isEmpty()) {
 			return Map.of();
 		}

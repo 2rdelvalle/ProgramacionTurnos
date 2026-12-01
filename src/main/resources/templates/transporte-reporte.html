@@ -36,7 +36,7 @@
 			--fondo: #f4f7f9;
 		}
 
-		@page { size: A4 landscape; margin: 10mm; }
+		@page { size: A4 portrait; margin: 0; }
 		* { box-sizing: border-box; }
 		body {
 			margin: 0;
@@ -199,17 +199,27 @@
 		}
 
 		@media print {
-			body { background: #fff; }
+			body { background: #fff; padding: 10mm; }
 			.toolbar { display: none; }
 			.reporte { margin: 0 0 12mm; border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
-			.reporte + .reporte { page-break-after: always; }
+			.reporte { break-inside: avoid; }
 			.encabezado, th, tbody tr:nth-child(even), .pie {
 				-webkit-print-color-adjust: exact;
 				print-color-adjust: exact;
 			}
 			tr { break-inside: avoid; }
 		}
-	</style>
+	
+        .reporte {border-radius:0;box-shadow:none;margin-bottom:1.5rem;}
+        .encabezado {background:#c4e6ef;color:#a51d20;font-size:1rem;padding:.3rem;text-transform:uppercase;}
+        th,td {border:1px solid #333;padding:.3rem .5rem;font-size:.85rem;}
+        th {background:#c4e6ef;color:#263a4b;}
+        .pie {background:white;border:1px solid #333;padding:.3rem;}
+        .reporte:nth-of-type(even) .encabezado,.reporte:nth-of-type(even) th {background:#d2e9d6;}
+        @media print {.reporte {margin-bottom:8mm;} table{min-width:0;} th,td{font-size:10pt;} }
+    </style>
+<link rel="icon" type="image/png" th:href="@{/images/Icon180.png(v=20261123d)}">
+	<th:block th:replace="~{fragments/navegacion :: cabecera}"></th:block>
 </head>
 <body>
 
@@ -230,17 +240,17 @@
 
 <section class="reporte" th:each="viaje : ${salidas}">
 	<div class="encabezado"
-		 th:text="${(viaje.tipo.name() == 'INGRESO' ? 'INGRESO ' : 'SALIDA ') + #temporals.format(viaje.salida, 'hh:mm a') + ' DEL ' + #temporals.format(dia, 'dd') + ' DE ' + #temporals.format(dia, 'MMMM') + ' DE ' + #temporals.format(dia, 'yyyy')}">
+		 th:text="${(viaje.tipo.name() == 'INGRESO' ? 'INGRESO A LAS ' : 'SALIDA A LAS ') + #temporals.format(viaje.salida, 'hh:mm a') + ' DEL ' + #temporals.format(dia, 'dd') + ' DE ' + #temporals.format(dia, 'MMMM') + ' DE ' + #temporals.format(dia, 'yyyy')}">
 		SALIDA 07:00 PM DEL 01 DE OCTUBRE DE 2026
 	</div>
 	<table>
 		<thead>
 		<tr>
-			<th class="numero">#</th>
+			<th class="numero">ITEM</th>
 			<th>Nombres</th>
-			<th class="vivienda">Lugar de vivienda</th>
-			<th>Recogida - destino</th>
-			<th class="contacto">Contacto</th>
+			<th class="vivienda">Recogida - destino</th>
+			
+			<th class="contacto" th:if="${viaje.tipo.name() == 'INGRESO'}">Contacto</th>
 		</tr>
 		</thead>
 		<tbody>
@@ -252,14 +262,12 @@
 				coge de camino. Antes el reporte no lo traía y había que ir a
 				consultar el perfil por separado.
 			-->
-			<td class="vivienda" th:text="${pasajero.colaborador.lugarResidencia != null and !#strings.isEmpty(pasajero.colaborador.lugarResidencia) ? pasajero.colaborador.lugarResidencia + (pasajero.colaborador.ubicacionResidencia != null and !#strings.isEmpty(pasajero.colaborador.ubicacionResidencia) ? ' · ' + pasajero.colaborador.ubicacionResidencia : '') : 'Sin registro'}">
-				Barrio Los Calamares
-			</td>
-			<td th:text="${viaje.destino.nombre + (viaje.destino.zona != null ? ' · ' + viaje.destino.zona : '')}">LOS CALAMARES</td>
-			<td class="contacto" th:text="${pasajero.colaborador.celular ?: 'Sin contacto'}">300 5496196</td>
+			<td class="vivienda" th:text="${pasajero.colaborador.puntoResidencia}">Residencia</td>
+			
+			<td class="contacto" th:if="${viaje.tipo.name() == 'INGRESO'}" th:text="${pasajero.colaborador.celular ?: 'Sin contacto'}">300 5496196</td>
 		</tr>
 		<tr th:if="${#lists.isEmpty(pasajeros[viaje.id])}">
-			<td colspan="5" class="vacia">No hay pasajeros asignados.</td>
+			<td th:colspan="${viaje.tipo.name() == 'INGRESO' ? 4 : 3}" class="vacia">No hay pasajeros asignados.</td>
 		</tr>
 		</tbody>
 	</table>
@@ -273,5 +281,6 @@
 	No hay salidas asignadas para este día.
 </p>
 
+<span id="vista-lista" hidden></span>
 </body>
 </html>

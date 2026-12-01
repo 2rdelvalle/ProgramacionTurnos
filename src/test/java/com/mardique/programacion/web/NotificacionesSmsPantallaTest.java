@@ -139,7 +139,7 @@ class NotificacionesSmsPantallaTest {
 		notificaciones.save(fallido);
 
 		mvc.perform(post("/notificaciones/sms/" + fallido.getId() + "/reintentar").with(csrf())
-				.session(sesionDe("th"))).andExpect(status().is3xxRedirection())
+				.session(sesionDe("talentohumano"))).andExpect(status().is3xxRedirection())
 				.andExpect(redirectedUrl("/notificaciones/sms"))
 				.andExpect(flash().attribute("mensaje", containsString("reintentado")));
 
@@ -155,7 +155,7 @@ class NotificacionesSmsPantallaTest {
 		NotificacionSms pendiente = sms.crearAsignacion(montaje.programacion());
 
 		mvc.perform(post("/notificaciones/sms/" + pendiente.getId() + "/reintentar").with(csrf())
-				.session(sesionDe("th"))).andExpect(status().is3xxRedirection())
+				.session(sesionDe("talentohumano"))).andExpect(status().is3xxRedirection())
 				.andExpect(redirectedUrl("/notificaciones/sms"))
 				.andExpect(flash().attribute("error", containsString("Solo se reintantan")));
 
@@ -181,7 +181,7 @@ class NotificacionesSmsPantallaTest {
 		real.setEnviadoAt(LocalDateTime.now());
 		notificaciones.save(real);
 
-		String bandeja = mvc.perform(get("/notificaciones/sms").session(sesionDe("th")))
+		String bandeja = mvc.perform(get("/notificaciones/sms").session(sesionDe("talentohumano")))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
 		assertThat(bandeja)
@@ -212,7 +212,7 @@ class NotificacionesSmsPantallaTest {
 		colaboradores.save(montaje.colaborador());
 
 		mvc.perform(post("/horas-extra/perfil/" + montaje.colaborador().getId() + "/notificar").with(csrf())
-				.session(sesionDe("th")).param("programacionId", montaje.programacion().getId().toString()))
+				.session(sesionDe("talentohumano")).param("programacionId", montaje.programacion().getId().toString()))
 				.andExpect(status().is3xxRedirection())
 				.andExpect(redirectedUrl("/horas-extra/perfil/" + montaje.colaborador().getId()))
 				.andExpect(flash().attribute("error", containsString("Celular invalido")));
@@ -227,7 +227,7 @@ class NotificacionesSmsPantallaTest {
 		colaboradores.save(montaje.colaborador());
 
 		mvc.perform(post("/programaciones/" + montaje.programacion().getId() + "/notificar").with(csrf())
-				.session(sesionDe("th"))).andExpect(status().is3xxRedirection())
+				.session(sesionDe("talentohumano"))).andExpect(status().is3xxRedirection())
 				.andExpect(redirectedUrl("/programaciones/revision"))
 				.andExpect(flash().attribute("error", containsString("Corrija el celular")));
 
@@ -241,7 +241,7 @@ class NotificacionesSmsPantallaTest {
 	@DisplayName("Aprobado con ruta ya asignada, notificar deja en cola el SMS con el vehículo")
 	void notificarConRutaDejaElSmsConElVehiculo() throws Exception {
 		mvc.perform(post("/programaciones/" + montaje.programacion().getId() + "/notificar").with(csrf())
-				.session(sesionDe("th"))).andExpect(status().is3xxRedirection())
+				.session(sesionDe("talentohumano"))).andExpect(status().is3xxRedirection())
 				.andExpect(redirectedUrl("/programaciones/revision?dia=" + DIA))
 				.andExpect(flash().attribute("mensaje", containsString("quedo en cola")));
 
@@ -262,11 +262,11 @@ class NotificacionesSmsPantallaTest {
 	@Test
 	@DisplayName("La revisión ofrece Notificar en las filas aprobadas del día")
 	void laRevisionOfreceNotificarEnLasAprobadas() throws Exception {
-		mvc.perform(get("/programaciones/revision").param("dia", DIA.toString()).session(sesionDe("th")))
+		mvc.perform(get("/programaciones/revision").param("dia", DIA.toString()).session(sesionDe("talentohumano")))
 				.andExpect(status().isOk())
 				.andExpect(content().string(containsString("Notificar")))
 				.andExpect(content().string(
-						containsString("/programaciones/" + montaje.programacion().getId() + "/notificar")))
+						containsString("/programaciones/" + montaje.programacion().getId() + "/avisar")))
 				.andExpect(content().string(containsString("etiqueta etiqueta--ok")));
 	}
 
@@ -274,16 +274,16 @@ class NotificacionesSmsPantallaTest {
 	@DisplayName("El listado también lo ofrece al filtrar por APROBADA")
 	void elListadoTambienOfreceNotificar() throws Exception {
 		mvc.perform(get("/programaciones").param("estado", "APROBADA").param("dia", DIA.toString())
-				.session(sesionDe("th"))).andExpect(status().isOk())
+				.session(sesionDe("talentohumano"))).andExpect(status().isOk())
 				.andExpect(content().string(containsString("Notificar")))
 				.andExpect(content().string(
-						containsString("/programaciones/" + montaje.programacion().getId() + "/notificar")));
+						containsString("/programaciones/" + montaje.programacion().getId() + "/avisar")));
 	}
 
 	@Test
 	@DisplayName("Notificado desde el listado deja la fila con 'Notificado' y sin botón")
 	void notificarDesdeListadoDejaLaFilaNotificada() throws Exception {
-		MockHttpSession sesion = sesionDe("th");
+		MockHttpSession sesion = sesionDe("talentohumano");
 
 		mvc.perform(post("/programaciones/" + montaje.programacion().getId() + "/notificar").with(csrf())
 				.session(sesion).param("origen", "listado").param("dia", DIA.toString()))
@@ -296,9 +296,9 @@ class NotificacionesSmsPantallaTest {
 
 		mvc.perform(get("/programaciones").param("dia", DIA.toString()).session(sesion))
 				.andExpect(status().isOk())
-				.andExpect(content().string(containsString("Notificado")))
+				.andExpect(content().string(containsString("En cola")))
 				.andExpect(content().string(not(containsString(
-						"/programaciones/" + montaje.programacion().getId() + "/notificar"))));
+						"/programaciones/" + montaje.programacion().getId() + "/avisar"))));
 	}
 
 	@Test
@@ -306,7 +306,7 @@ class NotificacionesSmsPantallaTest {
 	void notificarInvalidoEnListadoPintaElErrorYRepiteElBoton() throws Exception {
 		montaje.colaborador().setCelular("12345");
 		colaboradores.save(montaje.colaborador());
-		MockHttpSession sesion = sesionDe("th");
+		MockHttpSession sesion = sesionDe("talentohumano");
 
 		mvc.perform(post("/programaciones/" + montaje.programacion().getId() + "/notificar").with(csrf())
 				.session(sesion).param("origen", "listado"))
@@ -323,7 +323,7 @@ class NotificacionesSmsPantallaTest {
 				.andExpect(content().string(containsString("accion-fallo")))
 				.andExpect(content().string(containsString("Corrija el celular")))
 				.andExpect(content().string(containsString(
-						"/programaciones/" + montaje.programacion().getId() + "/notificar")));
+						"/programaciones/" + montaje.programacion().getId() + "/avisar")));
 	}
 
 	// ------------------------------------------------------------------
@@ -340,7 +340,7 @@ class NotificacionesSmsPantallaTest {
 	 * montar el transporte, justo antes de notificar.
 	 */
 	private Montaje montar() {
-		Usuario th = usuarios.findByUsername("th")
+		Usuario th = usuarios.findByUsername("talentohumano")
 				.orElseThrow(() -> new AssertionError("el usuario th debe existir"));
 		Area area = areas.findByCodigo("OPE").orElseThrow(() -> new AssertionError("el area OPE debe existir"));
 		Cargo cargo = cargos.findByActivoTrueOrderByNombreAsc().stream().findFirst()

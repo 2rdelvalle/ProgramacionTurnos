@@ -52,7 +52,7 @@ public class NotificacionSms extends EntidadConFechaCreacion {
 	@Column(name = "celular_destino", nullable = false, length = 20)
 	private String celularDestino;
 
-	@Column(name = "mensaje", nullable = false, length = 320)
+	@Column(name = "mensaje", nullable = false, columnDefinition = "text")
 	private String mensaje;
 
 	@Enumerated(EnumType.STRING)
@@ -65,8 +65,17 @@ public class NotificacionSms extends EntidadConFechaCreacion {
 	@Column(name = "ultimo_error", length = 500)
 	private String ultimoError;
 
+	@Column(nullable = false)
+	private boolean envioAndroid;
+
+    @Column(nullable = false)
+    private boolean envioWhatsapp;
+
+    @Column(nullable = false)
+    private int partesAceptadas;
+
 	/** Identificador que devuelve el proveedor, para trazar la entrega. */
-	@Column(name = "id_mensaje_proveedor", length = 80)
+	@Column(name = "id_mensaje_proveedor", length = 255)
 	private String idMensajeProveedor;
 
 	@Column(name = "enviado_at")

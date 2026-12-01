@@ -34,3 +34,15 @@ build/
 
 ### Logs de compilacion y pruebas ###
 *.log
+
+### Credenciales locales y respaldos de datos ###
+.env
+.env.*
+!.env.example
+*.dump
+
+/config/database-local.properties
+
+# Auxiliares locales de trabajo
+/tmp/
+/*-servidor.sql

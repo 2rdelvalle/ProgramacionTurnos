@@ -12,6 +12,23 @@ import org.springframework.data.repository.query.Param;
 import com.mardique.programacion.domain.Colaborador;
 
 public interface ColaboradorRepository extends JpaRepository<Colaborador, Long> {
+	@org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+	@Query("select c from Colaborador c where c.id = :id")
+	Optional<Colaborador> bloquearPorId(@Param("id") Long id);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Colaborador c where c.id in :ids order by c.id")
+    List<Colaborador> bloquearParaProgramar(@Param("ids") Collection<Long> ids);
+
+	@EntityGraph(attributePaths = { "area", "cargo", "turno" })
+	@Query("""
+        select c from Colaborador c
+        where c.area.id in :areas and
+              ((:retirados = true and c.fechaRetiro is not null)
+                or (:retirados = false and c.fechaRetiro is null))
+        order by c.nombres, c.apellidos, c.id
+        """)
+    List<Colaborador> listarPorRetiro(@Param("areas") Collection<Long> areas, @Param("retirados") boolean retirados);
 
 	Optional<Colaborador> findByDocumento(String documento);
 

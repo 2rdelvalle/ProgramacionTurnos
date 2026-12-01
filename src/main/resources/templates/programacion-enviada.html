@@ -168,7 +168,7 @@
 		}
 		.enviada .etiqueta::before { content: none; display: none; animation: none; }
 		.enviada .etiqueta--ok { background: #dff3e6; color: #1f6b43; }
-		.enviada .etiqueta--alerta { background: #fdf0d9; color: #9a5a0a; }
+		.enviada .etiqueta--alerta { background: #e8eef5; color: #9a5a0a; }
 		.enviada .etiqueta--error { background: #fdecec; color: #b42318; }
 		.enviada .etiqueta--info { background: #e6effa; color: #24406a; }
 		.enviada .etiqueta--gris { background: #eceff3; color: var(--a-tenue); }
@@ -354,14 +354,14 @@
 
 				<div>
 					<dt>Inicio</dt>
-					<dd th:text="${#temporals.format(programacion.inicioProgramado, 'dd/MM/yyyy HH:mm')}">
+					<dd th:text="${#temporals.format(programacion.inicioProgramado, 'dd/MM/yyyy hh:mm a')}">
 						inicio
 					</dd>
 				</div>
 
 				<div>
 					<dt>Fin</dt>
-					<dd th:text="${#temporals.format(programacion.finProgramado, 'dd/MM/yyyy HH:mm')}">
+					<dd th:text="${#temporals.format(programacion.finProgramado, 'dd/MM/yyyy hh:mm a')}">
 						fin
 					</dd>
 				</div>

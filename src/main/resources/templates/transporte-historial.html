@@ -146,8 +146,8 @@
 		}
 		.trh .tarjeta__cabecera > .etiqueta { align-self: center; }
 		.trh .tarjeta__cuerpo { padding: 1.5rem; }
-		.trh .tarjeta--nueva { border-color: #f1d8b2; }
-		.trh .tarjeta--nueva .tarjeta__cabecera { background: #fdf8f0; border-bottom-color: #f1d8b2; }
+		.trh .tarjeta--nueva { border-color: #dce5ef; }
+		.trh .tarjeta--nueva .tarjeta__cabecera { background: #f3f6fa; border-bottom-color: #dce5ef; }
 
 		/* ---- Tarjeta plegable ---- */
 		.trh .detalle__flecha { margin-left: auto; background: var(--a-suave); color: var(--a-navy); }
@@ -304,7 +304,7 @@
 		}
 		.trh .etiqueta::before { content: none; display: none; animation: none; }
 		.trh .etiqueta--gris { background: #eceff3; color: var(--a-tenue); }
-		.trh .etiqueta--alerta { background: #fdf0d9; color: #9a5a0a; }
+		.trh .etiqueta--alerta { background: #e8eef5; color: #9a5a0a; }
 		.trh .etiqueta i { margin-right: .25rem; }
 		.trh .etiqueta--ingreso { background: #e3f2ea; color: #1f6b47; }
 		.trh .pasajeros {
@@ -452,73 +452,7 @@
 		</div>
 
 		<div class="tabla-envoltura">
-			<table class="tabla tabla--historial">
-				<thead>
-				<tr>
-					<th>Salida</th>
-					<th>Tipo</th>
-					<th>Vehículo</th>
-					<th>Destino</th>
-					<th class="tabla__num">Pasajeros</th>
-					<th class="tabla__acciones">Acción</th>
-				</tr>
-				</thead>
-				<tbody>
-				<tr th:each="viaje : ${salidas}">
-					<td class="celda-cab" data-label="Salida">
-						<span class="tabla__principal"
-							  th:text="${#temporals.format(viaje.salida, 'dd/MM/yyyy')}">12/10/2026</span>
-						<span class="tabla__secundario"
-							  th:text="${#temporals.format(viaje.salida, 'HH:mm')}">19:00</span>
-					</td>
-					<td data-label="Tipo">
-						<span class="etiqueta" th:if="${viaje.tipo.name() == 'SALIDA'}">
-							<i class="fas fa-car-side" aria-hidden="true"></i> Salida
-						</span>
-						<span class="etiqueta etiqueta--ingreso" th:unless="${viaje.tipo.name() == 'SALIDA'}">
-							<i class="fas fa-right-to-bracket" aria-hidden="true"></i> Ingreso
-						</span>
-					</td>
-					<td data-label="Vehículo">
-						<span class="placa" th:text="${viaje.vehiculo.placa}">ABC123</span>
-						<span class="tabla__secundario" th:if="${viaje.vehiculo.conductor != null}"
-							  th:text="${viaje.vehiculo.conductor}">Conductor</span>
-					</td>
-					<td data-label="Destino">
-						<span th:text="${viaje.destino.nombre}">Destino</span>
-						<span class="tabla__secundario" th:if="${viaje.destino.direccion != null}"
-							  th:text="${viaje.destino.direccion}">Dirección</span>
-					</td>
-					<td class="tabla__num" data-label="Pasajeros">
-						<span class="pasajeros"
-							  th:text="${conteos[viaje.id]} + ' / ' + ${viaje.vehiculo.capacidad}">0 / 4</span>
-					</td>
-					<td class="tabla__acciones" data-label="Acción">
-						<div class="acciones-fila">
-							<a th:href="@{/transporte/reporte(dia=${viaje.salida.toLocalDate()}, viaje=${viaje.id})}" target="_blank"
-							   class="boton boton--contorno boton--chico">
-								<i class="fas fa-file-pdf"></i> Ver / Imprimir
-							</a>
-							<form th:action="@{/transporte/viajes/{id}/eliminar(id=${viaje.id})}"
-								  method="post" class="form-linea"
-								  th:attr="data-confirm=|¿Eliminar ${viaje.tipo.name() == 'INGRESO' ? 'el ingreso' : 'la salida'} del ${#temporals.format(viaje.salida, 'dd/MM/yyyy HH:mm')}? Se quitan también sus pasajeros.|,data-confirm-peligro='true'">
-								<input type="hidden" name="dia" th:value="${viaje.salida.toLocalDate()}">
-								<button type="submit" class="boton boton--peligro boton--chico">
-									<i class="fas fa-trash-can"></i> Eliminar
-								</button>
-							</form>
-						</div>
-					</td>
-				</tr>
-				<tr th:if="${#lists.isEmpty(salidas)}" class="tabla--vacia">
-					<td colspan="6" data-label="Aviso">
-						<i class="fas fa-clock-rotate-left vacio-icono" aria-hidden="true"></i>
-						<strong>Historial vacío</strong><br>
-						Todavía no se ha registrado ningún viaje de transporte.
-					</td>
-				</tr>
-				</tbody>
-			</table>
+			<table class="tabla tabla--historial"><thead><tr><th>Día</th><th>Listado final de transporte</th><th>Acción</th></tr></thead><tbody><tr th:each="fecha : ${diasTransporte}"><td th:text="${#temporals.format(fecha,'dd/MM/yyyy')}"></td><td>Todos los ingresos y salidas, organizados por vehículo y horario</td><td><a class="boton boton--contorno" th:href="@{/transporte/reporte(dia=${fecha})}" target="_blank">Ver / Imprimir listado diario</a> <a class="boton boton--fantasma" th:href="@{/transporte(dia=${fecha})}">Gestionar rutas del día</a></td></tr></tbody></table>
 		</div>
 	</div>
 

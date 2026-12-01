@@ -2,5 +2,7 @@ package com.mardique.programacion.notification;
 
 public interface NotificacionSmsPort {
 
-	String enviar(String celular, String mensaje);
+	default boolean usaWhatsApp() { return false; }
+
+    String enviar(String celular, String mensaje);
 }

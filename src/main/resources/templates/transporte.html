@@ -294,7 +294,7 @@
 		.transp .etiqueta::before { content: none; display: none; animation: none; }
 		.transp .etiqueta--gris { background: #eceff3; color: var(--a-tenue); }
 		.transp .etiqueta--ok { background: var(--ok-100); color: var(--ok-700); }
-		.transp .etiqueta--alerta { background: #fdf0d9; color: #9a5a0a; }
+		.transp .etiqueta--alerta { background: #e8eef5; color: #9a5a0a; }
 		.transp .etiqueta--error { background: #fdecec; color: #b42318; }
 		.transp .etiqueta--chico { padding: .1875rem .5rem; font-size: .625rem; }
 
@@ -409,8 +409,8 @@
 		/* ---- Específico de Transporte ---- */
 		.transp .tarjeta__cabecera { justify-content: flex-start; }
 		.transp .tarjeta__titulo-grupo { flex: 1 1 16rem; }
-		.transp .tarjeta--nueva { border-color: #f1d8b2; }
-		.transp .tarjeta--nueva .tarjeta__cabecera { background: #fdf8f0; border-bottom-color: #f1d8b2; }
+		.transp .tarjeta--nueva { border-color: #dce5ef; }
+		.transp .tarjeta--nueva .tarjeta__cabecera { background: #f3f6fa; border-bottom-color: #dce5ef; }
 		/* Las altas plegables (Nueva salida / Nuevo ingreso) no deben mostrar la
 		   línea inferior cuando están cerradas. */
 		.transp details.detalle:not([open]) > .tarjeta__cabecera { border-bottom: 0; }
@@ -489,6 +489,11 @@
 			font-variant-numeric: tabular-nums;
 		}
 		.transp .persona { flex-wrap: wrap; gap: .75rem; }
+		.transp .tabla--pendientes .persona {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;row-gap:.5rem}
+		.transp .tabla--pendientes .persona .etiqueta {grid-column:2;justify-self:start}
+		.transp .tabla--pendientes .asignar-wrap {display:grid;gap:.85rem;justify-items:start}
+		.transp .tabla--pendientes .tabla__secundario {margin-top:.4rem;line-height:1.5}
+		.transp .tabla--pendientes tbody td {padding-block:1.25rem}
 		.transp .persona .etiqueta { margin-left: .125rem; }
 
 		/* Asignación */
@@ -609,7 +614,7 @@
 			<span class="hero-inicio__etiqueta">SALIDAS DEL DÍA</span>
 			<h1>Salidas y transporte</h1>
 			<p>
-				Asigne placa y destino a las personas con programación confirmada.
+				Asigne vehículo a las personas con programación confirmada.
 			</p>
 		</div>
 	</section>
@@ -629,132 +634,9 @@
 	</form>
 
 	<!-- ======== NUEVA SALIDA ======== -->
-	<details class="tarjeta tarjeta--nueva detalle">
-		<summary class="tarjeta__cabecera detalle__cabecera">
-			<span class="sec-icono sec-icono--oro" aria-hidden="true"><i class="fas fa-car-side"></i></span>
-			<div class="tarjeta__titulo-grupo">
-				<h2>Nueva salida</h2>
-				<p>Vehículo que recoge al personal cuando termina su turno.</p>
-			</div>
-			<span class="detalle__flecha" aria-hidden="true"><i class="fas fa-chevron-down"></i></span>
-		</summary>
-
-		<div class="tarjeta__cuerpo">
-			<form th:action="@{/transporte/viajes}" method="post">
-				<input type="hidden" name="tipo" value="SALIDA">
-
-				<div class="bloque-form">
-					<div class="bloque-form__cabecera">
-						<div class="bloque-form__icono"><i class="fas fa-route"></i></div>
-						<div>
-							<h3>Datos de la salida</h3>
-							<p>La hora de salida se toma como referencia para el reporte del día.</p>
-						</div>
-					</div>
-					<div class="bloque-form__cuerpo">
-						<div class="rejilla-3">
-							<label class="campo">
-								<span class="campo__etiqueta">Salida</span>
-								<input type="datetime-local" name="salida" th:value="${dia + 'T19:00'}" required>
-							</label>
-							<label class="campo">
-								<span class="campo__etiqueta">Hasta (opcional)</span>
-								<input type="date" name="hasta" th:attr="min=${dia}"
-									   title="Deje vacío para una sola salida">
-								<span class="campo__ayuda">Repite la misma salida cada día hasta esa fecha; los días que ya la tienen se saltan.</span>
-							</label>
-							<label class="campo">
-								<span class="campo__etiqueta">Vehículo / placa</span>
-								<select name="vehiculoId" required>
-									<option value="">Seleccione vehículo</option>
-									<option th:each="vehiculo : ${vehiculos}" th:value="${vehiculo.id}"
-											th:text="${vehiculo.placa + ' · capacidad ' + vehiculo.capacidad}">Placa</option>
-								</select>
-							</label>
-							<label class="campo">
-								<span class="campo__etiqueta">Destino</span>
-								<select name="destinoId" required>
-									<option value="">Seleccione destino</option>
-									<option th:each="destino : ${destinos}" th:value="${destino.id}"
-											th:text="${destino.nombre + (destino.zona != null ? ' · ' + destino.zona : '')}">Destino</option>
-								</select>
-							</label>
-						</div>
-					</div>
-				</div>
-
-				<div class="form-actions-bar">
-					<button type="submit" class="boton boton--primario">
-						<i class="fas fa-car-side"></i> Crear salida
-					</button>
-				</div>
-			</form>
-		</div>
-	</details>
-
-	<!-- ======== NUEVO INGRESO ======== -->
-	<details class="tarjeta tarjeta--nueva detalle">
-		<summary class="tarjeta__cabecera detalle__cabecera">
-			<span class="sec-icono sec-icono--verde" aria-hidden="true"><i class="fas fa-right-to-bracket"></i></span>
-			<div class="tarjeta__titulo-grupo">
-				<h2>Nuevo ingreso</h2>
-				<p>Vehículo que recoge al personal antes de que empiece su turno.</p>
-			</div>
-			<span class="detalle__flecha" aria-hidden="true"><i class="fas fa-chevron-down"></i></span>
-		</summary>
-
-		<div class="tarjeta__cuerpo">
-			<form th:action="@{/transporte/viajes}" method="post">
-				<input type="hidden" name="tipo" value="INGRESO">
-
-				<div class="bloque-form">
-					<div class="bloque-form__cabecera">
-						<div class="bloque-form__icono"><i class="fas fa-route"></i></div>
-						<div>
-							<h3>Datos del ingreso</h3>
-							<p>La hora de entrada se toma como referencia para el reporte del día.</p>
-						</div>
-					</div>
-					<div class="bloque-form__cuerpo">
-						<div class="rejilla-3">
-							<label class="campo">
-								<span class="campo__etiqueta">Entrada</span>
-								<input type="datetime-local" name="salida" th:value="${dia + 'T05:00'}" required>
-							</label>
-							<label class="campo">
-								<span class="campo__etiqueta">Hasta (opcional)</span>
-								<input type="date" name="hasta" th:attr="min=${dia}"
-									   title="Deje vacío para un solo ingreso">
-								<span class="campo__ayuda">Repite el mismo ingreso cada día hasta esa fecha; los días que ya lo tienen se saltan.</span>
-							</label>
-							<label class="campo">
-								<span class="campo__etiqueta">Vehículo / placa</span>
-								<select name="vehiculoId" required>
-									<option value="">Seleccione vehículo</option>
-									<option th:each="vehiculo : ${vehiculos}" th:value="${vehiculo.id}"
-											th:text="${vehiculo.placa + ' · capacidad ' + vehiculo.capacidad}">Placa</option>
-								</select>
-							</label>
-							<label class="campo">
-								<span class="campo__etiqueta">Destino</span>
-								<select name="destinoId" required>
-									<option value="">Seleccione destino</option>
-									<option th:each="destino : ${destinos}" th:value="${destino.id}"
-											th:text="${destino.nombre + (destino.zona != null ? ' · ' + destino.zona : '')}">Destino</option>
-								</select>
-							</label>
-						</div>
-					</div>
-				</div>
-
-				<div class="form-actions-bar">
-					<button type="submit" class="boton boton--primario">
-						<i class="fas fa-right-to-bracket"></i> Crear ingreso
-					</button>
-				</div>
-			</form>
-		</div>
-	</details>
+	<section class="tarjeta gestion-registros"><header class="tarjeta__cabecera"><span class="gestion-icono"><i class="fas fa-clock"></i></span><div><h2>Ruta</h2><p>Seleccione día y horario. Activar abre la selección de vehículo; la ruta se crea al guardar.</p></div></header><div class="tarjeta__cuerpo"><label>Día de la ruta<input type="date" id="ruta-dia" th:value="${dia}" required></label><div class="acciones-seccion"><button class="boton boton--contorno" type="button" data-ruta-hora="07:00" data-ruta-tipo="INGRESO">Activar ingreso · 7:00 AM</button><button class="boton boton--contorno" type="button" data-ruta-hora="19:00" data-ruta-tipo="INGRESO">Activar ingreso · 7:00 PM</button><button class="boton boton--contorno" type="button" data-ruta-hora="19:00" data-ruta-tipo="SALIDA">Activar salida · 7:00 PM</button><button class="boton boton--contorno" type="button" data-ruta-hora="23:00" data-ruta-tipo="SALIDA">Activar salida · 11:00 PM</button><button class="boton boton--contorno" type="button" data-ruta-hora="03:00" data-ruta-tipo="SALIDA">Activar salida · 3:00 AM</button></div></div></section>
+<dialog id="ruta-dialogo" class="ruta-dialogo"><form th:action="@{/transporte/ruta-rapida}" method="post" th:attr="data-disponibles-url=@{/transporte/vehiculos/disponibles}"><h2>Asignar vehículo disponible</h2><p>Se excluyen vehículos en camino y los reservados a esta hora.</p><label>Día<input type="date" name="dia" required></label><label>Hora<input type="time" name="hora" required></label><label>Servicio<select name="tipo"><option value="INGRESO">Ingreso</option><option value="SALIDA">Salida</option></select></label><label>Placa disponible<select name="vehiculoId" required></select></label><p data-ruta-aviso role="status"></p><label>Recogida / destino<input maxlength="500" type="text" value="Residencia de cada colaborador" readonly><small>Ingreso: recogida en su residencia. Salida: regreso a su residencia.</small></label><div class="acciones-seccion"><button type="button" data-ruta-cancelar class="boton boton--contorno">Cancelar</button><button type="submit" class="boton">Crear ruta</button></div></form></dialog>
+<script th:src="@{/js/rutas-rapidas.js}" defer></script>
 
 	<!-- ======== TABLA SALIDAS DEL DÍA ======== -->
 	<div class="tarjeta tarjeta--salidas">
@@ -787,7 +669,7 @@
 				<tbody>
 				<tr th:each="viaje : ${salidas}">
 					<td class="celda-hora" data-label="Hora">
-						<span class="hora" th:text="${#temporals.format(viaje.salida, 'HH:mm')}">19:00</span>
+						<span class="hora" th:text="${#temporals.format(viaje.salida, 'hh:mm a')}">19:00</span>
 						<a th:href="@{/transporte/reporte(dia=${dia}, viaje=${viaje.id})}" target="_blank"
 						   class="boton boton--fantasma boton--chico">
 							<i class="fas fa-file-pdf"></i> Reporte / PDF
@@ -799,11 +681,8 @@
 							  th:text="${'Proveedor: ' + viaje.vehiculo.proveedor}">Proveedor</span>
 					</td>
 					<td data-label="Destino">
-						<span th:text="${viaje.destino.nombre}">Destino</span>
-						<span class="tabla__secundario" th:if="${viaje.destino.direccion != null}"
-							  th:text="${viaje.destino.direccion}">Dirección</span>
-						<span class="tabla__secundario" th:if="${viaje.destino.referencia != null}"
-							  th:text="${viaje.destino.referencia}">Referencia</span>
+						<span>Residencia de cada colaborador</span>
+						
 					</td>
 					<td class="tabla__num" data-label="Pasajeros">
 						<span class="pasajeros"
@@ -817,7 +696,7 @@
 						-->
 						<form th:action="@{/transporte/viajes/{id}/eliminar(id=${viaje.id})}"
 							  method="post" class="form-linea"
-							  th:attr="data-confirm=|¿Eliminar la salida de las ${#temporals.format(viaje.salida, 'HH:mm')}? Se quitan también sus pasajeros.|,data-confirm-peligro='true'">
+							  th:attr="data-confirm=|¿Eliminar la salida de las ${#temporals.format(viaje.salida, 'hh:mm a')}? Se quitan también sus pasajeros.|,data-confirm-peligro='true'"><label class="campo motivo-baja">Motivo de eliminación <input type="text" name="motivo" minlength="5" maxlength="500" required placeholder="Explique por qué se elimina"></label>
 							<input type="hidden" name="dia" th:value="${dia}">
 							<button type="submit" class="boton boton--peligro boton--chico">
 								<i class="fas fa-trash-can"></i> Eliminar
@@ -868,7 +747,7 @@
 				<tbody>
 				<tr th:each="viaje : ${ingresos}">
 					<td class="celda-hora" data-label="Hora">
-						<span class="hora" th:text="${#temporals.format(viaje.salida, 'HH:mm')}">05:00</span>
+						<span class="hora" th:text="${#temporals.format(viaje.salida, 'hh:mm a')}">05:00</span>
 						<a th:href="@{/transporte/reporte(dia=${dia}, viaje=${viaje.id})}" target="_blank"
 						   class="boton boton--fantasma boton--chico">
 							<i class="fas fa-file-pdf"></i> Reporte / PDF
@@ -880,11 +759,8 @@
 							  th:text="${'Proveedor: ' + viaje.vehiculo.proveedor}">Proveedor</span>
 					</td>
 					<td data-label="Destino">
-						<span th:text="${viaje.destino.nombre}">Destino</span>
-						<span class="tabla__secundario" th:if="${viaje.destino.direccion != null}"
-							  th:text="${viaje.destino.direccion}">Dirección</span>
-						<span class="tabla__secundario" th:if="${viaje.destino.referencia != null}"
-							  th:text="${viaje.destino.referencia}">Referencia</span>
+						<span>Residencia de cada colaborador</span>
+						
 					</td>
 					<td class="tabla__num" data-label="Pasajeros">
 						<span class="pasajeros"
@@ -893,7 +769,7 @@
 					<td class="tabla__acciones" data-label="Acción">
 						<form th:action="@{/transporte/viajes/{id}/eliminar(id=${viaje.id})}"
 							  method="post" class="form-linea"
-							  th:attr="data-confirm=|¿Eliminar el ingreso de las ${#temporals.format(viaje.salida, 'HH:mm')}? Se quitan también sus pasajeros.|,data-confirm-peligro='true'">
+							  th:attr="data-confirm=|¿Eliminar el ingreso de las ${#temporals.format(viaje.salida, 'hh:mm a')}? Se quitan también sus pasajeros.|,data-confirm-peligro='true'"><label class="campo motivo-baja">Motivo de eliminación <input type="text" name="motivo" minlength="5" maxlength="500" required placeholder="Explique por qué se elimina"></label>
 							<input type="hidden" name="dia" th:value="${dia}">
 							<button type="submit" class="boton boton--peligro boton--chico">
 								<i class="fas fa-trash-can"></i> Eliminar
@@ -948,7 +824,7 @@
 							Cree primero un viaje del día
 						</option>
 						<option th:each="viaje : ${viajes}" th:value="${viaje.id}"
-								th:text="${(viaje.tipo.name() == 'INGRESO' ? 'Ingreso · ' : 'Salida · ') + viaje.vehiculo.placa + ' · ' + viaje.destino.nombre + ' · ' + #temporals.format(viaje.salida, 'HH:mm') + ' · ' + cupos[viaje.id] + ' lugar(es)'}">Viaje</option>
+								th:text="${(viaje.tipo.name() == 'INGRESO' ? 'Ingreso · ' : 'Salida · ') + viaje.vehiculo.placa + ' · ' + 'Residencia · ' + #temporals.format(viaje.salida, 'hh:mm a') + ' · ' + cupos[viaje.id] + ' lugar(es)'}">Viaje</option>
 					</select>
 				</label>
 				<button type="submit" name="modo" value="auto" class="boton boton--primario"
@@ -962,8 +838,8 @@
 			</form>
 			<p class="masiva-ayuda">
 				"Compatibles" = en una salida, quienes ya terminan su turno antes de
-				esa hora (dentro de las 8 horas posteriores a su fin); en un ingreso,
-				quienes empiezan su turno después de ella (dentro de las 8 horas
+				esa hora (dentro de las 20 minutos posteriores a su fin); en un ingreso,
+				quienes empiezan su turno después de ella (dentro de las 20 minutos
 				anteriores). En ambos casos, que aún quepan en el vehículo. También
 				puede marcar casillas y usar "seleccionados".
 			</p>
@@ -976,7 +852,7 @@
 					<th>Persona</th>
 					<th>Hora</th>
 					<th>Área</th>
-					<th>Asignar a salida</th>
+					<th>Asignación de viaje</th>
 				</tr>
 				</thead>
 				<tbody>
@@ -985,7 +861,7 @@
 						<div class="persona">
 							<span class="inicial" aria-hidden="true"
 								  th:text="${#strings.toUpperCase(#strings.substring(programacion.colaborador.nombreCompleto, 0, 1))}">N</span>
-							<span class="tabla__principal" th:text="${programacion.colaborador.nombreCompleto}">Persona</span>
+							<span><span class="tabla__principal" th:text="${programacion.colaborador.nombreCompleto}">Persona</span><small class="tabla__secundario" th:text="${programacion.colaborador.puntoResidencia}"></small></span>
 							<!--
 								La persona se lleva en el vehículo porque alguien la propuso y
 								Talento Humano la aprobó. Marcar aquí de dónde salió la excepción
@@ -1009,8 +885,8 @@
 							de entrada: el vehículo se programa para recoger a la persona
 							cuando sale, no cuando entra.
 						-->
-						<span class="hora" th:text="${#temporals.format(programacion.finEfectivo, 'HH:mm')}">22:00</span>
-						<span class="tabla__secundario" th:text="'Entra ' + ${#temporals.format(programacion.inicioEfectivo, 'HH:mm')}">Entra 19:00</span>
+						<span class="hora" th:text="'Salida ' + ${#temporals.format(programacion.finEfectivo, 'hh:mm a')}">22:00</span>
+						<span class="tabla__secundario" th:text="'Entra ' + ${#temporals.format(programacion.inicioEfectivo, 'hh:mm a')}">Entra 19:00</span>
 					</td>
 					<td data-label="Área" th:text="${programacion.area.nombre}">Área</td>
 					<td class="celda-asignar" data-label="Asignar">
@@ -1021,7 +897,7 @@
 						<div class="asignar-wrap" th:if="${viajeDeProgramacion.containsKey(programacion.id)}">
 							<p class="asignado">
 								<i class="fas fa-circle-check" aria-hidden="true"></i>
-								<span th:text="'Ya se le asignó el vehículo ' + ${viajeDeProgramacion[programacion.id].vehiculo.placa} + ', que sale a las ' + ${#temporals.format(viajeDeProgramacion[programacion.id].salida, 'HH:mm')}">Ya se le asignó el vehículo ABC123, que sale a las 22:00</span>
+								<span th:text="'Ya se le asignó el vehículo ' + ${viajeDeProgramacion[programacion.id].vehiculo.placa} + ', que sale a las ' + ${#temporals.format(viajeDeProgramacion[programacion.id].salida, 'hh:mm a')}">Ya se le asignó el vehículo ABC123, que sale a las 22:00</span>
 							</p>
 							<!--
 								Se desvincula y no se borra: si la persona subió al vehículo
@@ -1051,7 +927,7 @@
 									   title="Marcar para asignación masiva"
 									   th:disabled="${#lists.isEmpty(viajes)}">
 								<form th:id="'fila-' + programacion.id" th:action="@{/transporte/pasajeros}"
-									  method="post">
+									  method="post" th:if="${!#lists.isEmpty(salidasCompatibles[programacion.id])}">
 									<input type="hidden" name="programacionId" th:value="${programacion.id}">
 									<input type="hidden" name="dia" th:value="${dia}">
 									<select name="viajeId" required
@@ -1059,7 +935,7 @@
 											aria-label="Salida para asignar">
 										<option th:each="viaje : ${salidasCompatibles[programacion.id]}"
 												th:value="${viaje.id}"
-												th:text="${viaje.vehiculo.placa + ' · ' + viaje.destino.nombre + ' · ' + #temporals.format(viaje.salida, 'HH:mm')}">Salida</option>
+												th:text="${viaje.vehiculo.placa + ' · ' + 'Residencia · ' + #temporals.format(viaje.salida, 'hh:mm a')}">Salida</option>
 									</select>
 									<button type="submit" class="boton boton--primario boton--chico"
 											th:disabled="${#lists.isEmpty(salidasCompatibles[programacion.id])}">
@@ -1069,7 +945,7 @@
 							</div>
 							<span class="tenue" th:if="${#lists.isEmpty(salidasCompatibles[programacion.id])}"
 								  th:text="${#lists.isEmpty(viajes) ? 'Cree un viaje para asignar'
-										  : 'Sin viaje posible: el vehículo debe salir a las ' + #temporals.format(programacion.finEfectivo, 'HH:mm') + ' o después'}">Sin salidas</span>
+										  : 'Sin viaje posible: el vehículo debe salir a las ' + #temporals.format(programacion.finEfectivo, 'hh:mm a') + ' o después'}">Sin salidas</span>
 						</div>
 					</td>
 				</tr>

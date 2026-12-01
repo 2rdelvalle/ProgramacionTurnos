@@ -6,7 +6,7 @@
 	<!--
 		Meriendas y cenas del día. La clasificación no se elige: sale de las
 		horas de cada programa (merienda = termina a las 19:00 en punto,
-		cena = entra a las 15:40).
+		cena = entra en el horario de cena configurado por Sistemas).
 
 		Estructura:
 		- Portada + filtro de día.
@@ -253,8 +253,8 @@
 			box-shadow: 0 2px 10px rgba(30, 58, 95, .05);
 		}
 		.ali .tarjeta:hover { box-shadow: 0 2px 10px rgba(30, 58, 95, .05); border-color: var(--a-borde); }
-		.ali .tarjeta--meriendas { border-color: #f1d8b2; box-shadow: 0 2px 12px rgba(221, 145, 44, .08); }
-		.ali .tarjeta--meriendas:hover { border-color: #f1d8b2; box-shadow: 0 2px 12px rgba(221, 145, 44, .08); }
+		.ali .tarjeta--meriendas { border-color: #dce5ef; box-shadow: 0 2px 12px rgba(221, 145, 44, .08); }
+		.ali .tarjeta--meriendas:hover { border-color: #dce5ef; box-shadow: 0 2px 12px rgba(221, 145, 44, .08); }
 		.ali .tarjeta--cenas { background: #f9fbfd; }
 		.ali .tarjeta--listas { border-color: #dcebe2; }
 		.ali .tarjeta--listas:hover { border-color: #dcebe2; }
@@ -265,7 +265,7 @@
 			background: transparent;
 			border-bottom: 0;
 		}
-		.ali .tarjeta--meriendas .tarjeta__cabecera { background: #fdf8f0; }
+		.ali .tarjeta--meriendas .tarjeta__cabecera { background: #f3f6fa; }
 		.ali .tarjeta--listas .tarjeta__cabecera { background: #f7fbf8; }
 
 		.ali .sec-icono {
@@ -479,6 +479,7 @@
 		</div>
 		<p class="hero-lema" aria-hidden="true">Tu bienestar también es parte del trabajo</p>
 	</section>
+<div class="acciones-seccion"><a class="boton boton--contorno" th:href="@{/entregas}"><i class="fas fa-utensils" aria-hidden="true"></i> Recepción de alimentos</a></div>
 
 	<!-- ======== FILTRO DÍA ======== -->
 	<form class="filtros" th:action="@{/alimentacion}" method="get">
@@ -530,7 +531,7 @@
 					19:00 en punto se lleva la merienda de la tarde. Si no está
 					escrito aquí, el usuario no sabe por qué alguien entra o no.
 				-->
-				<p>Solo aparecen quienes terminan su turno exactamente a las 19:00
+				<p>Solo aparecen quienes terminan su turno en el horario de merienda configurado por Sistemas
 					(aprobadas, ajustadas, notificadas, ejecutadas o cerradas).</p>
 			</div>
 			<span class="etiqueta"><i class="far fa-user" aria-hidden="true"></i> <span th:text="${#lists.size(meriendas)} + ' persona(s)'">0 persona(s)</span></span>
@@ -591,8 +592,8 @@
 							</div>
 						</td>
 						<td data-label="Horario">
-							<span class="hora" th:text="${#temporals.format(programacion.inicioEfectivo, 'HH:mm')}">16:00</span>
-							<span class="tabla__secundario" th:text="'Sale ' + ${#temporals.format(programacion.finEfectivo, 'HH:mm')}">Sale 19:00</span>
+							<span class="hora" th:text="${#temporals.format(programacion.inicioEfectivo, 'hh:mm a')}">16:00</span>
+							<span class="tabla__secundario" th:text="'Sale ' + ${#temporals.format(programacion.finEfectivo, 'hh:mm a')}">Sale 19:00</span>
 						</td>
 						<td data-label="Área" th:text="${programacion.area.nombre}">Área</td>
 					</tr>
@@ -600,7 +601,7 @@
 						<td colspan="4" data-label="Aviso">
 							<i class="fas fa-users vacio-icono" aria-hidden="true"></i>
 							<strong>Sin meriendas para este día</strong>
-							Solo aparecen quienes terminan su turno exactamente a las 19:00 en punto.
+							Solo aparecen quienes terminan su turno en el horario de merienda configurado por Sistemas en punto.
 						</td>
 					</tr>
 					</tbody>
@@ -615,7 +616,7 @@
 			<span class="sec-icono sec-icono--azul" aria-hidden="true"><i class="fas fa-moon"></i></span>
 			<div class="tarjeta__titulo-grupo">
 				<h2>Cenas del día</h2>
-				<p>Quien entra a las 15:40, que empieza el turno de la noche
+				<p>Quien entra en el horario de cena configurado por Sistemas, que empieza el turno de la noche
 					(aprobadas, ajustadas, notificadas, ejecutadas o cerradas).</p>
 			</div>
 			<span class="etiqueta"><i class="far fa-user" aria-hidden="true"></i> <span th:text="${#lists.size(cenas)} + ' persona(s)'">0 persona(s)</span></span>
@@ -676,8 +677,8 @@
 							</div>
 						</td>
 						<td data-label="Horario">
-							<span class="hora" th:text="${#temporals.format(programacion.inicioEfectivo, 'HH:mm')}">19:00</span>
-							<span class="tabla__secundario" th:text="'Sale ' + ${#temporals.format(programacion.finEfectivo, 'HH:mm')}">Sale 23:00</span>
+							<span class="hora" th:text="${#temporals.format(programacion.inicioEfectivo, 'hh:mm a')}">19:00</span>
+							<span class="tabla__secundario" th:text="'Sale ' + ${#temporals.format(programacion.finEfectivo, 'hh:mm a')}">Sale 23:00</span>
 						</td>
 						<td data-label="Área" th:text="${programacion.area.nombre}">Área</td>
 					</tr>
@@ -685,7 +686,7 @@
 						<td colspan="4" data-label="Aviso">
 							<i class="fas fa-users vacio-icono" aria-hidden="true"></i>
 							<strong>Sin cenas para este día</strong>
-							Solo aparecen quienes entran a las 15:40 (turno de la noche).
+							Solo aparecen quienes entran en el horario de cena configurado por Sistemas (turno de la noche).
 						</td>
 					</tr>
 					</tbody>
@@ -738,7 +739,7 @@
 							</a>
 							<form th:action="@{/alimentacion/listas/{id}/eliminar(id=${lista.id})}"
 								  method="post" class="form-linea"
-								  th:attr="data-confirm=|¿Eliminar la lista de ${lista.tipo.name() == 'MERIENDA' ? 'meriendas' : 'cenas'} del ${#temporals.format(lista.fecha, 'dd/MM/yyyy')}? Las personas quedan disponibles para otra lista.|,data-confirm-peligro='true'">
+								  th:attr="data-confirm=|¿Eliminar la lista de ${lista.tipo.name() == 'MERIENDA' ? 'meriendas' : 'cenas'} del ${#temporals.format(lista.fecha, 'dd/MM/yyyy')}? Las personas quedan disponibles para otra lista.|,data-confirm-peligro='true'"><label class="campo motivo-baja">Motivo de eliminación <input type="text" name="motivo" minlength="5" maxlength="500" required placeholder="Explique por qué se elimina"></label>
 								<input type="hidden" name="dia" th:value="${dia}">
 								<button type="submit" class="boton boton--peligro boton--chico">
 									<i class="fas fa-trash-can"></i> Eliminar

@@ -34,6 +34,13 @@ public class UsuarioPrincipal implements UserDetails {
 	private final Set<TipoUsuarioRol> roles;
 
 	private final Set<Long> areaIds;
+	private long versionSesion;
+	public long versionSesion() { return versionSesion; }
+	public UsuarioPrincipal(Long usuarioId, String username, String passwordHash, String nombreCompleto,
+			boolean activo, Collection<TipoUsuarioRol> roles, Collection<Long> areaIds, long versionSesion) {
+		this(usuarioId,username,passwordHash,nombreCompleto,activo,roles,areaIds);
+		this.versionSesion=versionSesion;
+	}
 
 	public UsuarioPrincipal(Long usuarioId, String username, String passwordHash, String nombreCompleto,
 			boolean activo, Collection<TipoUsuarioRol> roles, Collection<Long> areaIds) {

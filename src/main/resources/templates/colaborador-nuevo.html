@@ -72,6 +72,7 @@
 			background: #e09837;
 			color: #fff;
 			font-size: 1.25rem;
+
 			box-shadow: 0 3px 10px rgba(224, 152, 55, .3);
 		}
 		.colab-edit .hero-inicio__contenido { max-width: 44rem; }
@@ -134,10 +135,10 @@
 		.colab-edit .tarjeta__cuerpo { padding: 1.5rem; }
 
 		/* Acentos por función */
-		.colab-edit .tarjeta--alta { border-color: #f1d8b2; }
+		.colab-edit .tarjeta--alta { border-color: #dce5ef; }
 		.colab-edit .tarjeta--alta .tarjeta__cabecera {
-			background: #fdf8f0;
-			border-bottom-color: #f1d8b2;
+			background: #f3f6fa;
+			border-bottom-color: #dce5ef;
 		}
 		.colab-edit .tarjeta--config { border-color: var(--a-borde); }
 
@@ -381,7 +382,7 @@
 			<p>
 				Registre a la persona con sus datos, su asignación y su lugar de residencia.
 				Queda lista para programar desde el primer momento.
-			</p>
+			</p><div style="margin-top:1rem"><a class="boton boton--fantasma" style="color:white;border:1px solid #ffffff55;background:#ffffff12" th:href="@{/colaboradores}"><i class="fas fa-arrow-left" aria-hidden="true"></i> Volver a colaboradores</a></div>
 		</div>
 	</section>
 
@@ -396,9 +397,9 @@
 		</div>
 
 		<div class="tarjeta__cuerpo">
-			<form th:action="@{/colaboradores}" th:object="${formulario}" method="post">
+			<form th:action="@{/colaboradores}" th:object="${formulario}" method="post"><div class="alerta alerta--error" th:if="${#fields.hasAnyErrors()}"><p th:each="err : ${#fields.allErrors()}" th:text="${err}"></p></div>
 
-				<div class="bloque-form">
+				<label class="campo">Motivo del cambio de estado <textarea th:field="*{motivoEstado}" maxlength="500" placeholder="Obligatorio para activar o inactivar"></textarea></label><div class="rejilla-2"><label class="campo">Vigencia temporal hasta (opcional)<input type="date" th:field="*{vigenteHasta}"></label><label class="campo">Comentario <textarea th:field="*{comentario}" maxlength="500"></textarea></label></div><div class="bloque-form">
 					<div class="bloque-form__cabecera">
 						<div class="bloque-form__icono"><i class="fas fa-user"></i></div>
 						<div>
@@ -410,17 +411,17 @@
 						<div class="rejilla-2">
 							<label class="campo">
 								<span class="campo__etiqueta">Documento</span>
-								<input type="text" th:field="*{documento}" th:errorclass="campo--error" required>
+								<input maxlength="30" type="text" th:field="*{documento}" pattern="[A-Za-z0-9]{3,30}" title="Entre 3 y 30 letras o números, sin espacios ni símbolos" th:errorclass="campo--error" required>
 								<span class="campo__error" th:errors="*{documento}"></span>
 							</label>
 							<label class="campo">
 								<span class="campo__etiqueta">Nombres</span>
-								<input type="text" th:field="*{nombres}" th:errorclass="campo--error" required>
+								<input maxlength="120" type="text" th:field="*{nombres}" pattern="[\p{L} ]+" title="Solo letras y espacios" th:errorclass="campo--error" required>
 								<span class="campo__error" th:errors="*{nombres}"></span>
 							</label>
 							<label class="campo">
 								<span class="campo__etiqueta">Apellidos</span>
-								<input type="text" th:field="*{apellidos}" th:errorclass="campo--error" required>
+								<input maxlength="120" type="text" th:field="*{apellidos}" pattern="[\p{L} ]+" title="Solo letras y espacios" th:errorclass="campo--error" required>
 								<span class="campo__error" th:errors="*{apellidos}"></span>
 							</label>
 							<label class="campo">
@@ -443,15 +444,15 @@
 						<div class="rejilla-2">
 							<label class="campo">
 								<span class="campo__etiqueta">Celular</span>
-								<input type="tel" th:field="*{celular}" placeholder="Para confirmaciones SMS">
+								<input maxlength="20" type="tel" th:field="*{celular}" placeholder="Para confirmaciones SMS">
 							</label>
 							<label class="campo">
 								<span class="campo__etiqueta">Lugar de residencia</span>
-								<input type="text" th:field="*{lugarResidencia}" placeholder="Barrio, municipio o zona">
+								<input maxlength="160" type="text" th:field="*{lugarResidencia}" placeholder="Barrio, municipio o zona">
 							</label>
 							<label class="campo campo--ancho">
 								<span class="campo__etiqueta">Ubicación / dirección</span>
-								<input type="text" th:field="*{ubicacionResidencia}" placeholder="Dirección o referencia de recogida">
+								<input maxlength="160" type="text" th:field="*{ubicacionResidencia}" placeholder="Dirección o referencia de recogida">
 							</label>
 						</div>
 					</div>
@@ -529,7 +530,7 @@
 			<form th:action="@{/colaboradores/cargos}" method="post" class="rejilla-2">
 				<label class="campo">
 					<span class="campo__etiqueta">Nombre del cargo</span>
-					<input type="text" name="nombre" placeholder="Operador de cargador frontal" required>
+					<input maxlength="80" type="text" name="nombre" placeholder="Operador de cargador frontal" required>
 				</label>
 				<div class="campo">
 					<button type="submit" class="boton boton--fantasma boton--bloque">

@@ -92,16 +92,16 @@ class PantallasWebTest {
 	@Test
 	@DisplayName("El panel se dibuja para los tres roles de arranque")
 	void panelSeRenderiza() throws Exception {
-		for (String usuario : new String[] { "th", "operaciones", "basculas" }) {
-			mvc.perform(get("/").session(iniciarSesion(usuario))).andExpect(status().isOk())
-					.andExpect(view().name("inicio"));
+		for (String usuario : new String[] { "talentohumano", "operaciones", "basculas" }) {
+			if(usuario.equals("talentohumano"))mvc.perform(get("/").session(iniciarSesion(usuario))).andExpect(status().isOk()).andExpect(view().name("inicio"));
+            else mvc.perform(get("/").session(iniciarSesion(usuario))).andExpect(status().isOk()).andExpect(view().name("inicio"));
 		}
 	}
 
 	@Test
 	@DisplayName("El listado de programaciones se dibuja con y sin filtro de estado")
 	void programacionesSeRenderizan() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 
 		mvc.perform(get("/programaciones").session(sesion)).andExpect(status().isOk())
 				.andExpect(view().name("programaciones"))
@@ -117,7 +117,7 @@ class PantallasWebTest {
 	@Test
 	@DisplayName("El listado de colaboradores acepta filtro de área y búsqueda vacía")
 	void colaboradoresSeRenderizan() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 
 		mvc.perform(get("/colaboradores").session(sesion)).andExpect(status().isOk())
 				.andExpect(view().name("colaboradores"));
@@ -177,7 +177,7 @@ class PantallasWebTest {
 	@Test
 	@DisplayName("Talento Humano abre la bitácora y las horas extra con el salario integrado")
 	void talentoHumanoEntraASensibles() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 
 		mvc.perform(get("/auditoria").session(sesion)).andExpect(status().isOk())
 				.andExpect(view().name("auditoria"));
@@ -188,7 +188,7 @@ class PantallasWebTest {
 	@Test
 	@DisplayName("Una ruta inexistente responde 404 con la pantalla propia")
 	void rutaInexistenteDa404() throws Exception {
-		mvc.perform(get("/no-existe").session(iniciarSesion("th"))).andExpect(status().isNotFound());
+		mvc.perform(get("/no-existe").session(iniciarSesion("talentohumano"))).andExpect(status().isNotFound());
 	}
 
 	/**
@@ -227,7 +227,7 @@ class PantallasWebTest {
 	void elShellReferenciaLosRecursosLocales() throws Exception {
 		// Si el shell dejara de referenciar el CSS de iconos, la pantalla se
 		// vería sin iconos sin que nada fallara.
-		mvc.perform(get("/").session(iniciarSesion("th"))).andExpect(status().isOk())
+		mvc.perform(get("/").session(iniciarSesion("talentohumano"))).andExpect(status().isOk())
 				.andExpect(content().string(containsString("/vendor/fontawesome/css/all.min.css")))
 				.andExpect(content().string(containsString("/js/app.js")));
 	}
@@ -252,16 +252,16 @@ class PantallasWebTest {
 
 		assertThat(html).as("el motivo de la excepción debe ir en la ficha")
 				.contains("name=\"extendidos[0].motivoExcepcionCandidato\"");
-		assertThat(html).as("la casilla de emergencia debe ir en la ficha")
-				.contains("name=\"extendidos[0].esEmergencia\"");
-		assertThat(html).as("la referencia del evento debe ir en la ficha")
-				.contains("name=\"extendidos[0].referenciaEvento\"");
+		assertThat(html).as("la casilla de emergencia fue retirada")
+				.doesNotContain("name=\"extendidos[0].esEmergencia\"");
+		assertThat(html).as("la referencia de emergencia fue retirada")
+				.doesNotContain("name=\"extendidos[0].referenciaEvento\"");
 
 		// Los dos bloques arrancan ocultos y los destapa el script: el motivo solo
 		// tiene sentido si la persona elegida necesita excepción, y la referencia
 		// solo si la ficha quedó marcada como emergencia.
-		assertThat(html).as("el motivo de la excepción se oculta al principio")
-				.contains("data-excepcion").contains("data-referencia");
+		assertThat(html).as("el motivo de la excepción permanece visible")
+				.contains("data-excepcion");
 		assertThat(html).as("debe quedar el boton que permite agregar fichas")
 				.contains("id=\"agregar-ficha\"")
 				.contains("Agregar otro extendido");
@@ -308,7 +308,7 @@ class PantallasWebTest {
 				.filter(colaborador -> colaborador.getFechaIngreso() != null).findFirst()
 				.orElseThrow(() -> new AssertionError("debe haber un colaborador con fecha de ingreso sembrada"));
 
-		String html = mvc.perform(get("/colaboradores/{id}/editar", persona.getId()).session(iniciarSesion("th")))
+		String html = mvc.perform(get("/colaboradores/{id}/editar", persona.getId()).session(iniciarSesion("talentohumano")))
 				.andExpect(status().isOk()).andExpect(view().name("colaborador-edicion")).andReturn().getResponse()
 				.getContentAsString();
 
@@ -329,7 +329,7 @@ class PantallasWebTest {
 	@Test
 	@DisplayName("Transporte y su reporte se dibujan, con o sin filas que mostrar")
 	void transporteSeRenderiza() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 
 		mvc.perform(get("/transporte").param("dia", "2033-05-04").session(sesion)).andExpect(status().isOk())
 				.andExpect(view().name("transporte"))
@@ -350,7 +350,7 @@ class PantallasWebTest {
 	@Test
 	@DisplayName("Meriendas y cenas y su historial se dibujan, con o sin listas")
 	void alimentacionSeRenderiza() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 
 		mvc.perform(get("/alimentacion").queryParam("dia", "2033-05-04").session(sesion)).andExpect(status().isOk())
 				.andExpect(view().name("alimentacion"))
@@ -370,14 +370,14 @@ class PantallasWebTest {
 	@Test
 	@DisplayName("La tarjeta Hoy trae los pendientes del día para Talento Humano, no para el coordinador")
 	void laTarjetaDeHoySeOfreceSoloAQuienGestionaElDia() throws Exception {
-		String paraTalentoHumano = mvc.perform(get("/").session(iniciarSesion("th"))).andExpect(status().isOk())
+		String paraTalentoHumano = mvc.perform(get("/").session(iniciarSesion("talentohumano"))).andExpect(status().isOk())
 				.andReturn().getResponse().getContentAsString();
 
 		assertThat(paraTalentoHumano).contains("<div class=\"tarjeta tarjeta--hoy\"")
 				.contains("Transporte, alimentación y ausencias del día")
 				.contains("por subir").contains("por guardar").contains("con novedad");
 
-		String paraCoordinador = mvc.perform(get("/").session(iniciarSesion("operaciones")))
+		String paraCoordinador = mvc.perform(get("/mi-equipo").session(iniciarSesion("operaciones")))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
 		assertThat(paraCoordinador).as("el coordinador no cierra el día: la tarjeta no se pinta")
@@ -390,19 +390,18 @@ class PantallasWebTest {
 	 * desplegable (su vista no trae el catálogo).
 	 */
 	@Test
-	@DisplayName("La barra de aptitud masiva se pinta para Talento Humano y se esconde para el coordinador")
-	void laBarraDeAptitudMasivaSePintaSoloParaTalentoHumano() throws Exception {
-		String paraTalentoHumano = mvc.perform(get("/colaboradores").session(iniciarSesion("th")))
+	@DisplayName("No se ofrece asignación masiva de aptitudes en colaboradores")
+	void noSeOfreceAptitudMasivaEnColaboradores() throws Exception {
+		String paraTalentoHumano = mvc.perform(get("/colaboradores").session(iniciarSesion("talentohumano")))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
-		assertThat(paraTalentoHumano).contains("id=\"aptitud-masiva\"").contains("name=\"habilitacionId\"")
-				.contains("Marcar todos").contains("Asignar aptitud").contains("class=\"celda-sel\"");
+		assertThat(paraTalentoHumano).doesNotContain("id=\"aptitud-masiva\"", "Seleccionar todo el resultado", "Asignar a la selección");
 
 		String paraCoordinador = mvc.perform(get("/colaboradores").session(iniciarSesion("operaciones")))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
 		assertThat(paraCoordinador).as("sin catálogo ni casillas: nada de asignación masiva")
-				.doesNotContain("name=\"habilitacionId\"").doesNotContain("Marcar todos")
+				.doesNotContain("name=\"habilitacionId\"").doesNotContain("Seleccionar todo el resultado")
 				.doesNotContain("Marcar para la aptitud masiva");
 	}
 }

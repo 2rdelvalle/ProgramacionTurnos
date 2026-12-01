@@ -49,7 +49,7 @@ class NotificacionSmsServiceTest {
 
 		assertThat(mensaje).contains("Mardique: se te asigno extendido")
 				.contains("Motivo: Cierre de basculas nocturnas")
-				.contains("Vehiculo KDX915").contains("conductor Luis Perez").contains("destino Terminal")
+				.contains("Vehiculo KDX915").contains("conductor Luis Perez").contains("recogida o destino Barrio Residencial").doesNotContain("destino Terminal")
 				.endsWith("Confirma asistencia.")
 				.as("dos segmentos de 160 como máximo")
 				.hasSizeLessThanOrEqualTo(320);
@@ -65,7 +65,7 @@ class NotificacionSmsServiceTest {
 		String mensaje = servicio().mensajeAsignacion(turno);
 
 		assertThat(mensaje).hasSizeLessThanOrEqualTo(320)
-				.contains("01/10 18:00")
+				.contains("01/10 06:00 PM", "02/10 02:00 AM")
 				.endsWith("Confirma asistencia.");
 	}
 
@@ -205,7 +205,7 @@ class NotificacionSmsServiceTest {
 	void conElMismoTextoNoSeDuplica() {
 		ProgramacionExtendido turno = turno("Mismo motivo de siempre", EstadoProgramacion.NOTIFICADA);
 		when(pasajeros.findByProgramacionId(any())).thenReturn(Optional.empty());
-		String texto = servicio().mensajeAsignacion(turno);
+		String texto = NotificacionSmsService.smsAsignacion(turno, null);
 		NotificacionSms enCola = new NotificacionSms();
 		enCola.setTipo(TipoSms.ASIGNACION);
 		enCola.setEstado(EstadoSms.PENDIENTE);
@@ -250,7 +250,20 @@ class NotificacionSmsServiceTest {
 		return turno;
 	}
 
-	private static ViajePasajero conVehiculo() {
+	@Test
+    void smsConVehiculoConservaElMotivoCompletoEnPartes() {
+        var turno = turno("Revisión eléctrica y operación ".repeat(12), EstadoProgramacion.NOTIFICADA);
+        String sms = NotificacionSmsService.smsAsignacion(turno, conVehiculo());
+        assertThat(sms).contains("01/10 06:00 PM", "02/10 02:00 AM", "KDX915", turno.getMotivo());
+        var partes = PartesSms.dividir(sms);
+        assertThat(partes.size()).isGreaterThan(1);
+        assertThat(partes).allMatch(parte -> parte.length() <= 70);
+        String unido = partes.stream().map(parte -> parte.substring(parte.indexOf(") ") + 2))
+                .collect(java.util.stream.Collectors.joining());
+        assertThat(unido).isEqualTo(sms);
+    }
+
+    private static ViajePasajero conVehiculo() {
 		Vehiculo vehiculo = new Vehiculo();
 		vehiculo.setPlaca("KDX915");
 		vehiculo.setConductor("Luis Perez");
@@ -261,6 +274,7 @@ class NotificacionSmsServiceTest {
 		viaje.setDestino(destino);
 		ViajePasajero pasajero = new ViajePasajero();
 		pasajero.setViaje(viaje);
+        Colaborador residente=new Colaborador();residente.setLugarResidencia("Barrio Residencial");pasajero.setColaborador(residente);
 		return pasajero;
 	}
 }

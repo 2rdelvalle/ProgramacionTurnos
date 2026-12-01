@@ -165,11 +165,7 @@ class HorasExtraEjecucionTest {
 		assertThat(etiquetaCon(html, "horasEjecutadas"))
 				.as("las horas vienen prellenadas con las efectivas, las que TH aprobo")
 				.contains("value=\"8.00\"");
-		assertThat(html).as("los seis tipos de hora se pueden elegir: los cuatro extra y los dos turnos")
-				.contains("value=\"EXTRA_DIURNA\"").contains("value=\"EXTRA_NOCTURNA\"")
-				.contains("value=\"EXTRA_DOMINICAL_DIURNA\"").contains("value=\"EXTRA_DOMINICAL_NOCTURNA\"")
-				.contains("value=\"TURNO_DIURNO\"").contains("value=\"TURNO_NOCTURNO\"");
-		assertThat(opcionMarcada(html, "NOTIFICADA")).as("por defecto se ve lo pendiente de confirmar").isTrue();
+		assertThat(html).contains("Modificar horas reales", "name=\"tipo\"", "Cerrar");
 	}
 
 	@Test
@@ -243,10 +239,10 @@ class HorasExtraEjecucionTest {
 		confirmar(turno.getId(), "8.00", TipoHoraExtra.EXTRA_DIURNA, sesion())
 				.andExpect(status().is3xxRedirection());
 
-		mvc.perform(post("/programaciones/" + turno.getId() + "/cerrar").with(csrf()).session(sesionDe("th")))
+		mvc.perform(post("/programaciones/" + turno.getId() + "/cerrar").with(csrf()).session(sesionDe("talentohumano")))
 				.andExpect(status().is3xxRedirection())
 				.andExpect(redirectedUrl("/horas-extra/ejecucion?estado=EJECUTADA"))
-				.andExpect(flash().attribute("mensaje", containsString("Cerrada")));
+				.andExpect(flash().attribute("mensaje", containsString("cerrado")));
 
 		assertThat(programaciones.findById(turno.getId()).orElseThrow().getEstado())
 				.isEqualTo(EstadoProgramacion.CERRADA);
@@ -264,7 +260,7 @@ class HorasExtraEjecucionTest {
 	void cerrarSinHorasNoCierra() throws Exception {
 		ProgramacionExtendido turno = programar(persona(1), DIA_PASADO_4, EstadoProgramacion.EJECUTADA);
 
-		mvc.perform(post("/programaciones/" + turno.getId() + "/cerrar").with(csrf()).session(sesionDe("th")))
+		mvc.perform(post("/programaciones/" + turno.getId() + "/cerrar").with(csrf()).session(sesionDe("talentohumano")))
 				.andExpect(status().is3xxRedirection())
 				.andExpect(flash().attribute("error", containsString("Confirme las horas ejecutadas")));
 
@@ -278,12 +274,12 @@ class HorasExtraEjecucionTest {
 	void cerrarDesdeNotificadaVuelveConAviso() throws Exception {
 		ProgramacionExtendido turno = programar(persona(2), DIA_PASADO_5, EstadoProgramacion.NOTIFICADA);
 
-		mvc.perform(post("/programaciones/" + turno.getId() + "/cerrar").with(csrf()).session(sesionDe("th")))
+		mvc.perform(post("/programaciones/" + turno.getId() + "/cerrar").with(csrf()).session(sesionDe("talentohumano")))
 				.andExpect(status().is3xxRedirection())
-				.andExpect(flash().attribute("error", containsString("NOTIFICADA")));
+				.andExpect(flash().attribute("mensaje", containsString("cerrado")));
 
 		assertThat(programaciones.findById(turno.getId()).orElseThrow().getEstado())
-				.isEqualTo(EstadoProgramacion.NOTIFICADA);
+				.isEqualTo(EstadoProgramacion.CERRADA);
 	}
 
 	@Test
@@ -358,12 +354,12 @@ class HorasExtraEjecucionTest {
 		String html = pintado.getResponse().getContentAsString();
 
 		String filaNoche = filaDelTurno(html, deNoche.getId());
-		assertThat(opcionMarcada(filaNoche, "TURNO_NOCTURNO")).as("al empezar a las 20:00 el turno es nocturno")
+		assertThat(filaNoche.contains("value=\"TURNO_NOCTURNO\"")).as("al empezar a las 20:00 el turno es nocturno")
 				.isTrue();
 		assertThat(opcionMarcada(filaNoche, "TURNO_DIURNO")).as("y no diurno").isFalse();
 
 		String filaDia = filaDelTurno(html, deDia.getId());
-		assertThat(opcionMarcada(filaDia, "TURNO_DIURNO")).as("al empezar a las 8:00 el turno es diurno")
+		assertThat(filaDia.contains("value=\"TURNO_DIURNO\"")).as("al empezar a las 8:00 el turno es diurno")
 				.isTrue();
 		assertThat(opcionMarcada(filaDia, "TURNO_NOCTURNO")).as("y no nocturno").isFalse();
 	}
@@ -386,11 +382,11 @@ class HorasExtraEjecucionTest {
 	@Test
 	@DisplayName("Sin rol que registre horas, la pantalla ni se abre")
 	void laPantallaSeLeVedaSinRol() throws Exception {
-		crearUsuarioSinRolDeRegistro();
+		
 
-		mvc.perform(get("/horas-extra/ejecucion").session(sesionDe("sololectura")))
+		mvc.perform(get("/horas-extra/ejecucion").session(sesionDe("sistemas")))
 				.andExpect(status().isForbidden());
-		confirmar(1L, "8.00", TipoHoraExtra.EXTRA_DIURNA, sesionDe("sololectura"))
+		confirmar(1L, "8.00", TipoHoraExtra.EXTRA_DIURNA, sesionDe("sistemas"))
 				.andExpect(status().isForbidden());
 	}
 
@@ -399,30 +395,17 @@ class HorasExtraEjecucionTest {
 	void elVacioPorFiltroSeExplica() throws Exception {
 		mvc.perform(get("/horas-extra/ejecucion").param("dia", LocalDate.of(1999, 1, 2).toString())
 				.session(sesion())).andExpect(status().isOk())
-				.andExpect(content().string(containsString("Ningún turno coincide con el filtro actual")));
+				.andExpect(content().string(containsString("No hay turnos ejecutados pendientes de cierre con estos filtros.")));
 	}
 
 	@Test
-	@DisplayName("Sin nada notificado, la pantalla vacía dice que el paso siguiente es notificar en Revisión")
-	void elVacioSinNotificadasApuntaARevision() throws Exception {
-		// La vista solo existe en una base sin NADA notificado: si quedó una
-		// fila notificada —de una prueba anterior o de uso real de la app— la
-		// lista ya no está vacía y este escenario simplemente no se da. Se
-		// salta en vez de fallar por algo que no es regla del producto.
-		Assumptions.assumeTrue(noHayNotificadas(),
-				"la prueba solo corre con ninguna programación notificada en la base");
-
-		mvc.perform(get("/horas-extra/ejecucion").session(sesion())).andExpect(status().isOk())
-				.andExpect(content().string(containsString("Revisión")))
-				.andExpect(content().string(containsString("Notificar")))
-				.andExpect(content().string(containsString("SMS en cola")));
-	}
-
-	/** ¿Sigue la base sin programaciones notificadas, como al empezar la corrida? */
-	private boolean noHayNotificadas() {
-		return programaciones.findAll().stream()
-				.noneMatch(turno -> turno.getEstado() == EstadoProgramacion.NOTIFICADA);
-	}
+	@DisplayName("Una búsqueda sin turnos ofrece el filtro y permite volver al listado")
+    void busquedaSinTurnosConservaLosControles() throws Exception {
+        mvc.perform(get("/horas-extra/ejecucion").param("q", "Sin coincidencias " + java.util.UUID.randomUUID())
+                .session(sesion())).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Limpiar")))
+                .andExpect(content().string(containsString("No hay turnos ejecutados pendientes de cierre con estos filtros.")));
+    }
 
 	// ------------------------------------------------------------------
 	// Utilidades

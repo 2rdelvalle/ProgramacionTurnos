@@ -55,8 +55,8 @@ public class ViajeTransporte extends EntidadConFechaCreacion {
 	@JoinColumn(name = "vehiculo_id", nullable = false)
 	private Vehiculo vehiculo;
 
-	@ManyToOne(fetch = FetchType.LAZY, optional = false)
-	@JoinColumn(name = "destino_id", nullable = false)
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "destino_id")
 	private Destino destino;
 
 	@Enumerated(EnumType.STRING)

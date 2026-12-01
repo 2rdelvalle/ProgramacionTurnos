@@ -556,7 +556,7 @@
 
 		<div class="campo campo--buscar">
 			<label class="campo__etiqueta" for="filtro-q">Buscar</label>
-			<input id="filtro-q" type="search" name="q" th:value="${q}" placeholder="Nombre o documento">
+			<input maxlength="30" id="filtro-q" type="search" name="q" th:value="${q}" placeholder="Nombre o documento">
 		</div>
 
 		<div class="filtros__fin">
@@ -570,7 +570,7 @@
 	</form>
 
 	<!-- ======== SELECCIÓN Y PARÁMETROS (form B) ======== -->
-	<form id="seleccion-form" th:action="@{/programaciones/nueva}" method="get">
+	<form id="seleccion-form" th:action="@{/programaciones/preparar}" method="post" data-seleccion-masiva="programacion">
 		<input type="hidden" name="masivo" value="1">
 
 		<div class="tarjeta tarjeta--listado">
@@ -620,7 +620,7 @@
 							<option th:each="tipo : ${tiposOperacion}" th:value="${tipo.id}"
 									th:text="${tipo.nombre}">Op</option>
 						</select>
-						<input type="search" placeholder="Escriba para filtrar…" autocomplete="off"
+						<input maxlength="160" type="search" placeholder="Escriba para filtrar…" autocomplete="off"
 							   data-buscar-select aria-label="Filtrar la lista de operaciones">
 						<span class="campo__ayuda">Queda en todas las fichas; se puede cambiar después.</span>
 					</label>
@@ -651,7 +651,7 @@
 					<thead>
 					<tr>
 						<th class="celda-sel">
-							<input type="checkbox" id="marcar-todos" title="Seleccionar todas las de la pantalla">
+							<input type="checkbox" id="marcar-todos" title="Seleccionar las personas de esta página" data-marcar-pagina>
 						</th>
 						<th>Colaborador</th>
 						<th>Cargo</th>
@@ -688,39 +688,16 @@
 			</div>
 
 			<div class="tarjeta__cuerpo">
-				<div class="pie-seleccion">
-					<span class="cuenta" id="cuenta-seleccion">0 persona(s) marcada(s)</span>
-					<button type="submit" class="boton boton--primario" id="boton-preparar">
+				<p class="alerta alerta--error" data-error-masiva role="alert" hidden></p><div class="seleccion-herramientas"><button type="button" class="boton boton--contorno" data-marcar-todos>Seleccionar todo el resultado</button><button type="button" class="boton boton--fantasma" data-desmarcar>Limpiar selección</button></div><div class="pie-seleccion">
+					<span class="cuenta" id="cuenta-seleccion" data-cuenta-masiva aria-live="polite">0 persona(s) marcada(s)</span>
+					<button type="submit" class="boton boton--primario" id="boton-preparar" data-enviar-masiva>
 						<i class="fas fa-file-circle-plus"></i> Preparar fichas
 					</button>
 				</div>
 			</div>
 		</div>
 	</form>
-
-	<script>
-		(function () {
-			var todos = document.getElementById('marcar-todos');
-			var cajas = document.querySelectorAll('#seleccion-form input[name="ids"]');
-			var cuenta = document.getElementById('cuenta-seleccion');
-
-			function actualizar() {
-				var marcadas = 0;
-				for (var i = 0; i < cajas.length; i++) {
-					if (cajas[i].checked) marcadas++;
-				}
-				cuenta.textContent = marcadas + ' persona(s) marcada(s)';
-			}
-
-			if (todos) {
-				todos.addEventListener('change', function () {
-					for (var i = 0; i < cajas.length; i++) cajas[i].checked = todos.checked;
-					actualizar();
-				});
-			}
-			for (var i = 0; i < cajas.length; i++) cajas[i].addEventListener('change', actualizar);
-		})();
-	</script>
+<script th:src="@{/js/seleccion-masiva.js}" defer></script>
 
 </div>
 </body>

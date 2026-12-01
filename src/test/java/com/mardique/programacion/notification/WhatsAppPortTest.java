@@ -1,0 +1,33 @@
+package com.mardique.programacion.notification;
+
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class WhatsAppPortTest {
+    @Test
+    void enviaElAvisoCompletoAlNumeroDeLaFicha() throws Exception {
+        var request = new AtomicReference<String>();
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/message/sendText/mardique", exchange -> {
+            request.set(exchange.getRequestHeaders().getFirst("apikey") + " " +
+                    new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            byte[] json = "{\"key\":{\"id\":\"prueba\"}}".getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type","application/json");
+            exchange.sendResponseHeaders(201,json.length);
+            try(var out=exchange.getResponseBody()){out.write(json);}
+        });
+        server.start();
+        try {
+            var client = new WhatsAppPort("http://127.0.0.1:"+server.getAddress().getPort(),"local","mardique");
+            String motivo = "Mantenimiento ".repeat(40);
+            assertEquals("prueba", client.enviar("3000000001",motivo));
+            assertTrue(request.get().startsWith("local "));
+            assertTrue(request.get().contains("573000000001"));
+            assertTrue(request.get().contains(motivo));
+        } finally {server.stop(0);}
+    }
+}

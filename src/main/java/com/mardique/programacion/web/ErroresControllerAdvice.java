@@ -31,7 +31,27 @@ import com.mardique.programacion.service.TransicionNoValidaException;
 @ControllerAdvice
 public class ErroresControllerAdvice {
 
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public String imagenGrande(RedirectAttributes r) {
+        r.addFlashAttribute("error","La imagen supera el tamaño permitido. Seleccione un PNG o JPG de máximo 10 MB.");
+        return "redirect:/sistemas/usuarios";
+    }
+
 	private static final Logger log = LoggerFactory.getLogger(ErroresControllerAdvice.class);
+
+	@ExceptionHandler(IllegalArgumentException.class)
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	public String datoInvalido(IllegalArgumentException excepcion, Model modelo) {
+		modelo.addAttribute("error", excepcion.getMessage());
+		return "error-regla";
+	}
+
+	@ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+	@ResponseStatus(HttpStatus.CONFLICT)
+	public String datoDuplicado(Model modelo) {
+		modelo.addAttribute("error", "No se pudo guardar: el registro está duplicado o tiene datos relacionados. Revise el documento, los campos y sus referencias antes de volver a guardar.");
+		return "error-regla";
+	}
 
 	@ExceptionHandler(AccesoFueraDeAlcanceException.class)
 	@ResponseStatus(HttpStatus.FORBIDDEN)

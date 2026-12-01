@@ -92,7 +92,7 @@ class AlimentacionPantallaTest {
 	@Test
 	@DisplayName("La pantalla separa meriendas y cenas por las horas y deja fuera la jornada normal")
 	void laPantallaClasificaSegunLasHorasDelPrograma() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 		Montaje montaje = null;
 		try {
 			montaje = montar();
@@ -130,7 +130,7 @@ class AlimentacionPantallaTest {
 	@Test
 	@DisplayName("Guardar la lista la persiste y abre su reporte imprimible")
 	void guardarLaListaAbreElReporteListoParaImprimir() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 		Montaje montaje = null;
 		try {
 			montaje = montar();
@@ -142,7 +142,7 @@ class AlimentacionPantallaTest {
 			assertThat(guardadas.get(0).getId()).isEqualTo(listaId);
 			assertThat(guardadas.get(0).getTipo()).isEqualTo(TipoAlimentacion.MERIENDA);
 			assertThat(guardadas.get(0).getCreadoPor().getUsername()).as("debe registrar quién la armó")
-					.isEqualTo("th");
+					.isEqualTo("talentohumano");
 
 			var filas = personasDeListas.findByListaIdOrderByIdAsc(listaId);
 			assertThat(filas).hasSize(1);
@@ -178,7 +178,7 @@ class AlimentacionPantallaTest {
 	@Test
 	@DisplayName("Sin ninguna persona marcada el servidor rechaza y no deja lista a medias")
 	void sinPersonasMarcadasSeRechazaSinCrearLista() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 		try {
 			mvc.perform(post("/alimentacion/listas").with(csrf()).session(sesion).param("dia", DIA.toString())
 					.param("tipo", "CENA")).andExpect(status().is3xxRedirection())
@@ -197,7 +197,7 @@ class AlimentacionPantallaTest {
 	@Test
 	@DisplayName("Mandar una cena en la lista de meriendas se rechaza con el motivo")
 	void mandarUnaCenaEnLaListaDeMeriendaSeRechaza() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 		Montaje montaje = null;
 		try {
 			montaje = montar();
@@ -220,7 +220,7 @@ class AlimentacionPantallaTest {
 	@Test
 	@DisplayName("Quien ya entró en la lista del día queda sin casilla y con el aviso puesto")
 	void laPersonaYaEnLaListaQuedaDeshabilitada() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 		Montaje montaje = null;
 		try {
 			montaje = montar();
@@ -252,13 +252,13 @@ class AlimentacionPantallaTest {
 	@Test
 	@DisplayName("Eliminar la lista borra sus filas y la persona vuelve a poder elegirse")
 	void eliminarLaListaDevuelveALaPersonaParaElegirla() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 		Montaje montaje = null;
 		try {
 			montaje = montar();
 			Long listaId = guardarLista(sesion, TipoAlimentacion.CENA, montaje.cena().getId());
 
-			mvc.perform(post("/alimentacion/listas/{id}/eliminar", listaId).with(csrf())
+			mvc.perform(post("/alimentacion/listas/{id}/eliminar", listaId).with(csrf()).param("motivo","Corrección de la lista de prueba")
 					.param("dia", DIA.toString()).session(sesion)).andExpect(status().is3xxRedirection())
 					.andExpect(flash().attribute("mensaje", containsString("Lista eliminada")));
 
@@ -284,7 +284,7 @@ class AlimentacionPantallaTest {
 	@Test
 	@DisplayName("El historial lista las listas guardadas con fecha, tipo y conteo")
 	void elHistorialMuestraLasListasGuardadas() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 		Montaje montaje = null;
 		try {
 			montaje = montar();
@@ -322,7 +322,7 @@ class AlimentacionPantallaTest {
 	@Test
 	@DisplayName("Guardar ambas listas crea meriendas y cenas de una vez y la segunda vez avisa")
 	void guardarAmbasListasCreaLasDosDeUnaVez() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 		Montaje montaje = null;
 		try {
 			montaje = montar();
@@ -343,7 +343,7 @@ class AlimentacionPantallaTest {
 				} else {
 					assertThat(filas).as("las cenas son las dos que entran a las 15:40").hasSize(2);
 				}
-				assertThat(lista.getCreadoPor().getUsername()).isEqualTo("th");
+				assertThat(lista.getCreadoPor().getUsername()).isEqualTo("talentohumano");
 			}
 
 			String plano = pantalla(sesion, DIA).replaceAll("\\s+", " ");
@@ -423,7 +423,7 @@ class AlimentacionPantallaTest {
 	 * anterior.
 	 */
 	private Montaje montar() {
-		Usuario th = usuarios.findByUsername("th")
+		Usuario th = usuarios.findByUsername("talentohumano")
 				.orElseThrow(() -> new AssertionError("el usuario th debe existir"));
 		Area area = areas.findByActivaTrueOrderByNombreAsc().stream().findFirst()
 				.orElseThrow(() -> new AssertionError("debe haber un área activa"));

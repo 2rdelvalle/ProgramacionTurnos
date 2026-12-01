@@ -17,8 +17,7 @@
 	<title>Acceso · Mardique</title>
 	<link rel="stylesheet" th:href="@{/vendor/fontawesome/css/all.min.css}">
 	<link rel="stylesheet" th:href="@{/css/app.css}">
-	<link rel="icon"
-		  href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230b1929'/><text x='16' y='23' font-size='17' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='%23f09a36'>M</text></svg>">
+	
 	<script th:src="@{/js/app.js}" defer></script>
 
 	<!--
@@ -374,6 +373,8 @@
 			}
 		}
 	</style>
+<link rel="icon" type="image/png" th:href="@{/images/Icon180.png(v=20261123d)}">
+	<th:block th:replace="~{fragments/navegacion :: cabecera}"></th:block>
 </head>
 
 <body class="acceso">
@@ -424,7 +425,7 @@
 			<p>Sociedad Portuaria Mardique S.A.</p>
 		</div>
 
-		<div class="acceso__cuerpo">
+		<div class="acceso__cuerpo"><div class="alerta alerta--ok" th:if="${param.clave}">Contraseña actualizada. Ingrese con su nueva contraseña.</div>
 
 			<div class="alerta alerta--error" th:if="${param.error}">
 				<span class="alerta__icono"><i class="fas fa-circle-xmark"></i></span>
@@ -446,26 +447,23 @@
 				<span class="alerta__icono"><i class="fas fa-triangle-exclamation"></i></span>
 				<div>
 					<strong>Sesión expirada</strong>
-					La sesión expiró por inactividad. Ingrese de nuevo.
+					La sesión o el formulario anterior ya no es válido. Ingrese nuevamente desde esta pantalla.
 				</div>
 			</div>
 
 			<form th:action="@{/login}" method="post" autocomplete="on">
-				<!-- CSRF explícito: evita que SpringActionTagProcessor lo inyecte
-				     implícitamente y toque la sesión HTTP tras el commit del
-				     redirect de logout. Con CookieCsrfTokenRepository el token
-				     se resuelve desde la cookie XSRF-TOKEN. -->
+				<!-- Token ligado a la sesión actual. -->
 				<input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
 
 				<label class="campo">
 					<span class="campo__etiqueta">Usuario</span>
-					<input type="text" name="username" autocomplete="username" required autofocus
-						   spellcheck="false" placeholder="th, operaciones, basculas">
+					<input maxlength="60" type="text" name="username" autocomplete="username" required autofocus
+						   spellcheck="false" placeholder="Su usuario">
 				</label>
 
 				<label class="campo">
 					<span class="campo__etiqueta">Contraseña</span>
-					<input type="password" name="password" autocomplete="current-password" required
+					<input maxlength="128" type="password" name="password" autocomplete="current-password" required
 						   placeholder="••••••••">
 				</label>
 
@@ -478,6 +476,7 @@
 	</div>
 </div>
 
+<span id="vista-lista" hidden></span>
 </body>
 
 </html>

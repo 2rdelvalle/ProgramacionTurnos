@@ -26,7 +26,11 @@ import com.mardique.programacion.domain.ViajeTransporte;
 @Controller
 @PreAuthorize("hasAnyRole('TALENTO_HUMANO','ADMIN')")
 public class TransporteController {
+	@org.springframework.beans.factory.annotation.Autowired
+	private com.mardique.programacion.service.SeguimientoOperativoService seguimiento;
 
+	@org.springframework.beans.factory.annotation.Autowired
+    private com.mardique.programacion.service.RutaRapidaService rutasRapidas;
 	private final TransporteService transporte;
 
 	public TransporteController(TransporteService transporte) {
@@ -96,10 +100,10 @@ public class TransporteController {
 		modelo.addAttribute("dia", fecha);
 		modelo.addAttribute("viajes", viajes);
 		modelo.addAttribute("salidas", salidas);
+        modelo.addAttribute("diasTransporte",salidas.stream().map(v->v.getSalida().toLocalDate()).distinct().sorted(java.util.Comparator.reverseOrder()).toList());
 		modelo.addAttribute("ingresos", ingresos);
 		modelo.addAttribute("programaciones", programaciones);
 		modelo.addAttribute("vehiculos", transporte.vehiculosActivos());
-		modelo.addAttribute("destinos", transporte.destinosActivos());
 		modelo.addAttribute("conteos", conteos);
 		modelo.addAttribute("cupos", cupos);
 		modelo.addAttribute("viajeDeProgramacion", viajeDeProgramacion);
@@ -124,12 +128,18 @@ public class TransporteController {
 	 * catálogo de vehículos se mudó aquí, donde se consulta sin importar qué
 	 * día se esté mirando.
 	 */
+    @GetMapping("/transporte/vehiculos/disponibles") @org.springframework.web.bind.annotation.ResponseBody
+    public java.util.List<java.util.Map<String,Object>> disponibles(@RequestParam LocalDate dia,@RequestParam java.time.LocalTime hora){return rutasRapidas.disponibles(dia.atTime(hora));}
+    @PostMapping("/transporte/ruta-rapida")
+    public String activarRuta(@RequestParam LocalDate dia,@RequestParam java.time.LocalTime hora,@RequestParam Long vehiculoId,@RequestParam(required = false) Long destinoId,@RequestParam TipoViaje tipo,RedirectAttributes r){
+        try{rutasRapidas.activar(dia,hora,vehiculoId,destinoId,tipo);r.addFlashAttribute("mensaje","Ruta creada. Puede asignar el personal al vehículo.");return "redirect:/transporte?dia="+dia;}
+        catch(IllegalArgumentException|IllegalStateException|org.springframework.dao.DataAccessException e){r.addFlashAttribute("error",e instanceof org.springframework.dao.DataAccessException?"No se pudo reservar el vehículo. Actualice la lista e intente nuevamente.":e.getMessage());return "redirect:/transporte?dia="+dia;}
+    }
 	@GetMapping("/transporte/vehiculos")
 	public String pantallaVehiculos(@RequestParam(required = false) LocalDate dia, Model modelo) {
 		LocalDate fecha = dia == null ? LocalDate.now() : dia;
 		modelo.addAttribute("dia", fecha);
 		modelo.addAttribute("vehiculos", transporte.vehiculosActivos());
-		modelo.addAttribute("destinos", transporte.destinosActivos());
 		return "vehiculos";
 	}
 
@@ -175,6 +185,7 @@ public class TransporteController {
 		Map<Long, Integer> conteos = new LinkedHashMap<>();
 		salidas.forEach(viaje -> conteos.put(viaje.getId(), transporte.pasajeros(viaje.getId()).size()));
 		modelo.addAttribute("salidas", salidas);
+        modelo.addAttribute("diasTransporte",salidas.stream().map(v->v.getSalida().toLocalDate()).distinct().sorted(java.util.Comparator.reverseOrder()).toList());
 		modelo.addAttribute("conteos", conteos);
 		return "transporte-historial";
 	}
@@ -189,7 +200,7 @@ public class TransporteController {
 	 */
 	@PostMapping("/transporte/viajes")
 	public String crearViaje(@RequestParam LocalDateTime salida, @RequestParam Long vehiculoId,
-			@RequestParam Long destinoId, @RequestParam(required = false) TipoViaje tipo,
+			@RequestParam(required = false) Long destinoId, @RequestParam(required = false) TipoViaje tipo,
 			@RequestParam(required = false) LocalDate hasta, RedirectAttributes redireccion) {
 		boolean ingreso = tipo == TipoViaje.INGRESO;
 		try {
@@ -420,10 +431,10 @@ public class TransporteController {
 	}
 
 	@PostMapping("/transporte/viajes/{viajeId}/eliminar")
-	public String eliminarViaje(@PathVariable Long viajeId, @RequestParam LocalDate dia,
+	public String eliminarViaje(@PathVariable Long viajeId, @RequestParam LocalDate dia, @RequestParam String motivo,
 			RedirectAttributes redireccion) {
 		try {
-			transporte.eliminarViaje(viajeId);
+			seguimiento.eliminarViaje(viajeId, motivo);
 			redireccion.addFlashAttribute("mensaje", "Salida eliminada.");
 		} catch (IllegalArgumentException | IllegalStateException excepcion) {
 			redireccion.addFlashAttribute("error", excepcion.getMessage());

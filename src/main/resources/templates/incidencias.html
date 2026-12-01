@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" th:replace="~{fragments/layout :: pagina('Incidencias por día', 'incidencias', ~{::contenido})}">
+<body>
+<main th:fragment="contenido" class="entrega-pagina">
+<header class="gestion-hero"><span class="gestion-icono"><i class="fas fa-history" aria-hidden="true"></i></span><div><span class="gestion-eyebrow">PROGRAMACIÓN DE TURNOS</span><h1>Incidencias por día</h1><p>Historial diario de acciones, responsables y motivos registrados.</p></div></header>
+<div class="alerta alerta--error" th:if="${error}" th:text="${error}">
+</div>
+<div class="alerta" th:if="${mensaje}" th:text="${mensaje}">
+</div>
+<form method="get" class="filtros">
+<label class="campo">Día <input type="date" name="dia" th:value="${dia}" required>
+</label>
+<button class="boton">Consultar</button>
+<a class="boton boton--fantasma" href="?">Hoy</a>
+</form>
+<section class="tarjeta gestion-registros"><header class="tarjeta__cabecera"><span class="gestion-icono"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i></span><div><h2>Actividad registrada</h2><p>Historial de acciones, novedades, recepción y motivos. Se muestran hasta 500 eventos del día, limitados a sus áreas.</p></div></header>
+<div class="tarjeta__cuerpo"><div class="tabla-envoltura">
+<table class="tabla">
+<thead>
+<tr>
+<th>Fecha</th>
+<th>Responsable</th>
+<th>Evento</th>
+<th>Motivo</th>
+</tr>
+</thead>
+<tbody>
+<tr th:each="e : ${eventos}">
+<td data-label="Fecha" th:text="${#dates.format(e.fecha,'dd/MM/yyyy hh:mm a')}">
+</td>
+<td data-label="Responsable" th:text="${e.actor}">
+</td>
+<td data-label="Evento" th:text="${e.evento}">
+</td>
+<td data-label="Motivo" th:text="${e.motivo}">
+</td>
+</tr>
+</tbody>
+</table>
+<p th:if="${#lists.isEmpty(eventos)}">No hay incidencias para este día dentro de su alcance.</p>
+</div>
+</div></section>
+</main>
+</body>
+</html>

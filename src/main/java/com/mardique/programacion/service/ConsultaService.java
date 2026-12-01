@@ -87,6 +87,7 @@ public class ConsultaService {
 	private final AlcanceAreaService alcance;
 
 	private final SalarioService salarios;
+    @org.springframework.beans.factory.annotation.Autowired private com.mardique.programacion.repository.ColaboradorNoDisponibleRepository ausencias;
 
 	public ConsultaService(ColaboradorRepository colaboradores,
 			ProgramacionExtendidoRepository programaciones, AreaRepository areas, AlcanceAreaService alcance,
@@ -98,6 +99,30 @@ public class ConsultaService {
 		this.salarios = salarios;
 	}
 
+    public record EstadoLaboralDto(String nombre,LocalDateTime desde,LocalDateTime hasta,LocalDate fechaRetiro) {}
+
+    @Transactional(readOnly=true)
+    public Map<Long,List<EstadoLaboralDto>> estadosLaborales(List<ColaboradorFilaDto> filas) {
+        if(filas.isEmpty())return Map.of();
+        var ids=filas.stream().map(ColaboradorFilaDto::id).toList();
+        Map<Long,List<EstadoLaboralDto>> resultado=new HashMap<>();
+        java.util.Set<Long> activos=new java.util.HashSet<>();
+        var hoy=LocalDate.now(java.time.ZoneId.of("America/Bogota"));
+        for(var c:colaboradores.findAllById(ids)) {
+            alcance.verificar(c.getArea().getId());
+            String estado=c.getFechaRetiro()!=null?"RETIRADO":!c.isActivo()?"INACTIVO":!c.disponibleEn(hoy)?"VIGENCIA VENCIDA":"ACTIVO";
+            resultado.put(c.getId(),new java.util.ArrayList<>(List.of(new EstadoLaboralDto(estado,null,null,c.getFechaRetiro()))));
+            if("ACTIVO".equals(estado))activos.add(c.getId());
+        }
+        for(var n:ausencias.findSolapadosDe(ids,hoy.atStartOfDay(),hoy.plusDays(1).atStartOfDay())) {
+            Long id=n.getColaborador().getId();
+            if(!activos.contains(id))continue;
+            var estados=resultado.get(id);
+            estados.removeIf(e->"ACTIVO".equals(e.nombre()));
+            estados.add(new EstadoLaboralDto(n.getNovedad()==null?n.getTipo().name():n.getNovedad().getNombre(),n.getDesde(),n.getHasta(),null));
+        }
+        return resultado;
+    }
 	// -----------------------------------------------------------------
 	// Colaboradores
 	// -----------------------------------------------------------------
@@ -121,7 +146,14 @@ public class ConsultaService {
 	 */
 	@Transactional(readOnly = true)
 	public List<ColaboradorFilaDto> colaboradores(Long areaId, String texto) {
-		List<Area> visibles = areasVisibles();
+        return colaboradores(areaId, texto, false);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ColaboradorFilaDto> colaboradores(Long areaId, String texto, boolean retirados) {
+		var todas = areas.findAll();
+		var permitidas = alcance.areasVisibles(todas.stream().map(Area::getId).toList());
+		List<Area> visibles = todas.stream().filter(a -> permitidas.contains(a.getId())).toList();
 		if (visibles.isEmpty()) {
 			return List.of();
 		}
@@ -131,7 +163,7 @@ public class ConsultaService {
 		List<Long> candidatas = areaId != null ? List.of(areaId)
 				: visibles.stream().map(Area::getId).toList();
 
-		var filtrados = colaboradores.findByAreaIdInAndActivoTrueOrderByNombresAsc(candidatas).stream()
+		var filtrados = colaboradores.listarPorRetiro(candidatas, retirados).stream()
 				.filter(colaborador -> coincide(colaborador.getNombreCompleto(), texto)
 						|| coincide(colaborador.getDocumento(), texto))
 				.toList();
@@ -209,6 +241,13 @@ public class ConsultaService {
 				.map(ProgramacionFilaDto::de);
 	}
 
+ @Transactional(readOnly=true)
+ public Page<ProgramacionFilaDto> paraConfirmar(String q,LocalDate dia,int pagina){
+ var visibles=areasVisibles().stream().map(Area::getId).toList();
+ if(visibles.isEmpty())return Page.empty();
+ return programaciones.buscarParaConfirmar(visibles,LocalDateTime.now(java.time.ZoneId.of("America/Bogota")),q==null?"":q.trim(),dia==null?DESDE_CUALQUIER_FECHA:dia.atStartOfDay(),dia==null?HASTA_CUALQUIER_FECHA:dia.plusDays(1).atStartOfDay(),PageRequest.of(Math.max(pagina,0),FILAS_POR_PAGINA)).map(ProgramacionFilaDto::de);
+ }
+
 	/**
 	 * Las programaciones de un día que sí se van a trabajar, para el listado que
 	 * se le entrega a la transportadora.
@@ -261,6 +300,15 @@ public class ConsultaService {
 	// -----------------------------------------------------------------
 	// Indicadores del panel
 	// -----------------------------------------------------------------
+    @Transactional(readOnly=true)
+    public long totalBloques(EstadoProgramacion estado,String q,LocalDate dia) {
+        var visibles=areasVisibles().stream().map(Area::getId).toList();
+        if(visibles.isEmpty())return 0;
+        return programaciones.contarBloques(visibles,estado,q==null?"":q.trim(),
+            dia==null?LocalDate.of(1900,1,1).atStartOfDay():dia.atStartOfDay(),
+            dia==null?LocalDate.of(9999,1,1).atStartOfDay():dia.plusDays(1).atStartOfDay());
+    }
+
 	/** Total de colaboradores activos dentro del alcance del usuario. */
 	@Transactional(readOnly = true)
 	public long totalColaboradores() {
@@ -280,9 +328,23 @@ public class ConsultaService {
 	 */
 	@Transactional(readOnly = true)
 	public long programacionesPorRevisar() {
-		return programaciones(EstadoProgramacion.ENVIADA, null, null, 0).getTotalElements()
-				+ programaciones(EstadoProgramacion.EN_REVISION_TH, null, null, 0).getTotalElements();
+		var estados=programacionesPorEstado();
+        return estados.getOrDefault(EstadoProgramacion.ENVIADA,0L)+estados.getOrDefault(EstadoProgramacion.EN_REVISION_TH,0L);
 	}
+
+    /** Horas confirmadas que caen dentro del periodo, incluso turnos que cruzan sus límites. */
+    @Transactional(readOnly=true)
+    public BigDecimal horasProgramadasPeriodo(LocalDate desde,LocalDate hasta) {
+        var visibles=areasVisibles().stream().map(Area::getId).toList();
+        if(visibles.isEmpty())return BigDecimal.ZERO;
+        var inicio=desde.atStartOfDay();var fin=hasta.atStartOfDay();
+        long segundos=programaciones.horariosDelPeriodo(visibles,ESTADOS_DE_TRABAJO,inicio,fin).stream().mapToLong(p -> {
+            var a=p.getInicioEfectivo().isBefore(inicio)?inicio:p.getInicioEfectivo();
+            var b=p.getFinEfectivo().isAfter(fin)?fin:p.getFinEfectivo();
+            return Math.max(0,java.time.Duration.between(a,b).getSeconds());
+        }).sum();
+        return BigDecimal.valueOf(segundos).divide(BigDecimal.valueOf(3600),2,java.math.RoundingMode.HALF_UP);
+    }
 
 	/** Horas efectivas ya programadas dentro del alcance, sin cancelar. */
 	@Transactional(readOnly = true)

@@ -147,6 +147,7 @@
 
 	window.mdqAlert = function (mensaje, opciones) {
 		opciones = opciones || {};
+		opciones.mensaje = mensaje;
 		return new Promise(function (resolver) {
 			opciones.icono = opciones.icono || "info";
 			opciones.textoAceptar = opciones.textoAceptar || "Entendido";
@@ -158,6 +159,7 @@
 
 	window.mdqConfirm = function (mensaje, opciones) {
 		opciones = opciones || {};
+		opciones.mensaje = mensaje;
 		return new Promise(function (resolver) {
 			opciones.icono = opciones.icono || "question";
 			// Antes el ternario devolvía "Sí, continuar" en ambas ramas.
@@ -173,6 +175,7 @@
 
 	window.mdqPrompt = function (mensaje, opciones) {
 		opciones = opciones || {};
+		opciones.mensaje = mensaje;
 		return new Promise(function (resolver) {
 			opciones.entrada = {
 				tipo: opciones.tipoEntrada || "text",
@@ -238,6 +241,11 @@
 		}
 		evento.preventDefault();
 		evento.stopPropagation();
+		if (formulario.getAttribute("data-mdq-pendiente") === "1") {
+			return;
+		}
+		formulario.setAttribute("data-mdq-pendiente", "1");
+		var botonEnvio = evento.submitter;
 
 		var esPeligroso = formulario.getAttribute("data-confirm-peligro") === "true";
 		var esAfirmativo = formulario.getAttribute("data-confirm-afirmativo") === "true";
@@ -250,9 +258,14 @@
 			textoAceptar: formulario.getAttribute("data-confirm-ok") || "Sí, continuar",
 			textoCancelar: formulario.getAttribute("data-confirm-cancelar") || "Cancelar"
 		}).then(function (aceptado) {
+			formulario.removeAttribute("data-mdq-pendiente");
 			if (aceptado) {
 				formulario.setAttribute("data-mdq-ok", "1");
-				formulario.submit();
+				try {
+					formulario.requestSubmit(botonEnvio || undefined);
+				} finally {
+					formulario.removeAttribute("data-mdq-ok");
+				}
 			}
 		});
 	});
@@ -640,3 +653,6 @@
 		marcarErrores();
 	}
 })();
+
+// El historial del navegador no debe restaurar formularios de una sesión anterior.
+window.addEventListener("pageshow", function (evento) { if (evento.persisted) window.location.reload(); });

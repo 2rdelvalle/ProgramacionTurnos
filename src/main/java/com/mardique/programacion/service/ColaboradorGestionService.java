@@ -36,6 +36,7 @@ import com.mardique.programacion.service.dto.NovedadRegistradaDto;
 import com.mardique.programacion.web.FormularioColaborador;
 
 @Service
+@org.springframework.validation.annotation.Validated
 public class ColaboradorGestionService {
 
 	private final ColaboradorRepository colaboradores;
@@ -101,9 +102,13 @@ public class ColaboradorGestionService {
 		var disponibles = habilitaciones.findByActivaTrueOrderByNombreAsc().stream()
 				.filter(h -> !usadas.contains(h.getId()))
 				.map(h -> new ColaboradorGestionDto.HabilitacionDisponibleDto(h.getId(), h.getNombre())).toList();
-		var areasDto = areas.findByActivaTrueOrderByNombreAsc().stream()
+		var areasDto = areas.findAll().stream()
+				.filter(a -> a.isActiva() || a.getId().equals(colaborador.getArea().getId()))
+				.sorted(java.util.Comparator.comparing(Area::getNombre))
 				.map(a -> new ColaboradorGestionDto.AreaDto(a.getId(), a.getNombre())).toList();
-		var cargosDto = cargos.findByActivoTrueOrderByNombreAsc().stream()
+		var cargosDto = cargos.findAll().stream()
+				.filter(c -> c.isActivo() || c.getId().equals(colaborador.getCargo().getId()))
+				.sorted(java.util.Comparator.comparing(Cargo::getNombre))
 				.map(c -> new ColaboradorGestionDto.CargoDto(c.getId(), c.getNombre())).toList();
 		var turnosDto = turnos.findByActivoTrueOrderByNombreAsc().stream()
 				.map(t -> new ColaboradorGestionDto.TurnoDto(t.getId(), t.getNombre())).toList();
@@ -116,7 +121,7 @@ public class ColaboradorGestionService {
 
 	@PreAuthorize("hasRole('TALENTO_HUMANO')")
 	@Transactional
-	public void actualizar(Long colaboradorId, FormularioColaborador formulario) {
+	public void actualizar(Long colaboradorId, @jakarta.validation.Valid FormularioColaborador formulario) {
 		Colaborador colaborador = cargar(colaboradorId);
 		colaboradores.findByDocumento(formulario.getDocumento().trim()).ifPresent(otro -> {
 			if (!otro.getId().equals(colaboradorId)) {
@@ -126,6 +131,8 @@ public class ColaboradorGestionService {
 		Area area = areas.findById(formulario.getAreaId())
 				.orElseThrow(() -> new IllegalArgumentException("El area no existe."));
 		alcance.verificar(area.getId());
+        if (!area.isActiva() && !area.getId().equals(colaborador.getArea().getId()))
+            throw new IllegalArgumentException("El área está inactiva.");
 		Cargo cargo = cargos.findById(formulario.getCargoId())
 				.orElseThrow(() -> new IllegalArgumentException("El cargo no existe."));
 		Turno turno = formulario.getTurnoId() == null ? null : turnos.findById(formulario.getTurnoId())
@@ -135,16 +142,18 @@ public class ColaboradorGestionService {
 		colaborador.setNombres(formulario.getNombres().trim());
 		colaborador.setApellidos(formulario.getApellidos().trim());
 		colaborador.setArea(area);
-		colaborador.setCargo(cargo);
+		if (!cargo.isActivo() && !cargo.getId().equals(colaborador.getCargo().getId()))
+            throw new IllegalArgumentException("El cargo está inactivo.");
+        colaborador.setCargo(cargo);
 		colaborador.setTurno(turno);
 		colaborador.setCelular(vacioANulo(formulario.getCelular()));
 		colaborador.setFechaIngreso(formulario.getFechaIngreso());
 		colaborador.setLugarResidencia(vacioANulo(formulario.getLugarResidencia()));
 		colaborador.setUbicacionResidencia(vacioANulo(formulario.getUbicacionResidencia()));
-		colaborador.setActivo(formulario.isActivo());
+		// El estado y su motivo se modifican únicamente mediante la acción de vigencia.
 		colaboradores.save(colaborador);
 		auditoria.registrar(RegistroAuditoria.de(AccionAuditada.EDITAR, EntidadAuditada.COLABORADOR)
-				.entidadId(colaboradorId).motivo("Perfil de colaborador actualizado por Talento Humano"));
+				.entidadId(colaboradorId).motivo(formulario.getMotivoEstado() == null || formulario.getMotivoEstado().isBlank() ? "Perfil de colaborador actualizado por Talento Humano" : TextoSeguro.motivo(formulario.getMotivoEstado())));
 	}
 
 	@PreAuthorize("hasRole('TALENTO_HUMANO')")
@@ -193,14 +202,27 @@ public class ColaboradorGestionService {
 		if (vigenteDesde == null) {
 			throw new IllegalArgumentException("Indique desde cuándo rige la aptitud.");
 		}
-		if (habilitacionId == null || habilitaciones.findById(habilitacionId).isEmpty()) {
+		if (habilitacionId == null || habilitaciones.findById(habilitacionId).filter(Habilitacion::isActiva).isEmpty()) {
 			throw new IllegalArgumentException("La aptitud no existe.");
 		}
 		LinkedHashSet<Long> elegidas = new LinkedHashSet<>(personas);
-		for (Long colaboradorId : elegidas) {
+		if (elegidas.size()>100 || elegidas.contains(null)) throw new IllegalArgumentException("Seleccione entre 1 y 100 personas válidas.");
+		int asignadas=0;
+		// Orden estable al bloquear: evita carreras entre dos envíos simultáneos.
+		for (Long colaboradorId : elegidas.stream().sorted().toList()) {
+			Colaborador persona=colaboradores.bloquearPorId(colaboradorId)
+				.orElseThrow(()->new IllegalArgumentException("Una persona seleccionada ya no existe."));
+			alcance.verificar(persona.getArea().getId());
+			if(!persona.disponibleEn(vigenteDesde)) throw new IllegalArgumentException("Una persona está inactiva o su vigencia no cubre la fecha seleccionada.");
+			// Una asignación masiva no prolonga ni pisa una vigencia ya registrada.
+			boolean solapa=aptitudes.findByColaboradorIdOrderByVigenteDesdeDesc(colaboradorId).stream()
+				.anyMatch(a -> a.getHabilitacion().getId().equals(habilitacionId)
+					&& (a.getVigenteHasta()==null || !a.getVigenteHasta().isBefore(vigenteDesde)));
+			if(solapa) continue;
 			guardarAptitud(colaboradorId, habilitacionId, vigenteDesde, null);
+			asignadas++;
 		}
-		return elegidas.size();
+		return asignadas;
 	}
 
 	/** Catálogo de aptitudes activas, para el asignador masivo de la lista. */
@@ -290,7 +312,7 @@ public class ColaboradorGestionService {
 		ColaboradorNoDisponible guardado = noDisponibles.save(registro);
 		auditoria.registrar(RegistroAuditoria.de(AccionAuditada.CREAR,
 				EntidadAuditada.COLABORADOR_NO_DISPONIBLE).entidadId(guardado.getId())
-				.motivo("Novedad " + novedad.getNombre() + " registrada por Talento Humano"));
+				.motivo(TextoSeguro.motivo(observacion)));
 	}
 
 	@PreAuthorize("hasRole('TALENTO_HUMANO')")
@@ -330,13 +352,14 @@ public class ColaboradorGestionService {
 	 */
 	@PreAuthorize("hasRole('TALENTO_HUMANO')")
 	@Transactional
-	public Long crearColaborador(FormularioColaborador formulario) {
+	public Long crearColaborador(@jakarta.validation.Valid FormularioColaborador formulario) {
 		if (colaboradores.existsByDocumento(formulario.getDocumento().trim())) {
 			throw new IllegalArgumentException("El documento ya está registrado.");
 		}
 		Area area = areas.findById(formulario.getAreaId())
 				.orElseThrow(() -> new IllegalArgumentException("El área no existe."));
 		alcance.verificar(area.getId());
+        if (!area.isActiva()) throw new IllegalArgumentException("El área está inactiva.");
 		Cargo cargo = cargos.findById(formulario.getCargoId())
 				.orElseThrow(() -> new IllegalArgumentException("El cargo no existe."));
 		Turno turno = formulario.getTurnoId() == null ? null
@@ -348,16 +371,25 @@ public class ColaboradorGestionService {
 		colaborador.setNombres(formulario.getNombres().trim());
 		colaborador.setApellidos(formulario.getApellidos().trim());
 		colaborador.setArea(area);
-		colaborador.setCargo(cargo);
+		if (!cargo.isActivo()) throw new IllegalArgumentException("El cargo está inactivo.");
+        colaborador.setCargo(cargo);
 		colaborador.setTurno(turno);
 		colaborador.setCelular(vacioANulo(formulario.getCelular()));
 		colaborador.setFechaIngreso(formulario.getFechaIngreso());
 		colaborador.setLugarResidencia(vacioANulo(formulario.getLugarResidencia()));
 		colaborador.setUbicacionResidencia(vacioANulo(formulario.getUbicacionResidencia()));
-		colaborador.setActivo(formulario.isActivo());
-		Colaborador guardado = colaboradores.save(colaborador);
+		if (colaborador.getId() != null && colaborador.isActivo() != formulario.isActivo()) {
+            String motivo = TextoSeguro.motivo(formulario.getMotivoEstado());
+            colaborador.setComentario(motivo);
+        }
+        colaborador.setActivo(formulario.isActivo());
+		colaborador.setVigenteHasta(formulario.getVigenteHasta());
+        colaborador.setComentario(vacioANulo(formulario.getComentario()));
+        if (!formulario.isActivo()) colaborador.setComentario(TextoSeguro.motivo(formulario.getMotivoEstado()));
+        Colaborador guardado = colaboradores.save(colaborador);
 		auditoria.registrar(RegistroAuditoria.de(AccionAuditada.CREAR, EntidadAuditada.COLABORADOR)
-				.entidadId(guardado.getId()).motivo("Colaborador creado por Talento Humano"));
+				.entidadId(guardado.getId()).motivo(colaborador.getComentario() == null
+						? "Colaborador creado por Talento Humano" : colaborador.getComentario()));
 		return guardado.getId();
 	}
 
@@ -372,6 +404,7 @@ public class ColaboradorGestionService {
 	@Transactional
 	public void actualizarTurno(Long colaboradorId, Long turnoId) {
 		Colaborador colaborador = cargar(colaboradorId);
+        if(!colaborador.disponibleEn(LocalDate.now()))throw new IllegalArgumentException("No puede asignar turno a un colaborador inactivo, retirado o con vigencia vencida.");
 		Turno turno = turnoId == null ? null
 				: turnos.findById(turnoId)
 						.orElseThrow(() -> new IllegalArgumentException("El turno no existe."));
@@ -389,6 +422,7 @@ public class ColaboradorGestionService {
 			throw new IllegalArgumentException("Indique el nombre del cargo.");
 		}
 		String nombreLimpio = nombre.trim();
+        if (nombreLimpio.length()>120 || !nombreLimpio.matches("[\\p{L}0-9 ()/.-]+")) throw new IllegalArgumentException("El cargo admite hasta 120 caracteres de texto.");
 		if (cargos.findByNombre(nombreLimpio).isPresent()) {
 			throw new IllegalStateException("El cargo ya existe.");
 		}

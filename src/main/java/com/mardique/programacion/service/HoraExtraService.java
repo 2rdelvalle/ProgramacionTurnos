@@ -33,7 +33,7 @@ import com.mardique.programacion.security.ActualUsuario;
 @Service
 public class HoraExtraService {
 
-	private static final String EXPRESION_REGISTRO = "hasAnyRole('COORD_OPERACIONES','COORD_AREA','TALENTO_HUMANO','NOMINA')";
+	private static final String EXPRESION_REGISTRO = "hasRole('TALENTO_HUMANO') or (!hasRole('ADMIN') and hasAnyRole('COORD_OPERACIONES','COORD_AREA','NOMINA'))";
 
 	private static final List<String> MESES = List.of("enero", "febrero", "marzo", "abril", "mayo", "junio",
 			"julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre");
@@ -133,20 +133,20 @@ public class HoraExtraService {
 	@Transactional
 	public HoraExtraEjecutada confirmarEjecucion(Long programacionId, BigDecimal cantidad, TipoHoraExtra tipo,
 			String observacion) {
-		if (tipo == null || cantidad == null || cantidad.signum() <= 0) {
-			throw new IllegalArgumentException("Las horas ejecutadas y el tipo de hora son obligatorios.");
+		if (tipo == null || cantidad == null || cantidad.signum() <= 0 || cantidad.compareTo(new BigDecimal("24"))>0) {
+			throw new IllegalArgumentException("Indique el tipo y una cantidad de horas mayor que cero y de máximo 24.");
 		}
-		ProgramacionExtendido programa = programaciones.findConRelacionesById(programacionId)
+		ProgramacionExtendido programa = programaciones.bloquearConfirmacion(programacionId)
 				.orElseThrow(() -> new IllegalArgumentException("La programacion no existe."));
 		alcance.verificar(programa.getArea().getId());
-		if (programa.getInicioEfectivo().isAfter(LocalDateTime.now())) {
-			throw new IllegalStateException("La programación aún no se ha ejecutado: el turno empieza el "
-					+ fechaLarga(programa.getInicioEfectivo()) + ".");
+		if (programa.getFinEfectivo().isAfter(LocalDateTime.now(java.time.ZoneId.of("America/Bogota")))) {
+			throw new IllegalStateException("La programación aún no se ha ejecutado: el turno termina el "
+					+ fechaLarga(programa.getFinEfectivo()) + ".");
 		}
 		LocalDate fecha = programa.getInicioEfectivo().toLocalDate();
 		verificarCorteCerrado(fecha);
 
-		if (programa.getEstado() == EstadoProgramacion.NOTIFICADA) {
+		if (programa.getEstado() == EstadoProgramacion.NOTIFICADA || programa.getEstado() == EstadoProgramacion.APROBADA || programa.getEstado() == EstadoProgramacion.AJUSTADA) {
 			programacion.ejecutar(programa.getId());
 		} else if (programa.getEstado() != EstadoProgramacion.EJECUTADA) {
 			throw new TransicionNoValidaException(programa.getEstado(), EstadoProgramacion.EJECUTADA,
@@ -155,6 +155,8 @@ public class HoraExtraService {
 
 		HoraExtraEjecutada existente = horas.findByProgramacionId(programacionId).orElse(null);
 		boolean esNueva = existente == null;
+        if(!esNueva && existente.getHoras().compareTo(cantidad)!=0 && (observacion==null || observacion.isBlank())) throw new IllegalArgumentException("Explique el motivo del ajuste de horas reales.");
+        if(observacion!=null && observacion.length()>255) throw new IllegalArgumentException("La observación admite máximo 255 caracteres.");
 		HoraExtraEjecutada ejecutada = esNueva ? new HoraExtraEjecutada() : existente;
 		ejecutada.setColaborador(programa.getColaborador());
 		ejecutada.setProgramacion(programa);

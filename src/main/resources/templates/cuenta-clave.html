@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: pagina('Mi contraseña', 'cuenta', ~{::contenido})}">
+<body><main th:fragment="contenido" class="entrega-pagina">
+<header class="gestion-hero"><span class="gestion-icono"><i class="fas fa-key" aria-hidden="true"></i></span><div><h1>Mi contraseña</h1><p>Proteja el acceso a su cuenta con una frase larga y exclusiva.</p></div></header>
+<section class="tarjeta"><div class="tarjeta__cuerpo">
+<div class="alerta alerta--error" th:if="${error}" th:text="${error}"></div>
+<form th:action="@{/cuenta/clave}" method="post" class="gestion-form">
+<label class="campo gestion-ancho">Contraseña actual<input type="password" name="claveActual" required maxlength="128" autocomplete="current-password"></label>
+<label class="campo">Nueva contraseña<input type="password" name="claveNueva" required minlength="12" maxlength="72" autocomplete="new-password"><small>Al menos 12 caracteres; puede usar espacios y símbolos. Máximo 72 bytes.</small></label>
+<label class="campo">Repita la nueva contraseña<input type="password" name="confirmacion" required minlength="12" maxlength="72" autocomplete="new-password"></label>
+<button class="boton boton--primario">Actualizar contraseña</button>
+</form><p class="gestion-ayuda">Después de guardarla deberá ingresar nuevamente. Las demás sesiones de su cuenta se cerrarán en su siguiente petición.</p>
+</div></section></main></body></html>

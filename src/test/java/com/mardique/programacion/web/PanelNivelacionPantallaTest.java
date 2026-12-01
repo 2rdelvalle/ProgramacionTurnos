@@ -89,7 +89,7 @@ class PanelNivelacionPantallaTest {
 		hora(mucho, MES_LEJANO.atDay(10), "100.00");
 		hora(poco, MES_LEJANO.atDay(11), "1.00");
 
-		MvcResult pintado = mvc.perform(get("/nivelacion").param("mes", MES_LEJANO.toString()).session(sesionDe("th")))
+		MvcResult pintado = mvc.perform(get("/nivelacion").param("mes", MES_LEJANO.toString()).session(sesionDe("talentohumano")))
 				.andExpect(status().isOk()).andExpect(view().name("nivelacion"))
 				.andExpect(content().string(containsString("Gráfica de nivelación por área")))
 				.andExpect(content().string(containsString("Cerca del tope (80 %)")))
@@ -109,7 +109,7 @@ class PanelNivelacionPantallaTest {
 		hora(mucho, MES_LEJANO.atDay(10), "100.00");
 		hora(poco, MES_LEJANO.atDay(11), "1.00");
 
-		String html = mvc.perform(get("/nivelacion").param("mes", MES_LEJANO.toString()).session(sesionDe("th")))
+		String html = mvc.perform(get("/nivelacion").param("mes", MES_LEJANO.toString()).session(sesionDe("talentohumano")))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
 		assertThat(filaDe(html, mucho)).as("100 horas en un día exceden el tope diario")
@@ -123,7 +123,7 @@ class PanelNivelacionPantallaTest {
 		Colaborador conHoras = persona(0);
 		hora(conHoras, MES_LEJANO.atDay(10), "8.00");
 
-		String pantalla = mvc.perform(get("/nivelacion").param("mes", MES_LEJANO.toString()).session(sesionDe("th")))
+		String pantalla = mvc.perform(get("/nivelacion").param("mes", MES_LEJANO.toString()).session(sesionDe("talentohumano")))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 		assertThat(pantalla).as("los cuatro filtros viajan en el formulario").contains("name=\"area\"")
 				.contains("name=\"cargo\"").contains("name=\"q\"").contains("name=\"mes\"")
@@ -132,7 +132,7 @@ class PanelNivelacionPantallaTest {
 		Long cargo = conHoras.getCargo().getId();
 		String porCargo = mvc
 				.perform(get("/nivelacion").param("mes", MES_LEJANO.toString()).param("cargo", cargo.toString())
-						.session(sesionDe("th")))
+						.session(sesionDe("talentohumano")))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 		assertThat(porCargo).as("el filtro de cargo deja al colaborador de ese cargo")
 				.contains(conHoras.getNombreCompleto());
@@ -143,7 +143,7 @@ class PanelNivelacionPantallaTest {
 	void unMesSinHorasSeAvisa() throws Exception {
 		YearMonth vacio = YearMonth.now().plusMonths(5);
 
-		mvc.perform(get("/nivelacion").param("mes", vacio.toString()).session(sesionDe("th")))
+		mvc.perform(get("/nivelacion").param("mes", vacio.toString()).session(sesionDe("talentohumano")))
 				.andExpect(status().isOk()).andExpect(view().name("nivelacion"))
 				.andExpect(content().string(containsString("Sin colaboradores para mostrar")))
 				.andExpect(content().string(containsString("Sin datos para graficar")));
@@ -172,7 +172,7 @@ class PanelNivelacionPantallaTest {
 		registro.setFecha(fecha);
 		registro.setTipoHora(TipoHoraExtra.EXTRA_DIURNA);
 		registro.setHoras(new BigDecimal(cantidad));
-		registro.setRegistradoPor(usuarios.findByUsername("th")
+		registro.setRegistradoPor(usuarios.findByUsername("talentohumano")
 				.orElseThrow(() -> new AssertionError("el usuario de Talento Humano debe existir")));
 		horasCreadas.add(horas.save(registro).getId());
 	}

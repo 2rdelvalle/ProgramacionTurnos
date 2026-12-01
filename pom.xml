@@ -212,5 +212,14 @@
 			</plugin>
 		</plugins>
 	</build>
+	<profiles>
+		<profile>
+			<id>entrega</id>
+			<build>
+				<!-- Permite generar la entrega sin reemplazar el JAR abierto en Windows. -->
+				<finalName>programacion-actualizado</finalName>
+			</build>
+		</profile>
+	</profiles>
 
 </project>

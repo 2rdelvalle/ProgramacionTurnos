@@ -62,6 +62,8 @@ import com.mardique.programacion.service.dto.FichasPreparadas;
  */
 @Controller
 public class ProgramacionController {
+    @org.springframework.beans.factory.annotation.Autowired private com.mardique.programacion.service.EstadosAvisoService estadosAvisos;
+ @org.springframework.beans.factory.annotation.Autowired private com.mardique.programacion.service.CierreTurnosService cierreTurnos;
 
 	private static final String EXPRESION_COORDINADOR = "hasAnyRole('COORD_OPERACIONES','COORD_AREA')";
 
@@ -139,7 +141,7 @@ public class ProgramacionController {
 	 * al coordinador mirando una pantalla que no cambió.
 	 */
 	@PreAuthorize(EXPRESION_PROPONER)
-	@GetMapping("/programaciones/nueva")
+	@org.springframework.web.bind.annotation.RequestMapping(value={"/programaciones/nueva","/programaciones/preparar"}, method={org.springframework.web.bind.annotation.RequestMethod.GET,org.springframework.web.bind.annotation.RequestMethod.POST})
 	public String nueva(@RequestParam(required = false) LocalDate fecha,
 			@RequestParam(required = false) LocalDate hasta,
 			@RequestParam(required = false) LocalDate repetirDesde,
@@ -156,8 +158,8 @@ public class ProgramacionController {
 		// cien fichas con una operación inexistente obligaría a borrarla una
 		// por una. El selector de la pantalla masiva solo ofrece las activas,
 		// pero la URL se puede escribir a mano.
-		if (tipoOperacionId != null && tiposOperacion.findById(tipoOperacionId).isEmpty()) {
-			redireccion.addFlashAttribute("error", "La operación elegida ya no existe.");
+		if (tipoOperacionId != null && tiposOperacion.findById(tipoOperacionId).filter(com.mardique.programacion.domain.TipoOperacion::isActivo).isEmpty()) {
+			redireccion.addFlashAttribute("error", "La operación elegida ya no existe o está inactiva.");
 			return "redirect:/programaciones/nueva";
 		}
 
@@ -267,7 +269,7 @@ public class ProgramacionController {
 		modelo.addAttribute("areas", areas);
 		modelo.addAttribute("areaElegida", elegida);
 		modelo.addAttribute("q", q);
-		modelo.addAttribute("gente", elegida == null ? List.of() : consulta.colaboradores(elegida, q));
+		modelo.addAttribute("gente", elegida == null ? List.of() : consulta.colaboradores(elegida, q).stream().filter(com.mardique.programacion.service.dto.ColaboradorFilaDto::disponible).toList());
 		// La fecha por defecto del bloque es hoy, igual que en la ficha de
 		// arranque del formulario: es el día que se está diligenciando. La
 		// persona puede cambiarla, y el calendario sigue bloqueando lo pasado.
@@ -302,7 +304,7 @@ public class ProgramacionController {
 
 		List<ProgramacionExtendido> creadas;
 		try {
-			creadas = programacion.crearLote(formulario.getExtendidos());
+			creadas = programacion.crearYEnviarLote(formulario.getExtendidos());
 		} catch (LoteIncompletoException excepcion) {
 			// Los problemas vienen con el índice de la ficha, que es justo lo que
 			// hace falta: el mensaje cae en la tarjeta que se está mirando, en vez
@@ -312,21 +314,7 @@ public class ProgramacionController {
 			return repintarLote(modelo);
 		}
 
-		redireccion.addFlashAttribute("mensaje", creada(creadas.size()));
-		if (!enviar) {
-			return "redirect:" + urlResumen(creadas);
-		}
-		// El paso de revisión no cambia el contenido: si quien guarda también
-		// manda a TH, se salta la pantalla intermedia en el mismo envío. Si el
-		// servicio se niega por alguna razón, las creadas siguen en borrador y
-		// se dice; no se pierde el lote por un fallo del segundo paso.
-		try {
-			EnvioLote resultado = envioLote.enviar(creadas.stream().map(ProgramacionExtendido::getId).toList());
-			redireccion.addFlashAttribute("mensaje", creada(creadas.size()) + " " + resultado.resumen());
-		} catch (IllegalStateException | NoSuchElementException excepcion) {
-			redireccion.addFlashAttribute("error",
-					"Se crearon las propuestas pero no se pudieron enviar: " + excepcion.getMessage());
-		}
+		redireccion.addFlashAttribute("mensaje", creadas.stream().map(ProgramacionExtendido::getBloqueId).distinct().count() + " bloque(s) enviado(s) a revisión con " + creadas.size() + " colaboradores.");
 		return "redirect:/programaciones";
 	}
 
@@ -448,11 +436,15 @@ public class ProgramacionController {
 	 */
 	@PreAuthorize(EXPRESION_COORDINADOR)
 	@PostMapping("/programaciones/{id}/extender")
-	public String extender(@PathVariable Long id, @RequestParam LocalTime hasta, RedirectAttributes redireccion) {
+	public String extender(@PathVariable Long id, @RequestParam LocalTime hasta, Model modelo, RedirectAttributes redireccion) {
 		try {
-			programacion.extender(id, hasta);
-			redireccion.addFlashAttribute("mensaje",
-					"Cola creada hasta las " + hasta + ": la propuesta quedó en borrador, lista para revisar y enviar.");
+			var formulario=new FormularioProgramacionLote();
+			formulario.setExtendidos(new ArrayList<>(List.of(programacion.prepararExtension(id,hasta))));
+			prepararFormulario(modelo,formulario);
+			modelo.addAttribute("accion","/programaciones/lote");
+			modelo.addAttribute("tituloFormulario","Revisar extensión");
+			modelo.addAttribute("notaPreparacion","Extensión preparada. Solo se registrará al pulsar Guardar; cancelar no crea ningún registro.");
+			return "programacion-form";
 		} catch (NoSuchElementException | IllegalStateException excepcion) {
 			redireccion.addFlashAttribute("error", excepcion.getMessage());
 		} catch (PropuestaIncompletaException excepcion) {
@@ -475,6 +467,18 @@ public class ProgramacionController {
 	 * de alcance sigue aplicando igual que sin agrupar.
 	 */
 	@PreAuthorize(EXPRESION_TALENTO_HUMANO)
+    @PostMapping("/programaciones/bloques/{bloque}/decision")
+    public String decidirBloque(@PathVariable String bloque, @RequestParam String accion,
+            @RequestParam(required=false) LocalDateTime inicio, @RequestParam(required=false) LocalDateTime fin,
+            @RequestParam(required=false) String motivo, RedirectAttributes r) {
+        try {
+            int personas=programacion.decidirBloque(bloque,accion,inicio,fin,motivo);
+            r.addFlashAttribute("mensaje","Bloque " + (accion.equals("aprobar")?"aprobado":accion.equals("ajustar")?"ajustado":"eliminado") + ": " + personas + " colaboradores.");
+        } catch(IllegalArgumentException|IllegalStateException e) { r.addFlashAttribute("error",e.getMessage()); }
+        return "redirect:/programaciones/revision";
+    }
+
+	@PreAuthorize(EXPRESION_TALENTO_HUMANO)
 	@GetMapping("/programaciones/revision")
 	public String revision(@RequestParam(required = false) LocalDate dia, Model modelo) {
 		LocalDate fechaRevision = dia == null ? LocalDate.now() : dia;
@@ -487,8 +491,9 @@ public class ProgramacionController {
 		modelo.addAttribute("manana", fechaRevision.plusDays(1));
 		modelo.addAttribute("porDia", agruparPorDia(programacion.pendientesDeDecision(), gruposPorArea));
 		modelo.addAttribute("delDia", delDia);
+        modelo.addAttribute("estadosSms", estadosAvisos.consultar(delDia.stream().map(ProgramacionExtendido::getId).toList()));
 		modelo.addAttribute("grupoDelDia", contarPorGrupo(delDia, gruposPorArea));
-		modelo.addAttribute("totalDelDia", delDia.size());
+		modelo.addAttribute("totalDelDia", delDia.stream().map(ProgramacionExtendido::getBloqueId).distinct().count());
 		modelo.addAttribute("enRevision", programacion.estadosEnRevision());
 		return "programacion-revision";
 	}
@@ -632,13 +637,14 @@ public class ProgramacionController {
 	 * persona llegó primero o faltan horas, se vuelve a la lista con el aviso,
 	 * no con una pantalla de fallo.
 	 */
-	@PreAuthorize(EXPRESION_TALENTO_HUMANO)
+	@PreAuthorize("hasRole('TALENTO_HUMANO')")
 	@PostMapping("/programaciones/{id}/cerrar")
 	public String cerrar(@PathVariable Long id, RedirectAttributes redireccion) {
 		try {
-			ProgramacionExtendido cerrada = programacion.cerrar(id);
+			cierreTurnos.cerrar(id);
+            
 			redireccion.addFlashAttribute("mensaje",
-					"Cerrada: " + cerrada.getColaborador().getNombreCompleto() + ".");
+					"Turno cerrado correctamente.");
 		} catch (TransicionNoValidaException excepcion) {
 			redireccion.addFlashAttribute("error",
 					"Esta programación ya cambió de estado: está en " + excepcion.origen() + ". Actualice la lista.");
@@ -854,8 +860,7 @@ public class ProgramacionController {
 
 		for (ProgramacionExtendido programacion : lista) {
 			LocalDate dia = programacion.getInicioEfectivo().toLocalDate();
-			String grupo = gruposPorArea.getOrDefault(programacion.getArea().getId(),
-					programacion.getArea().getNombre());
+			String grupo = programacion.getBloqueId();
 
 			resultado.computeIfAbsent(dia, fecha -> new LinkedHashMap<>())
 					.computeIfAbsent(grupo, nombre -> new ArrayList<>())

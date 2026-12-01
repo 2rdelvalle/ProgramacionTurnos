@@ -93,12 +93,12 @@ class ReglasAsignacionTest {
 	}
 
 	@Test
-	@DisplayName("En emergencia la regla ni se consulta: saltar el bloqueo es la emergencia")
-	void laEmergenciaNiSeConsultaElChoque() {
+	@DisplayName("Incluso en emergencia un colaborador no ocupa dos turnos simultáneos")
+	void emergenciaCompruebaElChoque() {
+		when(candidatos.motivosDeBloqueo(7L, 11L, INICIO, FIN, FECHA)).thenReturn(List.of("Choque de horario"));
 		Map<String, String> problemas = new ValidarSolapamientoRule(candidatos).validar(propuesta(true));
 
-		assertThat(problemas).isEmpty();
-		verifyNoInteractions(candidatos);
+		assertThat(problemas).containsEntry("colaboradorId", "No se puede programar en ese horario: Choque de horario.");
 	}
 
 	// ------------------------------------------------------------------
@@ -184,6 +184,11 @@ class ReglasAsignacionTest {
 				"Propuesta de prueba de reglas", emergencia, emergencia ? "Derrame en patio" : "", "");
 	}
 
+    @Test void ingresoNoConsumeTopeDeHorasExtra() {
+        var ingreso=new PropuestaNueva(11L,7L,TipoProgramacion.INGRESO,null,INICIO,FIN,"Ingreso ordinario",false,"","");
+        assertThat(new ValidarLimiteHorasSemanalesRule(horas,parametros).validar(ingreso)).isEmpty();
+        verifyNoInteractions(horas,parametros);
+    }
 	private ParametroLaboral tope(String valor) {
 		ParametroLaboral parametro = new ParametroLaboral();
 		parametro.setClave(ValidarLimiteHorasSemanalesRule.CLAVE_TOPE_SEMANAL);

@@ -14,9 +14,13 @@ import org.springframework.web.bind.annotation.RequestMethod;
  */
 @Controller
 public class AutenticacionController {
+	@GetMapping("/favicon.ico")
+	public String favicon() { return "redirect:/images/Icon180.png?v=20261123d"; }
 
 	@RequestMapping(value = "/403", method = {RequestMethod.GET, RequestMethod.POST})
-	public String accesoDenegado() {
+	@org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.FORBIDDEN)
+	public String accesoDenegado(jakarta.servlet.http.HttpServletRequest request, org.springframework.ui.Model modelo) {
+		modelo.addAttribute("csrfVencido", Boolean.TRUE.equals(request.getAttribute("csrfVencido")));
 		return "403";
 	}
 

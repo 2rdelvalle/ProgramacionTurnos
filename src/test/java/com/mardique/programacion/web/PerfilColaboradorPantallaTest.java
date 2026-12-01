@@ -157,7 +157,7 @@ class PerfilColaboradorPantallaTest {
 		BigDecimal supuesto = salario.add(valor);
 
 		MvcResult pintado = mvc.perform(get("/horas-extra/perfil/" + montaje.persona().getId())
-				.session(sesionDe("th"))).andExpect(status().isOk()).andReturn();
+				.session(sesionDe("talentohumano"))).andExpect(status().isOk()).andReturn();
 		String html = pintado.getResponse().getContentAsString();
 
 		assertThat(html).contains(montaje.persona().getNombreCompleto());
@@ -171,7 +171,7 @@ class PerfilColaboradorPantallaTest {
 				.contains("Cierre de descarga de cemento").contains("Sin horas confirmadas")
 				.contains("Sin vehículo asignado").contains("Aún sin notificar");
 		assertThat(html).as("el supuesto sueldo de la ficha")
-				.contains("$" + dinero(salario, "#,##0")).contains("$" + dinero(supuesto, "#,##0.00"));
+				.contains("COP $ " + dinero(salario, "#,##0")).contains("COP $ " + dinero(supuesto, "#,##0.00"));
 		assertThat(html).as("el enlace de WhatsApp gratuito con el celular colombiano marcado con 57")
 				.contains("https://wa.me/573001234567?text=");
 	}
@@ -226,7 +226,7 @@ class PerfilColaboradorPantallaTest {
 	@Test
 	@DisplayName("Un colaborador inexistente responde 404, no una pantalla rota")
 	void perfilInexistenteEs404() throws Exception {
-		mvc.perform(get("/horas-extra/perfil/999999999").session(sesionDe("th")))
+		mvc.perform(get("/horas-extra/perfil/999999999").session(sesionDe("talentohumano")))
 				.andExpect(status().isNotFound());
 	}
 
@@ -234,7 +234,7 @@ class PerfilColaboradorPantallaTest {
 	@DisplayName("La pantalla de horas extra lleva el botón Más detalle al perfil")
 	void elBotonDeDetalleEstaEnLasPantallasDeOrigen() throws Exception {
 		String horasExtra = mvc.perform(get("/horas-extra/nivelacion")
-				.param("mes", YearMonth.now().toString()).param("quincena", "1").session(sesionDe("th")))
+				.param("mes", YearMonth.now().toString()).param("quincena", "1").session(sesionDe("talentohumano")))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 		assertThat(horasExtra).contains("Más detalle")
 				.contains("/horas-extra/perfil/" + montaje.persona().getId());
@@ -244,7 +244,7 @@ class PerfilColaboradorPantallaTest {
 	@DisplayName("Notificar deja en cola el SMS con motivo y vehículo, y vuelve al perfil")
 	void notificarDejaElSmsEnColaConMotivoYVehiculo() throws Exception {
 		mvc.perform(post("/horas-extra/perfil/" + montaje.persona().getId() + "/notificar").with(csrf())
-				.session(sesionDe("th")).param("programacionId", montaje.turno().getId().toString()))
+				.session(sesionDe("talentohumano")).param("programacionId", montaje.turno().getId().toString()))
 				.andExpect(status().is3xxRedirection())
 				.andExpect(redirectedUrl("/horas-extra/perfil/" + montaje.persona().getId()));
 
@@ -269,7 +269,7 @@ class PerfilColaboradorPantallaTest {
 		programaciones.save(montaje.turno());
 
 		mvc.perform(post("/horas-extra/perfil/" + montaje.persona().getId() + "/notificar").with(csrf())
-				.session(sesionDe("th")).param("programacionId", montaje.turno().getId().toString()))
+				.session(sesionDe("talentohumano")).param("programacionId", montaje.turno().getId().toString()))
 				.andExpect(status().is3xxRedirection())
 				.andExpect(flash().attribute("error", containsString("Solo se notifican")));
 
@@ -280,15 +280,15 @@ class PerfilColaboradorPantallaTest {
 	@DisplayName("La bandeja muestra el mensaje con su estado y filtra por estado")
 	void laBandejaMuestraLosMensajesYFiltra() throws Exception {
 		mvc.perform(post("/horas-extra/perfil/" + montaje.persona().getId() + "/notificar").with(csrf())
-				.session(sesionDe("th")).param("programacionId", montaje.turno().getId().toString()))
+				.session(sesionDe("talentohumano")).param("programacionId", montaje.turno().getId().toString()))
 				.andExpect(status().is3xxRedirection());
 
-		String bandeja = mvc.perform(get("/notificaciones/sms").session(sesionDe("th")))
+		String bandeja = mvc.perform(get("/notificaciones/sms").session(sesionDe("talentohumano")))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 		assertThat(bandeja).contains("KDX915").contains("Confirma asistencia").contains("PENDIENTE");
 
 		String fallidos = mvc.perform(get("/notificaciones/sms").param("estado", "FALLIDO")
-				.session(sesionDe("th"))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+				.session(sesionDe("talentohumano"))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 		assertThat(fallidos).doesNotContain("KDX915");
 
 		mvc.perform(get("/notificaciones/sms").session(sesionDe("operaciones")))
@@ -301,7 +301,7 @@ class PerfilColaboradorPantallaTest {
 
 	private String perfilCon(String consulta) throws Exception {
 		return mvc.perform(get("/horas-extra/perfil/" + montaje.persona().getId() + consulta)
-				.session(sesionDe("th"))).andExpect(status().isOk()).andReturn().getResponse()
+				.session(sesionDe("talentohumano"))).andExpect(status().isOk()).andReturn().getResponse()
 				.getContentAsString();
 	}
 
@@ -316,7 +316,7 @@ class PerfilColaboradorPantallaTest {
 	 * perfil avisa de lo que falta en vez de inventarlo.
 	 */
 	private Montaje montar() {
-		Usuario th = usuarios.findByUsername("th")
+		Usuario th = usuarios.findByUsername("talentohumano")
 				.orElseThrow(() -> new AssertionError("el usuario th debe existir"));
 		Area area = areas.findByCodigo("OPE")
 				.orElseThrow(() -> new AssertionError("el area OPE debe existir"));
@@ -409,7 +409,7 @@ class PerfilColaboradorPantallaTest {
 
 	/** El mismo formato de la pantalla: coma de millar, punto decimal. */
 	private static String dinero(BigDecimal valor, String patron) {
-		return new DecimalFormat(patron, DecimalFormatSymbols.getInstance(Locale.US)).format(valor);
+		return new DecimalFormat("#,##0", DecimalFormatSymbols.getInstance(Locale.forLanguageTag("es-CO"))).format(valor);
 	}
 
 	private MockHttpSession sesionDe(String usuario) throws Exception {

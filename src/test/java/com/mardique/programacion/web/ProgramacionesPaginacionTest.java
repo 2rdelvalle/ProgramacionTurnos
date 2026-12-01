@@ -91,7 +91,7 @@ class ProgramacionesPaginacionTest {
 	@Test
 	@DisplayName("El listado pagina de diez en diez y deja lo más reciente en la primera página")
 	void elListadoPaginaDeDiezEnDiez() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 		List<Colaborador> personas = new ArrayList<>();
 		List<ProgramacionExtendido> creadas = new ArrayList<>();
 
@@ -146,7 +146,7 @@ class ProgramacionesPaginacionTest {
 	 * poder reconocer sus filas en el HTML.
 	 */
 	private void crearLasDoce(List<Colaborador> personas, List<ProgramacionExtendido> creadas) {
-		Usuario th = usuarios.findByUsername("th")
+		Usuario th = usuarios.findByUsername("talentohumano")
 				.orElseThrow(() -> new AssertionError("el usuario th debe existir"));
 		Area area = areas.findByActivaTrueOrderByNombreAsc().stream().findFirst()
 				.orElseThrow(() -> new AssertionError("debe haber un área activa"));
@@ -175,7 +175,7 @@ class ProgramacionesPaginacionTest {
 			programacion.setFinProgramado(DIA.atTime(i, 30).plusHours(8));
 			programacion.setHorasProgramadas(BigDecimal.valueOf(8));
 			programacion.setMotivo("Prueba de paginación del listado");
-			programacion.setEstado(EstadoProgramacion.BORRADOR);
+			programacion.setEstado(EstadoProgramacion.APROBADA);
 			programacion.setSolicitante(th);
 			creadas.add(programaciones.save(programacion));
 		}

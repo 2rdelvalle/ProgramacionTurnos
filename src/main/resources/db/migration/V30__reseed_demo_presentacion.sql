@@ -42,7 +42,10 @@ FROM (VALUES
     ('CC10000029', 'INGRESO',   'CERRADA',    TIMESTAMP '2026-10-13 06:00:00', TIMESTAMP '2026-10-13 14:00:00', 'Pesaje de ingreso',                3, 'Aprobado por Talento Humano'),
     ('CC10000009', 'EXTENDIDO', 'RECHAZADA',  TIMESTAMP '2026-10-17 18:00:00', TIMESTAMP '2026-10-17 22:00:00', 'Soporte de sistema en planta',     1, 'Rechazado: sin presupuesto')
 ) AS v(documento, tipo, estado, inicio, fin, motivo, solicitante, comentario)
-JOIN colaborador cl ON cl.documento = v.documento;
+JOIN colaborador cl ON cl.documento = v.documento
+-- En una base nueva los usuarios de demostracion no existen: se omite.
+WHERE EXISTS (SELECT 1 FROM usuario WHERE id = v.solicitante)
+  AND EXISTS (SELECT 1 FROM usuario WHERE id = 1);
 
 -- 3) Programaciones que aun no pasan por revision (sin revisor).
 INSERT INTO programacion_extendido
@@ -56,7 +59,9 @@ FROM (VALUES
     ('CC10000017', 'DOMINGO', 'EN_REVISION_TH', TIMESTAMP '2026-10-18 08:00:00', TIMESTAMP '2026-10-18 14:00:00', 'Cierre contable del mes',        1),
     ('CC10000021', 'FESTIVO', 'BORRADOR',       TIMESTAMP '2026-10-19 07:00:00', TIMESTAMP '2026-10-19 13:00:00', 'Alistamiento de despachos',      1)
 ) AS v(documento, tipo, estado, inicio, fin, motivo, solicitante)
-JOIN colaborador cl ON cl.documento = v.documento;
+JOIN colaborador cl ON cl.documento = v.documento
+-- En una base nueva los usuarios de demostracion no existen: se omite.
+WHERE EXISTS (SELECT 1 FROM usuario WHERE id = v.solicitante);
 
 -- 4) Reconstruye las horas ejecutadas de las programaciones CERRADA
 --    (se debieron confirmar antes de cerrar).
@@ -123,7 +128,9 @@ FROM (VALUES
     ('CC10000041', DATE '2026-10-17', 'EXTRA_DIURNA',           2.00),
     ('CC10000041', DATE '2026-10-18', 'EXTRA_DIURNA',           2.00)
 ) AS v(documento, fecha, tipo, horas)
-JOIN colaborador cl ON cl.documento = v.documento;
+JOIN colaborador cl ON cl.documento = v.documento
+-- En una base nueva el usuario 1 no existe todavia: se omite.
+WHERE EXISTS (SELECT 1 FROM usuario WHERE id = 1);
 
 -- 6) Meriendas y cenas de dias pasados mas la del dia de hoy. Cada
 --    miembro entra una sola vez (unico lista + colaborador).
@@ -156,6 +163,10 @@ BEGIN
             (DATE '2026-10-16', 'MERIENDA', 'CC10000057', 1)
         ) AS s(fecha, tipo, doc, area)
     LOOP
+        -- En una base nueva los datos de demostracion no existen: se omite la fila.
+        CONTINUE WHEN NOT EXISTS (SELECT 1 FROM colaborador WHERE documento = fila.doc)
+                   OR NOT EXISTS (SELECT 1 FROM usuario WHERE id = 1);
+
         SELECT l.id INTO lista
         FROM lista_alimentacion l
         WHERE l.fecha = fila.fecha AND l.tipo = fila.tipo
@@ -203,6 +214,12 @@ BEGIN
             (TIMESTAMP '2026-10-18 18:30:00', 865, 453, 'PROGRAMADO', 'CC10000044')
         ) AS s(salida, vehiculo, destino, estado, doc)
     LOOP
+        -- En una base nueva los datos de demostracion no existen: se omite la fila.
+        CONTINUE WHEN NOT EXISTS (SELECT 1 FROM colaborador WHERE documento = fila.doc)
+                   OR NOT EXISTS (SELECT 1 FROM vehiculo WHERE id = fila.vehiculo)
+                   OR NOT EXISTS (SELECT 1 FROM destino WHERE id = fila.destino)
+                   OR NOT EXISTS (SELECT 1 FROM usuario WHERE id = 1);
+
         SELECT v.id INTO viaje
         FROM viaje_transporte v
         WHERE v.salida = fila.salida

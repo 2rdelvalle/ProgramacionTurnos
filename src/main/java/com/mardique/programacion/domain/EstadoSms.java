@@ -9,5 +9,6 @@ public enum EstadoSms {
 
 	PENDIENTE,
 	ENVIADO,
-	FALLIDO
+	FALLIDO,
+	CANCELADO
 }

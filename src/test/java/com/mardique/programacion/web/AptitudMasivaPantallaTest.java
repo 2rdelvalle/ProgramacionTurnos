@@ -85,7 +85,7 @@ class AptitudMasivaPantallaTest {
 	@Test
 	@DisplayName("La aptitud elegida se asigna a todas las personas marcadas en un solo envío")
 	void laAptitudSeAsignaATodasLasElegidasDeUnaVez() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 		Habilitacion aptitud = aptitudActiva();
 		Colaborador una = persona("Aptitud Uno");
 		Colaborador otra = persona("Aptitud Dos");
@@ -109,7 +109,7 @@ class AptitudMasivaPantallaTest {
 	@Test
 	@DisplayName("Sin personas marcadas el servidor rechaza con el motivo y no deja rastro")
 	void sinPersonasMarcadasSeRechazaSinDejarRastro() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 		Habilitacion aptitud = aptitudActiva();
 
 		mvc.perform(post("/colaboradores/aptitudes/masiva").with(csrf()).session(sesion)

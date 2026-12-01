@@ -146,8 +146,8 @@
 		}
 		.transp .tarjeta__cabecera > .etiqueta { align-self: center; }
 		.transp .tarjeta__cuerpo { padding: 1.5rem; }
-		.transp .tarjeta--nueva { border-color: #f1d8b2; }
-		.transp .tarjeta--nueva .tarjeta__cabecera { background: #fdf8f0; border-bottom-color: #f1d8b2; }
+		.transp .tarjeta--nueva { border-color: #dce5ef; }
+		.transp .tarjeta--nueva .tarjeta__cabecera { background: #f3f6fa; border-bottom-color: #dce5ef; }
 
 		/* ---- Tarjeta plegable ---- */
 		.transp .detalle__flecha { margin-left: auto; background: var(--a-suave); color: var(--a-navy); }
@@ -304,7 +304,7 @@
 		}
 		.transp .etiqueta::before { content: none; display: none; animation: none; }
 		.transp .etiqueta--gris { background: #eceff3; color: var(--a-tenue); }
-		.transp .etiqueta--alerta { background: #fdf0d9; color: #9a5a0a; }
+		.transp .etiqueta--alerta { background: #e8eef5; color: #9a5a0a; }
 		.transp .pasajeros {
 			display: inline-flex;
 			align-items: center;
@@ -425,6 +425,8 @@
 
 	</style>
 
+
+
 	<!-- ======== PORTADA ======== -->
 	<section class="hero-inicio">
 		<span class="hero-icono" aria-hidden="true"><i class="fas fa-truck"></i></span>
@@ -432,7 +434,7 @@
 			<span class="hero-inicio__etiqueta">CATÁLOGO DE TRANSPORTE</span>
 			<h1>Vehículos</h1>
 			<p>
-				Registre placas, conductores y destinos disponibles para las
+				Registre placas y conductores disponibles para las
 				salidas. Lo que se registra acá aparece en el selector de la
 				pantalla de salidas.
 			</p>
@@ -523,60 +525,7 @@
 			</div>
 		</details>
 
-		<details class="tarjeta tarjeta--nueva detalle">
-			<summary class="tarjeta__cabecera detalle__cabecera">
-				<span class="sec-icono sec-icono--oro" aria-hidden="true"><i class="fas fa-location-dot"></i></span>
-				<div class="tarjeta__titulo-grupo">
-					<h2>Registrar destino</h2>
-					<p>Puntos de recogida y entrega que se ofrecen al asignar pasajeros.</p>
-				</div>
-				<span class="detalle__flecha" aria-hidden="true"><i class="fas fa-chevron-down"></i></span>
-			</summary>
-
-			<div class="tarjeta__cuerpo">
-				<form th:action="@{/transporte/destinos}" method="post">
-
-					<div class="bloque-form">
-						<div class="bloque-form__cabecera">
-							<div class="bloque-form__icono"><i class="fas fa-map-pin"></i></div>
-							<div>
-								<h3>Datos del destino</h3>
-								<p>La zona y la referencia ayudan al conductor a ubicarlo.</p>
-							</div>
-						</div>
-						<div class="bloque-form__cuerpo">
-							<div class="rejilla-2-campos">
-								<label class="campo">
-									<span class="campo__etiqueta">Nombre</span>
-									<input type="text" name="nombre" maxlength="120" required>
-								</label>
-								<label class="campo">
-									<span class="campo__etiqueta">Zona</span>
-									<input type="text" name="zona" maxlength="120">
-								</label>
-								<label class="campo">
-									<span class="campo__etiqueta">Dirección</span>
-									<input type="text" name="direccion" maxlength="200"
-										   placeholder="Calle y número o puerta de ingreso">
-								</label>
-								<label class="campo">
-									<span class="campo__etiqueta">Punto de referencia</span>
-									<input type="text" name="referencia" maxlength="200"
-										   placeholder="Frente al muelle 3, portón norte…">
-								</label>
-							</div>
-						</div>
-					</div>
-
-					<div class="form-actions-bar">
-						<input type="hidden" name="dia" th:value="${dia}">
-						<button type="submit" class="boton boton--primario">
-							<i class="fas fa-plus"></i> Registrar destino
-						</button>
-					</div>
-				</form>
-			</div>
-		</details>
+		
 
 	</div>
 
@@ -610,7 +559,7 @@
 				</thead>
 				<tbody>
 				<tr th:each="vehiculo : ${vehiculos}">
-					<td class="celda-cab" data-label="Placa"><span class="placa" th:text="${vehiculo.placa}">ABC123</span></td>
+					<td class="celda-cab" data-label="Placa"><span class="placa" th:text="${vehiculo.placa}">ABC123</span><small class="tabla__secundario" th:if="${vehiculo.marcaModelo}" th:text="${vehiculo.marcaModelo}"></small></td>
 					<td class="tabla__num" data-label="Capacidad" th:text="${vehiculo.capacidad}">4</td>
 					<td data-label="Conductor">
 						<span th:text="${vehiculo.conductor ?: 'Sin conductor'}">Conductor</span>
@@ -658,56 +607,7 @@
 		clave ajena). El destino "Variado" es para los transportes que no siguen
 		una ruta fija.
 	-->
-	<details class="tarjeta detalle">
-		<summary class="tarjeta__cabecera detalle__cabecera">
-			<span class="sec-icono sec-icono--verde" aria-hidden="true"><i class="fas fa-map-location-dot"></i></span>
-			<div class="tarjeta__titulo-grupo">
-				<h2>Destinos registrados</h2>
-				<p>Rutas disponibles para programar salidas.</p>
-			</div>
-			<span class="etiqueta" th:text="${#lists.size(destinos)} + ' destino(s)'">0</span>
-			<span class="detalle__flecha" aria-hidden="true"><i class="fas fa-chevron-down"></i></span>
-		</summary>
-
-		<div class="tabla-envoltura">
-			<table class="tabla">
-				<thead>
-				<tr>
-					<th>Nombre</th>
-					<th>Zona</th>
-					<th>Dirección</th>
-					<th class="tabla__acciones">Acción</th>
-				</tr>
-				</thead>
-				<tbody>
-				<tr th:each="destino : ${destinos}">
-					<td class="celda-cab" data-label="Nombre"><span class="placa" th:text="${destino.nombre}">Variado</span></td>
-					<td data-label="Zona" th:text="${destino.zona ?: '—'}">—</td>
-					<td data-label="Dirección" th:text="${destino.direccion ?: '—'}">—</td>
-					<td class="tabla__acciones" data-label="Acción">
-						<div class="acciones-fila">
-							<form th:action="@{/transporte/destinos/{id}/eliminar(id=${destino.id})}"
-								  method="post" class="form-linea"
-								  th:attr="data-confirm=|¿Eliminar el destino ${destino.nombre}? Sus salidas programadas se eliminan con él.|,data-confirm-peligro='true'">
-								<input type="hidden" name="dia" th:value="${dia}">
-								<button type="submit" class="boton boton--peligro boton--chico">
-									<i class="fas fa-trash-can"></i> Eliminar
-								</button>
-							</form>
-						</div>
-					</td>
-				</tr>
-				<tr th:if="${#lists.isEmpty(destinos)}" class="tabla--vacia">
-					<td colspan="4" data-label="Aviso">
-						<i class="fas fa-map-location-dot vacio-icono" aria-hidden="true"></i>
-						<strong>Sin destinos</strong><br>
-						Registre el primero con el formulario de arriba.
-					</td>
-				</tr>
-				</tbody>
-			</table>
-		</div>
-	</details>
+	
 
 	<script>
 		// El proveedor solo existe para vehículos de terceros: se muestra al elegir

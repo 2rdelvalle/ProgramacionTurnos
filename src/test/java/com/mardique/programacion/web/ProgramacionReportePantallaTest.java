@@ -76,14 +76,14 @@ class ProgramacionReportePantallaTest {
 	@Test
 	@DisplayName("El reporte de la transportadora trae nombre, horario, ubicación y celular, y solo lo confirmado")
 	void elReporteTraeLosDatosParaRecoger() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 		Montaje montaje = montar();
 		try {
 			String html = mvc.perform(get("/programaciones/reporte").param("dia", DIA.toString()).session(sesion))
 					.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 
 			assertThat(html).as("el nombre del colaborador confirmado").contains("Reporte Trabajadora");
-			assertThat(html).as("el horario del turno, para saber a qué hora recogerlo").contains("18:00 - 02:00");
+			assertThat(html).as("el horario del turno, para saber a qué hora recogerlo").containsPattern("06:00 [pP].*? - 02:00 [aA]");
 			assertThat(html).as("dónde vive").contains("Barrio Los Calamares").contains("Calle 1 #2-3");
 			assertThat(html).as("su celular").contains("300 5496196");
 			assertThat(html).as("el día ya cerrado también sale, para el histórico").contains("Reporte Cerrada");
@@ -97,7 +97,7 @@ class ProgramacionReportePantallaTest {
 	@Test
 	@DisplayName("El listado de programaciones abre en el día de hoy")
 	void elListadoAbreEnElDiaDeHoy() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 		Montaje montaje = montar();
 		try {
 			String html = mvc.perform(get("/programaciones").session(sesion)).andExpect(status().isOk()).andReturn()
@@ -114,7 +114,7 @@ class ProgramacionReportePantallaTest {
 	@Test
 	@DisplayName("El listado sigue pudiendo mirar otro día cuando se le indica")
 	void elListadoSigueAceptandoOtroDia() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 		Montaje montaje = montar();
 		try {
 			String html = mvc.perform(get("/programaciones").param("dia", DIA.toString()).session(sesion))
@@ -133,7 +133,7 @@ class ProgramacionReportePantallaTest {
 
 	/** Tres personas: una confirmada del DIA, un borrador del DIA y una confirmada de hoy. */
 	private Montaje montar() {
-		Usuario th = usuarios.findByUsername("th")
+		Usuario th = usuarios.findByUsername("talentohumano")
 				.orElseThrow(() -> new AssertionError("el usuario th debe existir"));
 		Area area = areas.findByActivaTrueOrderByNombreAsc().stream().findFirst()
 				.orElseThrow(() -> new AssertionError("debe haber un área activa"));

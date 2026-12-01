@@ -50,6 +50,19 @@ public enum TipoHoraExtra {
 		return claveParametro;
 	}
 
+	/** Clasificación de las horas al confirmar el horario efectivo de una programación. */
+	public static TipoHoraExtra deProgramacion(TipoProgramacion tipo, LocalDateTime inicio) {
+		TipoHoraExtra turno = turnoDe(inicio);
+		if (tipo == TipoProgramacion.INGRESO) return turno;
+
+		boolean nocturno = turno == TURNO_NOCTURNO;
+		if (tipo == TipoProgramacion.FESTIVO || tipo == TipoProgramacion.DOMINGO
+				|| inicio.getDayOfWeek() == java.time.DayOfWeek.SUNDAY) {
+			return nocturno ? EXTRA_DOMINICAL_NOCTURNA : EXTRA_DOMINICAL_DIURNA;
+		}
+		return nocturno ? EXTRA_NOCTURNA : EXTRA_DIURNA;
+	}
+
 	/**
 	 * El turno que corresponde a un horario que empieza a esta hora.
 	 *

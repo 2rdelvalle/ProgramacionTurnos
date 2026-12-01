@@ -272,7 +272,7 @@
 		.perf .etiqueta--info { background: #e6effa; color: #24406a; }
 		.perf .etiqueta--gris { background: #eceff3; color: var(--a-tenue); }
 		.perf .etiqueta--ok { background: #dff3e6; color: #1f6b43; }
-		.perf .etiqueta--alerta { background: #fdf0d9; color: #9a5a0a; }
+		.perf .etiqueta--alerta { background: #e8eef5; color: #9a5a0a; }
 		.perf .etiqueta--error { background: #fdecec; color: #b42318; }
 
 		/* ---- Ficha de identidad (dl/dt/dd) ---- */
@@ -679,7 +679,7 @@
 				</div>
 				<div><dt>Salario base</dt>
 					<dd th:if="${perfil.salarioBase != null}"
-						th:text="'$' + ${#numbers.formatDecimal(perfil.salarioBase, 1, 'COMMA', 0, 'POINT')}">$0</dd>
+						th:text="'COP $ ' + ${#numbers.formatDecimal(perfil.salarioBase, 1, 'POINT', 0, 'COMMA')}">$0</dd>
 					<dd th:unless="${perfil.salarioBase != null}">Sin registro</dd>
 				</div>
 			</dl>
@@ -706,13 +706,13 @@
 		<div class="kpi" th:if="${perfil.valorHorasExtra != null}">
 			<div class="kpi__rotulo"><i class="fas fa-coins"></i> Valor h. extra</div>
 			<div class="kpi__valor"
-				 th:text="'$' + ${#numbers.formatDecimal(perfil.valorHorasExtra, 1, 'COMMA', 2, 'POINT')}">$0.00</div>
+				 th:text="'COP $ ' + ${#numbers.formatDecimal(perfil.valorHorasExtra, 1, 'POINT', 0, 'COMMA')}">$0.00</div>
 			<div class="kpi__detalle">con los parámetros vigentes</div>
 		</div>
 		<div class="kpi" th:if="${perfil.supuestoSueldo != null}">
 			<div class="kpi__rotulo"><i class="fas fa-hand-holding-dollar"></i> Supuesto sueldo</div>
 			<div class="kpi__valor"
-				 th:text="'$' + ${#numbers.formatDecimal(perfil.supuestoSueldo, 1, 'COMMA', 2, 'POINT')}">$0.00</div>
+				 th:text="'COP $ ' + ${#numbers.formatDecimal(perfil.supuestoSueldo, 1, 'POINT', 0, 'COMMA')}">$0.00</div>
 			<div class="kpi__detalle">salario + valor de las horas</div>
 		</div>
 	</div>
@@ -738,7 +738,7 @@
 				</div>
 				<div class="campo campo--buscar">
 					<label class="campo__etiqueta" for="filtro-q">Buscar en el historial</label>
-					<input id="filtro-q" type="search" name="q" th:value="${q}" placeholder="Motivo, placa, conductor, destino…">
+					<input maxlength="160" id="filtro-q" type="search" name="q" th:value="${q}" placeholder="Motivo, placa, conductor, destino…">
 				</div>
 				<div class="filtros__fin">
 					<button type="submit" class="boton"><i class="fas fa-search"></i> Consultar</button>
@@ -766,7 +766,7 @@
 					<h3>Horas por día <small th:text="'últimos ' + ${perfil.horasPorDia.size()} + ' días con horas'">30 días</small></h3>
 					<div class="gfj" th:if="${!perfil.horasPorDia.isEmpty()}">
 						<div class="gfj__col" th:each="punto : ${perfil.horasPorDia}"
-							 th:title="${punto.etiqueta + ': ' + #numbers.formatDecimal(punto.valor, 1, 'COMMA', 2, 'POINT') + ' horas'}">
+							 th:title="${punto.etiqueta + ': ' + #numbers.formatDecimal(punto.valor, 1, 'POINT', 0, 'COMMA') + ' horas'}">
 							<span class="gfj__val" th:text="${#numbers.formatDecimal(punto.valor, 1, 'COMMA', 1, 'POINT')}">4.0</span>
 							<div class="gfj__area">
 								<div class="gfj__barra" th:style="'height:' + ${punto.porcentaje} + '%'"></div>
@@ -786,7 +786,7 @@
 							<span class="gfj-h__track">
 								<span class="gfj-h__fill" th:style="'width:' + ${punto.porcentaje} + '%'"></span>
 							</span>
-							<span class="gfj-h__val" th:text="${#numbers.formatDecimal(punto.valor, 1, 'COMMA', 2, 'POINT')}">6.00</span>
+							<span class="gfj-h__val" th:text="${#numbers.formatDecimal(punto.valor, 1, 'POINT', 0, 'COMMA')}">6.00</span>
 						</div>
 					</div>
 					<p class="vacio" th:if="${perfil.horasPorTipo.isEmpty()}"><strong>Sin horas</strong>Sin datos por tipo en el rango.</p>
@@ -797,7 +797,7 @@
 					<h3>Mes a mes <small th:text="'últimos ' + ${perfil.horasPorMes.size()} + ' meses con horas'">12 meses</small></h3>
 					<div class="gfj" th:if="${!perfil.horasPorMes.isEmpty()}">
 						<div class="gfj__col" th:each="punto : ${perfil.horasPorMes}"
-							 th:title="${punto.etiqueta + ': ' + #numbers.formatDecimal(punto.valor, 1, 'COMMA', 2, 'POINT') + ' horas'}">
+							 th:title="${punto.etiqueta + ': ' + #numbers.formatDecimal(punto.valor, 1, 'POINT', 0, 'COMMA') + ' horas'}">
 							<span class="gfj__val" th:text="${#numbers.formatDecimal(punto.valor, 1, 'COMMA', 1, 'POINT')}">8.0</span>
 							<div class="gfj__area">
 								<div class="gfj__barra" th:style="'height:' + ${punto.porcentaje} + '%'"></div>
@@ -827,8 +827,8 @@
 						<div class="perf-item__cab">
 							<span class="perf-item__hora">
 								<i class="fas fa-clock"></i>
-								<span th:text="${#temporals.format(turno.inicio, 'EEE dd/MM/yyyy HH:mm')}">mar 07/10/2026 18:00</span>
-								— <span th:text="${#temporals.format(turno.fin, 'EEE dd/MM/yyyy HH:mm')}">mié 08/10/2026 02:00</span>
+								<span th:text="${#temporals.format(turno.inicio, 'EEE dd/MM/yyyy hh:mm a')}">mar 07/10/2026 18:00</span>
+								— <span th:text="${#temporals.format(turno.fin, 'EEE dd/MM/yyyy hh:mm a')}">mié 08/10/2026 02:00</span>
 							</span>
 							<span class="etiqueta etiqueta--info" th:text="${turno.tipo}">Extendido</span>
 							<span class="etiqueta"
@@ -864,7 +864,7 @@
 									Vehículo <strong th:text="${turno.placa}">ABC123</strong>
 									<span th:if="${turno.conductor != null}"> · conductor <span th:text="${turno.conductor}">Luis</span></span>
 									<span th:if="${turno.destino != null}"> · destino <span th:text="${turno.destino}">Terminal</span></span>
-									<span th:if="${turno.salida != null}"> · salida <span th:text="${#temporals.format(turno.salida, 'dd/MM HH:mm')}">07/10 22:00</span></span>
+									<span th:if="${turno.salida != null}"> · salida <span th:text="${#temporals.format(turno.salida, 'dd/MM hh:mm a')}">07/10 22:00</span></span>
 								</span>
 								<span th:unless="${turno.placa != null}" class="tenue">Sin vehículo asignado</span>
 							</div>

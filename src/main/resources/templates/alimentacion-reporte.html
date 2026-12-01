@@ -24,7 +24,7 @@
 			--a-texto: #1b2b3f;
 			--a-tenue: #5b7191;
 		}
-		@page { size: A4 portrait; margin: 14mm; }
+		@page { size: A4 portrait; margin: 0; }
 		.alirep,
 		.alirep * { box-sizing: border-box; }
 		.alirep {
@@ -177,7 +177,10 @@
 			.alirep .encabezado { background: #fff; color: #000; border-bottom: 2px solid #000; }
 			.alirep th { background: #f4f6f8; }
 		}
-	</style>
+	@media print { body { padding: 10mm; } }
+</style>
+<link rel="icon" type="image/png" th:href="@{/images/Icon180.png(v=20261123d)}">
+	<th:block th:replace="~{fragments/navegacion :: cabecera}"></th:block>
 </head>
 <body class="alirep">
 
@@ -229,5 +232,6 @@
 	</div>
 </section>
 
+<span id="vista-lista" hidden></span>
 </body>
 </html>

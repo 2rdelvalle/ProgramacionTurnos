@@ -58,6 +58,7 @@ import com.mardique.programacion.repository.UsuarioRepository;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@org.springframework.transaction.annotation.Transactional
 class MasivoProgramacionPantallaTest {
 
 	/** Días lejos de cualquier dato sembrado, para que la escena sea solo nuestra. */
@@ -103,7 +104,7 @@ class MasivoProgramacionPantallaTest {
 				.contains("name=\"ids\"")
 				.contains("name=\"fecha\"").contains("name=\"horaInicio\"").contains("name=\"horaFin\"")
 				.contains("Preparar fichas")
-				.as("la gente visible es la de su alcance").contains("Restrepo");
+				.as("la gente visible es la de su alcance").contains(genteDe("OPE", 1).getFirst().getNombreCompleto());
 	}
 
 	@Test
@@ -115,8 +116,8 @@ class MasivoProgramacionPantallaTest {
 				.andExpect(status().isOk()).andReturn()
 				.getResponse().getContentAsString(StandardCharsets.UTF_8);
 
-		assertThat(html).as("su área está en pantalla").contains("Arroyave");
-		assertThat(html).as("y la ajena no aparece ni por búsqueda").doesNotContain("Restrepo");
+		assertThat(html).as("su área está en pantalla").contains(genteDe("ADU", 1).getFirst().getNombreCompleto());
+		assertThat(html).as("y la ajena no aparece ni por búsqueda").doesNotContain(genteDe("OPE", 1).getFirst().getNombreCompleto());
 	}
 
 	// ------------------------------------------------------------------
@@ -210,7 +211,7 @@ class MasivoProgramacionPantallaTest {
 	// ------------------------------------------------------------------
 
 	@Test
-	@DisplayName("El lote de la selección se guarda entero, en borrador y con sus horas")
+	@DisplayName("El lote de la selección se envía entero con sus horas")
 	void elLoteDeLaSeleccionSeGuardaEntero() throws Exception {
 		MockHttpSession sesion = iniciarSesion("operaciones");
 		List<Colaborador> gente = genteDe("OPE", 2);
@@ -229,16 +230,16 @@ class MasivoProgramacionPantallaTest {
 				.param("extendidos[1].horaFin", "15:00")
 				.param("extendidos[1].motivo", "Bloque de la asignación masiva"))
 				.andExpect(status().is3xxRedirection())
-				.andExpect(flash().attribute("mensaje", containsString("Guardadas 2 propuestas")))
+				.andExpect(flash().attribute("mensaje", containsString("a revisión con 2 colaboradores")))
 				.andReturn();
 
-		List<Long> creadas = idsDelLoteEnUrl(creado.getResponse().getRedirectedUrl());
+		List<Long> creadas = ProgramacionesDePrueba.enviadas(creado, programaciones);
 		programacionesCreadas.addAll(creadas);
 		assertThat(creadas).hasSize(2);
 		List<Long> elegidas = gente.stream().map(Colaborador::getId).toList();
 		for (Long id : creadas) {
 			ProgramacionExtendido propuesta = programaciones.findById(id).orElseThrow();
-			assertThat(propuesta.getEstado()).isEqualTo(EstadoProgramacion.BORRADOR);
+			assertThat(propuesta.getEstado()).isEqualTo(EstadoProgramacion.ENVIADA);
 			assertThat(elegidas).as("la propuesta es de una de las marcadas")
 					.contains(propuesta.getColaborador().getId());
 		}
@@ -266,9 +267,9 @@ class MasivoProgramacionPantallaTest {
 				.param("extendidos[0].horaFin", "19:00")
 				.param("extendidos[0].motivo", "Bloque de doce horas"))
 				.andExpect(status().is3xxRedirection())
-				.andExpect(flash().attribute("mensaje", containsString("Propuesta guardada")))
+				.andExpect(flash().attribute("mensaje", containsString("enviado(s) a revisión")))
 				.andReturn();
-		programacionesCreadas.addAll(idsDelLoteEnUrl(diurno.getResponse().getRedirectedUrl()));
+		programacionesCreadas.addAll(ProgramacionesDePrueba.enviadas(diurno, programaciones));
 
 		// 19:00 → 07:00 cruza la medianoche y dura 12: también se guarda, con
 		// el mismo criterio para el turno de noche.
@@ -280,10 +281,10 @@ class MasivoProgramacionPantallaTest {
 				.param("extendidos[0].horaInicio", "19:00").param("extendidos[0].horaFin", "07:00")
 				.param("extendidos[0].motivo", "Jornada larga permitida"))
 				.andExpect(status().is3xxRedirection())
-				.andExpect(flash().attribute("mensaje", containsString("Propuesta guardada")))
+				.andExpect(flash().attribute("mensaje", containsString("enviado(s) a revisión")))
 				.andReturn();
 
-		List<Long> creadas = idsDelLoteEnUrl(nocturna.getResponse().getRedirectedUrl());
+		List<Long> creadas = ProgramacionesDePrueba.enviadas(nocturna, programaciones);
 		programacionesCreadas.addAll(creadas);
 		ProgramacionExtendido guardada = programaciones.findById(creadas.get(0)).orElseThrow();
 		assertThat(guardada.getHorasProgramadas()).as("doce horas exactas, sin tope que las corte")
@@ -306,10 +307,10 @@ class MasivoProgramacionPantallaTest {
 				.param("extendidos[0].esEmergencia", "true")
 				.param("extendidos[0].referenciaEvento", "Incidente de mantenimiento"))
 				.andExpect(status().is3xxRedirection())
-				.andExpect(flash().attribute("mensaje", containsString("Propuesta guardada")))
+				.andExpect(flash().attribute("mensaje", containsString("enviado(s) a revisión")))
 				.andReturn();
 
-		programacionesCreadas.addAll(idsDelLoteEnUrl(creado.getResponse().getRedirectedUrl()));
+		programacionesCreadas.addAll(ProgramacionesDePrueba.enviadas(creado, programaciones));
 	}
 
 	// ------------------------------------------------------------------
@@ -385,11 +386,6 @@ class MasivoProgramacionPantallaTest {
 	}
 
 	/** Las identificaciones de un lote recién guardado, salidas de la URL de redirección. */
-	private static List<Long> idsDelLoteEnUrl(String url) {
-		assertThat(url).startsWith("/programaciones/lote/enviadas?ids=");
-		return java.util.Arrays.stream(url.substring(url.indexOf("ids=") + 4).split("&ids="))
-				.map(Long::valueOf).toList();
-	}
 
 	private Area areaDe(String codigo) {
 		return areas.findByCodigo(codigo)

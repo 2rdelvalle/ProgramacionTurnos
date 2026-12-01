@@ -284,7 +284,7 @@
 		.inicio .etiqueta::before { content: none; display: none; animation: none; }
 		.inicio .etiqueta--gris { background: #eceff3; color: var(--a-tenue); }
 		.inicio .etiqueta--ok { background: var(--ok-100); color: var(--ok-700); }
-		.inicio .etiqueta--alerta { background: #fdf0d9; color: #9a5a0a; }
+		.inicio .etiqueta--alerta { background: #e8eef5; color: #9a5a0a; }
 		.inicio .etiqueta--error { background: #fdecec; color: #b42318; }
 		.inicio .etiqueta--chico { padding: .1875rem .5rem; font-size: .625rem; }
 
@@ -474,13 +474,13 @@
 			font-size: .8125rem;
 			line-height: 1.45;
 		}
-		.inicio .kpi--alerta { border-color: #f1d8b2; background: #fdf8f0; }
+		.inicio .kpi--alerta { border-color: #dce5ef; background: #f3f6fa; }
 		.inicio .kpi--alerta .kpi__valor { color: var(--a-accion-hover); }
 		.inicio .kpi--alerta .kpi__rotulo i { background: #e09837; }
 
 		/* Tarjeta "Hoy" (cálida) */
-		.inicio .tarjeta--hoy { border-color: #f1d8b2; border-top: 1px solid #f1d8b2; }
-		.inicio .tarjeta--hoy .tarjeta__cabecera { background: #fdf8f0; border-bottom-color: #f1d8b2; }
+		.inicio .tarjeta--hoy { border-color: #dce5ef; border-top: 1px solid #dce5ef; }
+		.inicio .tarjeta--hoy .tarjeta__cabecera { background: #f3f6fa; border-bottom-color: #dce5ef; }
 		.inicio .tarjeta__cuerpo { padding: 1.5rem; }
 		.inicio .hoy-items {
 			display: grid;
@@ -583,23 +583,19 @@
 		</div>
 
 		<div class="kpi">
-			<div class="kpi__rotulo"><i class="fas fa-clock"></i> Horas programadas</div>
-			<div class="kpi__valor" th:text="${#numbers.formatDecimal(horas, 1, 'COMMA', 1, 'POINT')}">
+			<div class="kpi__rotulo"><i class="fas fa-clock"></i> Horas de esta semana</div>
+			<div class="kpi__valor" th:text="${#numbers.formatDecimal(horasSemana, 1, 'POINT', 1, 'COMMA')}">
 				0
 			</div>
-			<div class="kpi__detalle" th:text="${totalProgramaciones} + ' programacion(es)'">0</div>
+			<div class="kpi__detalle" th:text="${#temporals.format(inicioSemana,'dd MMM') + ' — ' + #temporals.format(finSemana,'dd MMM')}">0</div>
 		</div>
 
-		<div class="kpi">
-			<div class="kpi__rotulo"><i class="fas fa-shield-halved"></i> Alcance</div>
-			<div class="kpi__valor" th:text="${principalActual.tieneAlcanceUniversal()} ? 'Total' : 'Parcial'">
-				—
-			</div>
-			<div class="kpi__detalle"
-				 th:text="${principalActual.tieneAlcanceUniversal()} ? 'Toda la planta' : 'Solo áreas asignadas'">
-				—
-			</div>
-		</div>
+        <div class="kpi">
+            <div class="kpi__rotulo"><i class="fas fa-calendar-days"></i> Horas de este mes</div>
+            <div class="kpi__valor" th:text="${#numbers.formatDecimal(horasMes,1,'POINT',1,'COMMA')}">0</div>
+            <div class="kpi__detalle" th:text="${#temporals.format(mesHoras,'MMMM yyyy')}"></div>
+        </div>
+
 	</div>
 
 	<!--

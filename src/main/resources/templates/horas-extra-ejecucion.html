@@ -258,7 +258,7 @@
 		}
 		.he-ejec .etiqueta::before { content: none; display: none; animation: none; }
 		.he-ejec .etiqueta--ok { background: #dff3e6; color: #1f6b43; }
-		.he-ejec .etiqueta--alerta { background: #fdf0d9; color: #9a5a0a; }
+		.he-ejec .etiqueta--alerta { background: #e8eef5; color: #9a5a0a; }
 		.he-ejec .etiqueta--error { background: #fdecec; color: #b42318; }
 		.he-ejec .etiqueta--gris { background: #eceff3; color: var(--a-tenue); }
 		.he-ejec .filtros__fin .etiqueta { align-self: center; }
@@ -458,9 +458,7 @@
 			<span class="hero-inicio__etiqueta">HORAS REALES, NO PROGRAMADAS</span>
 			<h1>Horas ejecutadas</h1>
 			<p>
-				Confirme cuánto trabajó de verdad cada persona: el valor que trae cada fila es el
-				aprobado, y se corrige en el acto si la realidad fue otra. Al confirmar, la programación
-				pasa a ejecutada; Talento Humano la cierra cuando no falte nada.
+				Consulte las horas registradas de los turnos ejecutados. Talento Humano puede cerrar cada turno cuando termine su revisión.
 			</p>
 		</div>
 	</section>
@@ -472,8 +470,8 @@
 		<div class="tarjeta__cabecera">
 			<span class="sec-icono sec-icono--azul" aria-hidden="true"><i class="fas fa-clipboard-check"></i></span>
 			<div class="tarjeta__titulo-grupo">
-				<h2>Confirmación de ejecución</h2>
-				<p>Turnos notificados por confirmar y confirmados pendientes de cierre.</p>
+				<h2>Turnos ejecutados pendientes de cierre</h2>
+				<p>Revise las horas registradas y pulse Cerrar para finalizar el turno.</p>
 			</div>
 		</div>
 
@@ -488,7 +486,7 @@
 
 			<div class="campo campo--buscar">
 				<label class="campo__etiqueta" for="filtro-q">Buscar</label>
-				<input id="filtro-q" type="search" name="q" th:value="${busqueda}"
+				<input maxlength="30" id="filtro-q" type="search" name="q" th:value="${busqueda}"
 					   placeholder="Nombre o documento">
 			</div>
 
@@ -504,11 +502,9 @@
 				</a>
 				<button type="submit" class="boton">
 					<i class="fas fa-filter"></i> Filtrar
-				</button>
-			</div>
-		</form>
-
-		<div class="tabla-envoltura">
+				</button><button sec:authorize="hasRole('TALENTO_HUMANO')" type="submit" form="cerrar-todos" class="boton">Cerrar todos los turnos</button>
+ </div></form><form id="cerrar-todos" th:action="@{/horas-extra/cerrar-todos}" method="post" data-confirm="¿Cerrar todos los turnos terminados que coinciden con los filtros? Se conservarán los ajustes de horas ya registrados."><input type="hidden" name="q" th:value="${busqueda}"><input type="hidden" name="dia" th:value="${dia}"></form>
+ <div class="tabla-envoltura">
 			<table class="tabla">
 				<thead>
 				<tr>
@@ -534,8 +530,8 @@
 						<span class="codigo-area" th:text="${p.areaCodigo}">OPE</span>
 					</td>
 					<td class="tabla__num" data-label="Horario">
-						<span th:text="${#temporals.format(p.inicioEfectivo, 'dd/MM/yyyy HH:mm')}">inicio</span>
-						<span th:text="${#temporals.format(p.finEfectivo, 'dd/MM/yyyy HH:mm')}">fin</span>
+						<span th:text="${#temporals.format(p.inicioEfectivo, 'dd/MM/yyyy hh:mm a')}">inicio</span>
+						<span th:text="${#temporals.format(p.finEfectivo, 'dd/MM/yyyy hh:mm a')}">fin</span>
 						<span class="tabla__secundario"
 							  th:text="${#numbers.formatDecimal(p.horasEfectivas, 1, 'COMMA', 2, 'POINT')} + ' h aprobadas'">
 							8,00 h aprobadas
@@ -544,67 +540,21 @@
 					<td data-label="Estado">
 						<span class="etiqueta"
 							  th:classappend="${p.estado == 'EJECUTADA'} ? 'etiqueta--ok' : 'etiqueta--alerta'"
-							  th:text="${p.estado == 'EJECUTADA' ? 'Confirmada' : 'Por confirmar'}">Por confirmar</span>
+							  th:text="${p.estado == 'EJECUTADA' ? 'Ejecutada' : 'Por confirmar'}">Por confirmar</span>
 					</td>
 					<td data-label="Horas reales">
-						<form class="confirmar" th:action="@{/horas-extra/ejecucion}" method="post">
-							<input type="hidden" name="programacionId" th:value="${p.id}">
-							<input type="hidden" name="estado" th:value="${estadoSeleccionado.name()}">
-							<input type="hidden" name="dia" th:value="${dia}">
-
-							<div class="campo">
-								<label class="campo__etiqueta" th:for="'horas-' + ${p.id}">Horas</label>
-								<input th:id="'horas-' + ${p.id}" type="number" name="horasEjecutadas"
-									   min="0.25" max="24" step="0.25" required
-									   th:value="${hora != null ? hora.horas : p.horasEfectivas}">
-							</div>
-
-							<div class="campo">
-								<label class="campo__etiqueta" th:for="'tipo-' + ${p.id}">Tipo</label>
-								<!-- Los seis tipos: las cuatro horas extra y los dos turnos
-									 propios. En un ingreso sin confirmar, el turno (diurno o
-									 nocturno) ya viene propuesto según la hora de inicio. -->
-								<select th:id="'tipo-' + ${p.id}" name="tipo" required>
-									<option th:each="t : ${tiposHora}" th:value="${t}"
-											th:selected="${(hora != null and hora.tipoHora == t)
-													or (hora == null and tipoPorDefecto[p.id] == t)}"
-											th:text="${#strings.replace(t.name(), '_', ' ')}">EXTRA DIURNA</option>
-								</select>
-							</div>
-
-							<div class="campo">
-								<label class="campo__etiqueta" th:for="'obs-' + ${p.id}">Observación</label>
-								<input th:id="'obs-' + ${p.id}" type="text" name="observacion" maxlength="255"
-									   th:value="${hora != null ? hora.observacion : ''}">
-							</div>
-
-							<button type="submit" class="boton boton--chico">
-								<i class="fas fa-check"></i>
-								<span th:text="${hora != null ? 'Actualizar' : 'Confirmar'}">Confirmar</span>
-							</button>
-						</form>
-					</td>
-					<td data-label="Cierre">
-						<span th:if="${p.estado == 'NOTIFICADA'}" class="etiqueta etiqueta--gris">Al confirmar</span>
-						<form th:if="${p.estado == 'EJECUTADA'}" sec:authorize="hasAnyRole('TALENTO_HUMANO','ADMIN')"
-							  th:action="@{/programaciones/{id}/cerrar(id=${p.id})}" method="post"
-							  th:attr="data-confirm=|¿Cerrar la programación de ${p.colaboradorNombre}? Pasa a ser registro histórico y no se reabre.|,data-confirm-peligro='true',data-confirm-ok='Sí, cerrar'">
-							<button type="submit" class="boton boton--chico boton--peligro">Cerrar</button>
-						</form>
-						<span th:if="${p.estado == 'EJECUTADA'}"
-							  sec:authorize="!hasAnyRole('TALENTO_HUMANO','ADMIN')"
-							  class="etiqueta etiqueta--gris">Cierra Talento Humano</span>
-					</td>
+						<details class="gestion-desplegable"><summary class="boton boton--contorno">Modificar horas reales</summary><form th:action="@{/horas-extra/ejecucion}" method="post" class="confirmar"><input type="hidden" name="programacionId" th:value="${p.id}"><input type="hidden" name="tipo" th:value="${hora != null ? hora.tipoHora : tipoPorDefecto[p.id]}"><input type="hidden" name="estado" value="EJECUTADA"><input type="hidden" name="dia" th:value="${dia}"><label>Horas reales<input type="number" name="horasEjecutadas" min="0.25" max="24" step="0.25" required th:value="${hora != null ? hora.horas : p.horasEfectivas}"></label><label>Motivo del ajuste<input name="observacion" maxlength="255" th:value="${hora != null ? hora.observacion : null}" placeholder="Explique el cambio de horas"></label><button class="boton boton--chico">Guardar horas</button></form></details></td>
+					<td data-label="Cierre"><form sec:authorize="hasRole('TALENTO_HUMANO')" th:action="@{/programaciones/{id}/cerrar(id=${p.id})}" method="post" data-confirm="¿Cerrar el turno con las horas registradas o, si no hubo ajustes, con las aprobadas?"><button class="boton boton--chico">Cerrar</button></form><span sec:authorize="!hasRole('TALENTO_HUMANO')">Cierra Talento Humano</span></td>
 				</tr>
 
 				<tr th:if="${#lists.isEmpty(programaciones)}" class="tabla--vacia">
 					<td colspan="5" data-label="Aviso">
 						<i class="fas fa-clipboard-check vacio-icono" aria-hidden="true"></i>
-						<strong th:text="${estadoSeleccionado == 'EJECUTADA' ? 'No hay horas confirmadas' : 'No hay turnos por confirmar'}">
+						<strong th:text="${estadoSeleccionado.name() == 'EJECUTADA' ? 'No hay horas confirmadas' : 'No hay turnos por confirmar'}">
 							No hay turnos
 						</strong>
 						<span th:text="${avisoVacio}">
-							No hay programaciones notificadas en las áreas de su alcance con ese filtro.
+							No hay turnos ejecutados pendientes de cierre.
 						</span>
 					</td>
 				</tr>

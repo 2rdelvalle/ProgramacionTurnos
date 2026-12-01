@@ -18,6 +18,14 @@ import com.mardique.programacion.domain.ProgramacionExtendido;
 
 public interface ProgramacionExtendidoRepository extends JpaRepository<ProgramacionExtendido, Long> {
 
+    @Query("""
+        select p from ProgramacionExtendido p where p.area.id in :areas and p.estado in :estados
+        and coalesce(p.inicioAjustado,p.inicioProgramado)<:hasta
+        and coalesce(p.finAjustado,p.finProgramado)>:desde
+        """)
+    List<ProgramacionExtendido> horariosDelPeriodo(@Param("areas") Collection<Long> areas,
+        @Param("estados") Collection<EstadoProgramacion> estados,@Param("desde") LocalDateTime desde,@Param("hasta") LocalDateTime hasta);
+
 	/**
 	 * Programaciones que se superponen con un tramo, para un conjunto de
 	 * colaboradores. Es el filtro duro de choque de horario: si aparece, la
@@ -80,6 +88,13 @@ public interface ProgramacionExtendidoRepository extends JpaRepository<Programac
 			Pageable pageable);
 
 	long countByEstado(EstadoProgramacion estado);
+ @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+ @Query("select p from ProgramacionExtendido p where p.id=:id")
+ Optional<ProgramacionExtendido> bloquearConfirmacion(@Param("id") Long id);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from ProgramacionExtendido p where p.bloqueId=:bloque order by p.id")
+    List<ProgramacionExtendido> bloquearBloque(@Param("bloque") String bloque);
 
 	/** Programaciones de un conjunto de áreas, de la más reciente a la más antigua. */
 	@EntityGraph(attributePaths = { "colaborador", "area", "solicitante" })
@@ -93,9 +108,10 @@ public interface ProgramacionExtendidoRepository extends JpaRepository<Programac
 
 	/** Conteo por estado dentro del alcance del usuario, para los indicadores. */
 	@Query("""
-			select p.estado, count(p)
+			select p.estado, count(distinct p.bloqueId)
 			from ProgramacionExtendido p
 			where p.area.id in :areaIds
+              and p.estado <> com.mardique.programacion.domain.EstadoProgramacion.BORRADOR
 			group by p.estado
 			""")
 	List<Object[]> contarPorEstadoEnAreas(@Param("areaIds") Collection<Long> areaIds);
@@ -112,18 +128,49 @@ public interface ProgramacionExtendidoRepository extends JpaRepository<Programac
 	@Query("""
 			select p from ProgramacionExtendido p
 			where p.area.id in :areaIds
-			  and (:estado is null or p.estado = :estado)
+			  and p.estado <> com.mardique.programacion.domain.EstadoProgramacion.BORRADOR
+              and (:estado is null or p.estado = :estado)
 			  and (lower(p.colaborador.nombres) like lower(concat('%', :q, '%'))
 			      or lower(p.colaborador.apellidos) like lower(concat('%', :q, '%'))
 			      or lower(p.colaborador.documento) like lower(concat('%', :q, '%')))
 			  and coalesce(p.inicioAjustado, p.inicioProgramado) >= :diaInicio
 			  and coalesce(p.inicioAjustado, p.inicioProgramado) < :diaFin
-			order by p.createdAt desc
+			order by p.createdAt desc, p.id desc
 			""")
 	Page<ProgramacionExtendido> buscarEnAreas(@Param("areaIds") Collection<Long> areaIds,
 			@Param("estado") EstadoProgramacion estado, @Param("q") String q,
 			@Param("diaInicio") LocalDateTime diaInicio, @Param("diaFin") LocalDateTime diaFin,
 			Pageable pageable);
+	@EntityGraph(attributePaths = { "colaborador", "area", "solicitante" })
+	@Query("""
+			select p from ProgramacionExtendido p
+			where p.area.id in :areaIds
+			  and p.estado <> com.mardique.programacion.domain.EstadoProgramacion.BORRADOR
+              and (p.estado in (com.mardique.programacion.domain.EstadoProgramacion.EJECUTADA, com.mardique.programacion.domain.EstadoProgramacion.APROBADA, com.mardique.programacion.domain.EstadoProgramacion.AJUSTADA, com.mardique.programacion.domain.EstadoProgramacion.NOTIFICADA) and coalesce(p.finAjustado,p.finProgramado) <= :ahora)
+			  and (lower(p.colaborador.nombres) like lower(concat('%', :q, '%'))
+			      or lower(p.colaborador.apellidos) like lower(concat('%', :q, '%'))
+			      or lower(p.colaborador.documento) like lower(concat('%', :q, '%')))
+			  and coalesce(p.inicioAjustado, p.inicioProgramado) >= :diaInicio
+			  and coalesce(p.inicioAjustado, p.inicioProgramado) < :diaFin
+			order by p.createdAt desc, p.id desc
+			""")
+	Page<ProgramacionExtendido> buscarParaConfirmar(@Param("areaIds") Collection<Long> areaIds,
+			@Param("ahora") LocalDateTime ahora, @Param("q") String q,
+			@Param("diaInicio") LocalDateTime diaInicio, @Param("diaFin") LocalDateTime diaFin,
+			Pageable pageable);
+
+    @Query("""
+        select count(distinct p.bloqueId) from ProgramacionExtendido p
+        where p.area.id in :areas and p.estado <> com.mardique.programacion.domain.EstadoProgramacion.BORRADOR
+        and (:estado is null or p.estado=:estado)
+        and (lower(p.colaborador.nombres) like lower(concat('%',:q,'%'))
+          or lower(p.colaborador.apellidos) like lower(concat('%',:q,'%'))
+          or lower(p.colaborador.documento) like lower(concat('%',:q,'%')))
+        and coalesce(p.inicioAjustado,p.inicioProgramado)>=:desde
+        and coalesce(p.inicioAjustado,p.inicioProgramado)<:hasta
+        """)
+    long contarBloques(@Param("areas") Collection<Long> areas,@Param("estado") EstadoProgramacion estado,
+        @Param("q") String q,@Param("desde") LocalDateTime desde,@Param("hasta") LocalDateTime hasta);
 
 	/**
 	 * Un conjunto concreto de programaciones, acotado a las áreas del alcance.

@@ -65,6 +65,7 @@ import com.mardique.programacion.repository.UsuarioRepository;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@org.springframework.transaction.annotation.Transactional
 class ExcepcionYemergenciaTest {
 
 	/**
@@ -227,15 +228,13 @@ class ExcepcionYemergenciaTest {
 	}
 
 	@Test
-	@DisplayName("En emergencia el choque de horario no bloquea: es para eso que existe")
-	void laEmergenciaSaltaElChoqueDeHorario() throws Exception {
+	@DisplayName("La emergencia tampoco permite duplicar un horario ocupado")
+	void laEmergenciaTambienRespetaElHorarioOcupado() throws Exception {
 		Colaborador persona = persona(2);
 		ocuparAgenda(persona, TURNO_18_A_22);
 
-		ProgramacionExtendido creada = crear(ficha(persona, DIA_CHOQUE).de("19:00", "23:00")
-				.comoEmergencia("Derrame en patio"));
-
-		assertThat(creada.isEsEmergencia()).isTrue();
+		rechazar(ficha(persona, DIA_CHOQUE).de("19:00", "23:00").comoEmergencia("Derrame en patio"),
+                "colaboradorId", "Choque de horario");
 	}
 
 	@Test
@@ -277,7 +276,7 @@ class ExcepcionYemergenciaTest {
 
 		ProgramacionExtendido creada = crear(ficha(persona, DIA_CHOQUE).de("23:30", "23:59"));
 
-		assertThat(creada.getEstado()).isEqualTo(EstadoProgramacion.BORRADOR);
+		assertThat(creada.getEstado()).isEqualTo(EstadoProgramacion.ENVIADA);
 	}
 
 	@Test
@@ -288,7 +287,7 @@ class ExcepcionYemergenciaTest {
 		ProgramacionExtendido creada = crear(ficha(persona(1), DIA_EMERGENCIA).conOperacion(operacion.getId())
 				.comoEmergencia("Cierre de inventario").conMotivo("Nadie mas tiene la habilitacion"));
 
-		Map<String, Object> rastro = valoresAuditados(creada.getId(), AccionAuditada.CREAR);
+		Map<String, Object> rastro = valoresAuditados(creada.getId(), AccionAuditada.EDITAR);
 
 		assertThat(rastro).as("la bitacora tiene que contar la excepcion y la emergencia, no solo las horas")
 				.containsEntry("esEmergencia", true).containsEntry("incumpleAptitud", true)
@@ -340,7 +339,7 @@ class ExcepcionYemergenciaTest {
 		enviar(creada.getId());
 
 		MvcResult listado = mvc.perform(get("/programaciones").param("dia", DIA_EMERGENCIA.toString())
-				.session(sesionDe("th"))).andExpect(status().isOk()).andReturn();
+				.session(sesionDe("talentohumano"))).andExpect(status().isOk()).andReturn();
 		String htmlListado = listado.getResponse().getContentAsString();
 		assertThat(htmlListado).as("la etiqueta de emergencia lleva el evento que la origino")
 				.contains("title=\"Evento: Cierre de inventario\"");
@@ -348,7 +347,7 @@ class ExcepcionYemergenciaTest {
 				.contains("sin aptitud");
 
 		MvcResult revision = mvc.perform(get("/programaciones/revision").param("dia", DIA_EMERGENCIA.toString())
-				.session(sesionDe("th"))).andExpect(status().isOk()).andReturn();
+				.session(sesionDe("talentohumano"))).andExpect(status().isOk()).andReturn();
 		String htmlRevision = revision.getResponse().getContentAsString();
 		assertThat(htmlRevision).as("el revisor necesita ver el evento de la emergencia")
 				.contains("Evento: Cierre de inventario");
@@ -371,7 +370,7 @@ class ExcepcionYemergenciaTest {
 		enviar(creada.getId());
 
 		MvcResult revision = mvc.perform(get("/programaciones/revision").param("dia", DIA_APTITUD.toString())
-				.session(sesionDe("th"))).andExpect(status().isOk()).andReturn();
+				.session(sesionDe("talentohumano"))).andExpect(status().isOk()).andReturn();
 
 		assertThat(revision.getResponse().getContentAsString())
 				.as("la justificacion de la excepcion es lo que el revisor tiene que leer")
@@ -400,7 +399,7 @@ class ExcepcionYemergenciaTest {
 	private ProgramacionExtendido crear(Ficha ficha) throws Exception {
 		MvcResult resultado = mvc.perform(peticion(ficha).session(sesion()))
 				.andExpect(status().is3xxRedirection()).andReturn();
-		Long id = idsDeLaUrl(resultado.getResponse().getRedirectedUrl()).get(0);
+		Long id = ProgramacionesDePrueba.enviadas(resultado, programaciones).get(0);
 		propuestasCreadas.add(id);
 		return programaciones.findById(id).orElseThrow();
 	}
@@ -531,7 +530,7 @@ class ExcepcionYemergenciaTest {
 	}
 
 	private void ajustar(Long id, String inicio, String fin) throws Exception {
-		mvc.perform(post("/programaciones/" + id + "/ajustar").with(csrf()).session(sesionDe("th"))
+		mvc.perform(post("/programaciones/" + id + "/ajustar").with(csrf()).session(sesionDe("talentohumano"))
 				.param("inicio", inicio).param("fin", fin).param("motivo", "Termino antes de lo previsto")
 				.param("comentario", "Salida 23:00")).andExpect(status().is3xxRedirection());
 	}
@@ -568,10 +567,6 @@ class ExcepcionYemergenciaTest {
 		return (MockHttpSession) resultado.getRequest().getSession(false);
 	}
 
-	private List<Long> idsDeLaUrl(String url) {
-		return Arrays.stream(url.substring(url.indexOf('?') + 1).split("&")).map(par -> par.substring(par.indexOf('=') + 1))
-				.map(Long::valueOf).toList();
-	}
 
 	/** Un tramo de horario, guardado aparte porque siempre es el mismo. */
 	private record LocalTimeTurno(String desde, String hasta) {

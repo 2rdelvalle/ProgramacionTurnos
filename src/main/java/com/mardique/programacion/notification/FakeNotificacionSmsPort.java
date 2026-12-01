@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 
 /** Adaptador de desarrollo: simula el proveedor sin enviar datos fuera del sistema. */
 @Component
-@Profile("!sms-real")
+@Profile("!sms-real & !whatsapp")
 public class FakeNotificacionSmsPort implements NotificacionSmsPort {
 
 	@Override

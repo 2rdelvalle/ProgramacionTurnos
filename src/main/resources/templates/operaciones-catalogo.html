@@ -138,11 +138,11 @@
 		}
 		.op-cat .tarjeta__cuerpo { padding: 1.5rem; }
 
-		/* Acento cálido: alta (cabecera #fdf8f0) */
-		.op-cat .tarjeta--alta { border-color: #f1d8b2; }
+		/* Acento cálido: alta (cabecera #f3f6fa) */
+		.op-cat .tarjeta--alta { border-color: #dce5ef; }
 		.op-cat .tarjeta--alta .tarjeta__cabecera {
-			background: #fdf8f0;
-			border-bottom-color: #f1d8b2;
+			background: #f3f6fa;
+			border-bottom-color: #dce5ef;
 		}
 		/* Acento azul: listado/configuración */
 		.op-cat .tarjeta--config { border-color: var(--a-borde); }
@@ -550,11 +550,11 @@
 						<div class="rejilla-campos">
 							<label class="campo">
 								<span class="campo__etiqueta">Código</span>
-								<input type="text" name="codigo" placeholder="MAIZ" required>
+								<input maxlength="30" type="text" name="codigo" placeholder="MAIZ" required>
 							</label>
 							<label class="campo">
 								<span class="campo__etiqueta">Nombre</span>
-								<input type="text" name="nombre" placeholder="Descarga de maíz" required>
+								<input maxlength="80" type="text" name="nombre" placeholder="Descarga de maíz" required>
 							</label>
 						</div>
 					</div>
@@ -593,7 +593,7 @@
 			-->
 			<label class="campo">
 				<span class="campo__etiqueta">Buscar operación</span>
-				<input type="search" placeholder="Nombre o código…" autocomplete="off"
+				<input maxlength="80" type="search" placeholder="Nombre o código…" autocomplete="off"
 					   data-buscar-filas=".operacion-linea"
 					   aria-label="Buscar operación por nombre o código">
 			</label>

@@ -48,6 +48,7 @@ public class ValidarLimiteHorasSemanalesRule implements ReglaAsignacionTurno {
 
 	@Override
 	public Map<String, String> validar(PropuestaNueva propuesta) {
+		if (propuesta.tipo() == com.mardique.programacion.domain.TipoProgramacion.INGRESO) return Map.of();
 		if (propuesta.colaboradorId() == null || propuesta.inicio() == null || propuesta.fin() == null
 				|| !propuesta.fin().isAfter(propuesta.inicio())) {
 			return Map.of();

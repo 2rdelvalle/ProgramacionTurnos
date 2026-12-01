@@ -47,6 +47,7 @@ import com.mardique.programacion.repository.ProgramacionExtendidoRepository;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@org.springframework.transaction.annotation.Transactional
 class PropuestaIngresoPantallaTest {
 
 	@Autowired
@@ -61,28 +62,7 @@ class PropuestaIngresoPantallaTest {
 	@Autowired
 	private ProgramacionExtendidoRepository programaciones;
 
-	@Autowired
-	private JdbcTemplate jdbc;
-
 	private final List<Long> creadas = new ArrayList<>();
-
-	/**
-	 * Lo que esta clase dejó en la base se borra al terminar, con el mismo
-	 * orden que exigen las claves ajenas: horas, pasajeros, SMS y recién
-	 * entonces la programación.
-	 */
-	@AfterEach
-	void limpiarLasFichasCreadas() {
-		if (creadas.isEmpty()) {
-			return;
-		}
-		String lista = creadas.stream().map(String::valueOf).reduce((a, b) -> a + "," + b).orElse("");
-		jdbc.update("delete from hora_extra_ejecutada where programacion_id in (" + lista + ")");
-		jdbc.update("delete from viaje_pasajero where programacion_id in (" + lista + ")");
-		jdbc.update("delete from notificacion_sms where programacion_id in (" + lista + ")");
-		jdbc.update("delete from programacion_extendido where id in (" + lista + ")");
-		creadas.clear();
-	}
 
 	@Test
 	@DisplayName("La ficha ofrece INGRESO al lado de EXTENDIDO y manda cargo y jornada de la persona")
@@ -125,13 +105,13 @@ class PropuestaIngresoPantallaTest {
 				.andExpect(status().is3xxRedirection())
 				.andExpect(flash().attributeExists("mensaje")).andReturn();
 
-		creadas.addAll(idsDelLoteEnUrl(creado.getResponse().getRedirectedUrl()));
+		creadas.addAll(ProgramacionesDePrueba.enviadas(creado, programaciones));
 
 		Optional<ProgramacionExtendido> guardada = programaciones.findById(creadas.get(0));
 		assertThat(guardada).isPresent();
 		assertThat(guardada.orElseThrow().getTipo()).as("el tipo INGRESO debe caber en la columna")
 				.isEqualTo(TipoProgramacion.INGRESO);
-		assertThat(guardada.orElseThrow().getEstado()).isEqualTo(EstadoProgramacion.BORRADOR);
+		assertThat(guardada.orElseThrow().getEstado()).isEqualTo(EstadoProgramacion.ENVIADA);
 		assertThat(guardada.orElseThrow().getInicioProgramado().toLocalTime()).as("las horas propias se guardan tal cual")
 				.hasToString("05:00");
 	}
@@ -155,9 +135,4 @@ class PropuestaIngresoPantallaTest {
 		return area.orElseThrow().getId();
 	}
 
-	private static List<Long> idsDelLoteEnUrl(String url) {
-		assertThat(url).startsWith("/programaciones/lote/enviadas?ids=");
-		return java.util.Arrays.stream(url.substring(url.indexOf("?") + 1).split("&"))
-				.map(par -> par.substring(par.indexOf('=') + 1)).map(Long::valueOf).toList();
-	}
 }

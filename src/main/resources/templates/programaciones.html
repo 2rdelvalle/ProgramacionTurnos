@@ -285,7 +285,7 @@
 		.progs .etiqueta::before { content: none; display: none; animation: none; }
 		.progs .etiqueta--gris { background: #eceff3; color: var(--a-tenue); }
 		.progs .etiqueta--ok { background: var(--ok-100); color: var(--ok-700); }
-		.progs .etiqueta--alerta { background: #fdf0d9; color: #9a5a0a; }
+		.progs .etiqueta--alerta { background: #e8eef5; color: #9a5a0a; }
 		.progs .etiqueta--error { background: #fdecec; color: #b42318; }
 		.progs .etiqueta--chico { padding: .1875rem .5rem; font-size: .625rem; }
 
@@ -491,7 +491,8 @@
 			</div>
 		</div>
 
-		<form class="filtros" th:action="@{/programaciones}" method="get">
+		<div class="acciones-seccion"><a class="boton boton--contorno" th:href="@{/programaciones/dia}"><i class="fas fa-calendar-day"></i> Personal de hoy y asignaciones</a></div>
+<form class="filtros" th:action="@{/programaciones}" method="get">
 			<div class="campo">
 				<label class="campo__etiqueta" for="filtro-estado">Estado</label>
 				<select id="filtro-estado" name="estado">
@@ -503,7 +504,7 @@
 
 			<div class="campo campo--buscar">
 				<label class="campo__etiqueta" for="filtro-q">Buscar</label>
-				<input id="filtro-q" type="search" name="q" th:value="${busqueda}"
+				<input maxlength="30" id="filtro-q" type="search" name="q" th:value="${busqueda}"
 					   placeholder="Nombre o documento">
 			</div>
 
@@ -515,8 +516,8 @@
 			<div class="filtros__fin">
 				<span class="etiqueta etiqueta--contador">
 					<i class="fas fa-user" aria-hidden="true"></i>
-					<span th:with="conteo=${estadoSeleccionado != null ? porEstado[estadoSeleccionado] : totalElementos}"
-						  th:text="${conteo} + ' ' + (${estadoSeleccionado != null} ? 'en ese estado' : 'en total')">0 en total</span>
+					<span th:with="conteo=${totalBloques}"
+						  th:text="${conteo} + ' ' + (${estadoSeleccionado != null} ? 'bloques en ese estado' : 'bloques en total')">0 en total</span>
 				</span>
 				<a th:href="@{/programaciones/reporte(dia=${dia})}" class="boton boton--fantasma"
 				   title="Listado del personal extendido del día, para entregar a la transportadora">
@@ -575,18 +576,15 @@
 							sin aptitud
 						</span>
 					</td>
-					<td class="tabla__num" data-label="Inicio">
-						<span th:text="${#temporals.format(p.inicioEfectivo, 'dd/MM/yyyy HH:mm')}">fecha</span>
-						<span class="tabla__secundario" th:if="${p.fueAjustada}"
-							  th:text="'Propuesto: ' + ${#temporals.format(p.inicioProgramado, 'dd/MM/yyyy HH:mm')}">
-							propuesto
-						</span>
-					</td>
-					<td class="tabla__num" data-label="Fin"
-						th:text="${#temporals.format(p.finEfectivo, 'dd/MM/yyyy HH:mm')}">
-						fecha
-					</td>
-					<td class="tabla__num" data-label="Horas">
+					<td class="celda-horario" style="vertical-align:top" data-label="Inicio">
+ <strong th:text="${#temporals.format(p.inicioEfectivo,'hh:mm a')}"></strong><small th:text="${#temporals.format(p.inicioEfectivo,'dd/MM/yyyy')}"></small>
+ <small th:if="${p.fueAjustada}" th:text="${p.inicioEfectivo.equals(p.inicioProgramado) ? 'Propuesto: sin cambios' : 'Propuesto: ' + #temporals.format(p.inicioProgramado,'dd/MM/yyyy hh:mm a')}"></small>
+ </td>
+<td class="celda-horario" style="vertical-align:top" data-label="Fin">
+ <strong th:text="${#temporals.format(p.finEfectivo,'hh:mm a')}"></strong><small th:text="${#temporals.format(p.finEfectivo,'dd/MM/yyyy')}"></small>
+ <small th:if="${p.fueAjustada}" th:text="${p.finEfectivo.equals(p.finProgramado) ? 'Propuesto: sin cambios' : 'Propuesto: ' + #temporals.format(p.finProgramado,'dd/MM/yyyy hh:mm a')}"></small>
+ </td>
+<td class="tabla__num" data-label="Horas">
 						<span th:text="${#numbers.formatDecimal(p.horasEfectivas, 1, 'COMMA', 2, 'POINT')}">
 							0
 						</span>
@@ -597,55 +595,14 @@
 					</td>
 					<td data-label="Estado">
 						<span class="etiqueta"
-							  th:classappend="${p.estado == 'APROBADA' or p.estado == 'EJECUTADA' or p.estado == 'CERRADA'} ? 'etiqueta--ok'
-										: (${p.estado == 'RECHAZADA' or p.estado == 'CANCELADA'} ? 'etiqueta--error'
-											: (${p.estado == 'ENVIADA' or p.estado == 'EN_REVISION_TH'} ? 'etiqueta--alerta' : 'etiqueta--gris'))"
-							  th:text="${p.estado}">BORRADOR</span>
+							  th:classappend="${p.estado == 'AJUSTADA' ? 'etiqueta--ajustada' : ((p.estado == 'APROBADA' or p.estado == 'EJECUTADA' or p.estado == 'CERRADA') ? 'etiqueta--ok' : ((p.estado == 'RECHAZADA' or p.estado == 'CANCELADA') ? 'etiqueta--error' : ((p.estado == 'ENVIADA' or p.estado == 'EN_REVISION_TH') ? 'etiqueta--alerta' : 'etiqueta--gris')))}"
+							  th:text="${p.estado}">Estado</span>
 					</td>
 					<td data-label="Área">
 						<span th:text="${p.areaNombre}">Área</span>
 						<span class="codigo-area" th:text="${p.areaCodigo}">OPE</span>
 					</td>
-					<td data-label="Acción">
-						<span class="accion-fallo"
-							  th:if="${errorNotificacionId != null and errorNotificacionId == p.id}"
-							  th:text="${error}">No se pudo notificar</span>
-
-						<span class="etiqueta etiqueta--ok"
-							  th:if="${p.estado == 'NOTIFICADA' or p.estado == 'EJECUTADA' or p.estado == 'CERRADA'}">
-							<i class="fas fa-check"></i> Notificado
-						</span>
-
-						<form th:if="${p.estado == 'APROBADA' or p.estado == 'AJUSTADA'}"
-							  sec:authorize="hasAnyRole('TALENTO_HUMANO','ADMIN')"
-							  th:action="@{/programaciones/{id}/notificar(id=${p.id})}" method="post"
-							  th:attr="data-confirm=|¿Notificar a ${p.colaboradorNombre}? El SMS queda en cola con el horario del turno.|"
-							  th:attrappend="data-confirm-ok='Sí, notificar'">
-							<input type="hidden" name="origen" value="listado">
-							<input type="hidden" name="q" th:if="${busqueda != null and !#strings.isEmpty(busqueda)}"
-								   th:value="${busqueda}">
-							<input type="hidden" name="dia" th:if="${dia != null}" th:value="${dia}">
-							<input type="hidden" name="pagina" th:if="${pagina > 0}" th:value="${pagina}">
-							<button type="submit" class="boton boton--primario boton--chico">
-								<i class="fas fa-paper-plane"></i> Notificar
-							</button>
-						</form>
-
-						<form th:if="${p.estado == 'APROBADA' or p.estado == 'AJUSTADA' or p.estado == 'NOTIFICADA' or p.estado == 'EJECUTADA'}"
-							  sec:authorize="hasAnyRole('COORD_OPERACIONES','COORD_AREA')"
-							  th:action="@{/programaciones/{id}/extender(id=${p.id})}" method="post"
-							  class="form-cola"
-							  th:attr="data-confirm=|¿Agregar la cola del turno de ${p.colaboradorNombre} hasta la hora del reloj? Por defecto queda hasta las ${#temporals.format(p.finEfectivo.plusHours(2), 'HH:mm')}.|"
-							  th:attrappend="data-confirm-ok='Sí, agregar'">
-							<input type="time" name="hasta" required class="cola-hora"
-								   th:value="${#temporals.format(p.finEfectivo.plusHours(2), 'HH:mm')}"
-								   aria-label="Hora de fin de la cola">
-							<button type="submit" class="boton boton--contorno boton--chico"
-									title="Agregar el tramo que sigue al turno, hasta la hora indicada">
-								<i class="fas fa-forward-step"></i> Cola
-							</button>
-						</form>
-					</td>
+					<td data-label="Acción"><div th:replace="~{fragments/acciones-programacion :: acciones(${p.id},${p.estado})}"></div></td>
 				</tr>
 
 				<tr th:if="${#lists.isEmpty(programaciones)}" class="tabla--vacia">

@@ -52,8 +52,10 @@ import com.mardique.programacion.service.dto.ColaboradorFilaDto;
  */
 @Controller
 public class ConsultaController {
+    @org.springframework.beans.factory.annotation.Autowired private com.mardique.programacion.service.EstadosAvisoService estadosAvisos;
 
 	private final ConsultaService consulta;
+	private final com.mardique.programacion.service.SeguimientoOperativoService seguimiento;
 
 	private final AuditoriaConsultaService auditoria;
 
@@ -68,7 +70,8 @@ public class ConsultaController {
 
 	public ConsultaController(ConsultaService consulta, AuditoriaConsultaService auditoria, SalarioService salarios,
 			ColaboradorGestionService gestionColaboradores, TransporteService transporte,
-			AlimentacionService alimentacion) {
+			AlimentacionService alimentacion, com.mardique.programacion.service.SeguimientoOperativoService seguimiento) {
+		this.seguimiento = seguimiento;
 		this.consulta = consulta;
 		this.auditoria = auditoria;
 		this.salarios = salarios;
@@ -91,8 +94,15 @@ public class ConsultaController {
 
 		modelo.addAttribute("totalColaboradores", consulta.totalColaboradores());
 		modelo.addAttribute("porRevisar", consulta.programacionesPorRevisar());
-		modelo.addAttribute("horas", consulta.horasProgramadas());
-		modelo.addAttribute("totalProgramaciones", porEstado.values().stream().mapToLong(Long::longValue).sum());
+		LocalDate hoyIndicadores=LocalDate.now(java.time.ZoneId.of("America/Bogota"));
+        LocalDate semana=hoyIndicadores.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY));
+        LocalDate mes=hoyIndicadores.withDayOfMonth(1);
+        modelo.addAttribute("horasSemana",consulta.horasProgramadasPeriodo(semana,semana.plusWeeks(1)));
+        modelo.addAttribute("horasMes",consulta.horasProgramadasPeriodo(mes,mes.plusMonths(1)));
+        modelo.addAttribute("inicioSemana",semana);
+        modelo.addAttribute("finSemana",semana.plusDays(6));
+        modelo.addAttribute("mesHoras",mes);
+		modelo.addAttribute("totalProgramaciones", consulta.totalBloques(null,null,null));
 		modelo.addAttribute("areas", consulta.areasVisibles());
 		modelo.addAttribute("porEstado", porEstado);
 
@@ -136,22 +146,17 @@ public class ConsultaController {
 
 	@GetMapping("/colaboradores")
 	public String colaboradores(@RequestParam(required = false) Long area,
-			@RequestParam(required = false) String q, HttpServletRequest peticion, Model modelo) {
-		List<ColaboradorFilaDto> filas = consulta.colaboradores(area, q);
+			@RequestParam(required = false) String q, @RequestParam(defaultValue = "false") boolean retirados, Model modelo) {
+        List<ColaboradorFilaDto> filas = consulta.colaboradores(area, q, retirados);
+        modelo.addAttribute("retirados", retirados);
 
 		modelo.addAttribute("areas", consulta.areasVisibles());
 		modelo.addAttribute("areaSeleccionada", area);
 		modelo.addAttribute("busqueda", q);
 		modelo.addAttribute("colaboradores", filas);
+        modelo.addAttribute("estadosLaborales", consulta.estadosLaborales(filas));
 		modelo.addAttribute("muestraSalario",
 				filas.stream().anyMatch(ColaboradorFilaDto::puedeVerSalario));
-		// El catálogo de aptitudes solo lo pide Talento Humano: el servicio lo
-		// protege con su propia anotación, y un coordinador no debe recibir un
-		// 403 (ni pagar la consulta) por abrir la lista de personal.
-		if (peticion.isUserInRole("TALENTO_HUMANO")) {
-			modelo.addAttribute("habilitaciones", gestionColaboradores.habilitacionesDisponibles());
-			modelo.addAttribute("hoy", LocalDate.now());
-		}
 		return "colaboradores";
 	}
 
@@ -176,8 +181,9 @@ public class ConsultaController {
 			redireccion.addFlashAttribute("mensaje", "Colaborador creado correctamente.");
 			return "redirect:/colaboradores/" + id + "/editar";
 		} catch (IllegalArgumentException | IllegalStateException excepcion) {
-			redireccion.addFlashAttribute("error", excepcion.getMessage());
-			return "redirect:/colaboradores/nuevo";
+			errores.reject("colaborador.invalido", excepcion.getMessage());
+            modelo.addAttribute("gestion", gestionColaboradores.catalogo());
+            return "colaborador-nuevo";
 		}
 	}
 
@@ -213,10 +219,23 @@ public class ConsultaController {
 			Model modelo, RedirectAttributes redireccion) {
 		if (errores.hasErrors()) {
 			modelo.addAttribute("gestion", gestionColaboradores.obtener(id));
-			agregarSalarioVigente(id, modelo);
+            modelo.addAttribute("novedades", gestionColaboradores.novedades(id));
+            modelo.addAttribute("novedadesCatalogo", gestionColaboradores.catalogoNovedades());
+            modelo.addAttribute("tiposNoDisponibilidad", TipoNoDisponibilidad.values());
+            agregarSalarioVigente(id, modelo);
 			return "colaborador-edicion";
 		}
-		gestionColaboradores.actualizar(id, formulario);
+try {
+            gestionColaboradores.actualizar(id, formulario);
+        } catch (IllegalArgumentException | IllegalStateException excepcion) {
+            errores.reject("colaborador.invalido", excepcion.getMessage());
+            modelo.addAttribute("gestion", gestionColaboradores.obtener(id));
+            agregarSalarioVigente(id, modelo);
+            modelo.addAttribute("novedades", gestionColaboradores.novedades(id));
+            modelo.addAttribute("novedadesCatalogo", gestionColaboradores.catalogoNovedades());
+            modelo.addAttribute("tiposNoDisponibilidad", TipoNoDisponibilidad.values());
+            return "colaborador-edicion";
+        }
 		redireccion.addFlashAttribute("mensaje", "Perfil del colaborador actualizado correctamente.");
 		return "redirect:/colaboradores/" + id + "/editar";
 	}
@@ -230,6 +249,8 @@ public class ConsultaController {
 	 * para leer el dato.
 	 */
 	private void agregarSalarioVigente(Long id, Model modelo) {
+		modelo.addAttribute("estadoPersonal", seguimiento.estadoPersonal(id));
+		modelo.addAttribute("hoy", LocalDate.now());
 		modelo.addAttribute("salarioActual", salarios.vigente(id, LocalDate.now()).orElse(null));
 	}
 
@@ -282,7 +303,8 @@ public class ConsultaController {
 		try {
 			int personas = gestionColaboradores.guardarAptitudMasiva(ids, habilitacionId, vigenteDesde);
 			redireccion.addFlashAttribute("mensaje",
-					"Aptitud asignada a " + personas + (personas == 1 ? " persona." : " personas."));
+					personas == 0 ? "La aptitud ya estaba asignada a todas las personas seleccionadas; no se modificaron sus vigencias."
+					: "Aptitud asignada a " + personas + (personas == 1 ? " persona." : " personas.") + " Las asignaciones existentes se conservaron.");
 		} catch (IllegalArgumentException | IllegalStateException excepcion) {
 			redireccion.addFlashAttribute("error", excepcion.getMessage());
 		}
@@ -368,15 +390,17 @@ public class ConsultaController {
 	public String programaciones(@RequestParam(required = false) EstadoProgramacion estado,
 			@RequestParam(required = false) String q, @RequestParam(required = false) LocalDate dia,
 			@RequestParam(defaultValue = "0") int pagina, Model modelo) {
-		LocalDate fecha = dia == null ? LocalDate.now() : dia;
+		LocalDate fecha = dia == null ? LocalDate.now(java.time.ZoneId.of("America/Bogota")) : dia;
 		var filas = consulta.programaciones(estado, q, fecha, pagina);
 
-		modelo.addAttribute("estados", EstadoProgramacion.values());
+		modelo.addAttribute("estados", java.util.Arrays.stream(EstadoProgramacion.values()).filter(e -> e != EstadoProgramacion.BORRADOR).toList());
 		modelo.addAttribute("estadoSeleccionado", estado);
 		modelo.addAttribute("busqueda", q);
 		modelo.addAttribute("dia", fecha);
 		modelo.addAttribute("programaciones", filas.getContent());
+        modelo.addAttribute("estadosSms", estadosAvisos.consultar(filas.stream().map(f -> f.id()).toList()));
 		modelo.addAttribute("totalElementos", filas.getTotalElements());
+        modelo.addAttribute("totalBloques",consulta.totalBloques(estado,q,fecha));
 		modelo.addAttribute("pagina", filas.getNumber());
 		modelo.addAttribute("totalPaginas", Math.max(filas.getTotalPages(), 1));
 		modelo.addAttribute("hayAnterior", filas.hasPrevious());

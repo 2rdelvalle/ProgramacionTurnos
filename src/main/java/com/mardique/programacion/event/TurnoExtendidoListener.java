@@ -26,4 +26,9 @@ public class TurnoExtendidoListener {
 	public void alAsignarExtendido(TurnoExtendidoAsignadoEvent evento) {
 		notificacionesSms.crearNotificacion(evento.programacion());
 	}
+
+    @EventListener
+    public void alAjustar(TurnoAjustadoEvent evento) {
+        notificacionesSms.crearActualizacion(evento.programacion());
+    }
 }

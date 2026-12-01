@@ -420,10 +420,10 @@
 	<section class="hero-inicio">
 		<span class="hero-icono" aria-hidden="true"><i class="fas fa-users"></i></span>
 		<div class="hero-inicio__contenido">
-			<span class="hero-inicio__etiqueta">PERSONAL ACTIVO</span>
+			<span class="hero-inicio__etiqueta">GESTIÓN DE PERSONAL</span>
 			<h1>Colaboradores</h1>
-			<p th:text="'Personal activo de las ' + ${#lists.size(areas)} + ' área(s) que tiene en alcance.'">
-				Personal activo de su alcance.
+			<p th:text="'Personal de las ' + ${#lists.size(areas)} + ' área(s) que tiene en alcance.'">
+				Personal de su alcance.
 			</p>
 		</div>
 		<a th:href="@{/colaboradores/nuevo}" sec:authorize="hasRole('TALENTO_HUMANO')"
@@ -443,7 +443,8 @@
 			</div>
 		</div>
 
-		<form class="filtros" th:action="@{/colaboradores}" method="get">
+		
+<form class="filtros" th:action="@{/colaboradores}" method="get">
 			<div class="campo">
 				<label class="campo__etiqueta" for="filtro-area">Área</label>
 				<select id="filtro-area" name="area">
@@ -455,70 +456,31 @@
 
 			<div class="campo campo--buscar">
 				<label class="campo__etiqueta" for="filtro-q">Buscar</label>
-				<input id="filtro-q" type="search" name="q" th:value="${busqueda}" placeholder="Nombre o documento">
+				<input maxlength="30" id="filtro-q" type="search" name="q" th:value="${busqueda}" placeholder="Nombre o documento">
 			</div>
 
-			<div class="filtros__fin">
+			<div class="campo">
+                <label class="campo__etiqueta" for="filtro-retiro">Listado</label>
+                <select id="filtro-retiro" name="retirados">
+                    <option value="false" th:selected="${!retirados}">Personal sin retiro</option>
+                    <option value="true" th:selected="${retirados}">Ver colaboradores retirados</option>
+                </select>
+            </div>
+            <div class="filtros__fin">
 				<a th:href="@{/colaboradores}" class="boton boton--fantasma"><i class="fas fa-xmark"></i> Limpiar</a>
 				<button type="submit" class="boton"><i class="fas fa-magnifying-glass"></i> Filtrar</button>
 			</div>
 		</form>
-
-		<!--
-			Aptitud masiva: la misma aptitud para todas las personas marcadas,
-			en un solo envío. La casilla por fila y la barra viajan en este
-			form; los filtros de arriba quedan en campos ocultos para volver a
-			la misma vista con el mismo área y búsqueda después de asignar.
-			Para quien no es Talento Humano la barra y las casillas no se
-			pintan (además del 403 del servidor) y el form queda inerte.
-		-->
-		<form id="aptitud-masiva" th:action="@{/colaboradores/aptitudes/masiva}" method="post">
-			<input type="hidden" name="area" th:value="${areaSeleccionada}">
-			<input type="hidden" name="q" th:value="${busqueda}">
-
-			<div class="masiva-bar" sec:authorize="hasRole('TALENTO_HUMANO')"
-				 th:if="${habilitaciones != null and !#lists.isEmpty(habilitaciones) and !#lists.isEmpty(colaboradores)}">
-				<div class="masiva-acciones">
-					<label class="campo">
-						<span class="campo__etiqueta">Aptitud</span>
-						<select name="habilitacionId" required>
-							<option value="">Seleccione la aptitud</option>
-							<option th:each="habilitacion : ${habilitaciones}" th:value="${habilitacion.id}"
-									th:text="${habilitacion.nombre}">Aptitud</option>
-						</select>
-					</label>
-					<label class="campo">
-						<span class="campo__etiqueta">Vigente desde</span>
-						<input type="date" name="vigenteDesde" th:value="${hoy}" required>
-					</label>
-					<button type="button" class="boton boton--contorno"
-							onclick="mdqMarcar('aptitud-masiva', true)">
-						<i class="fas fa-check"></i> Marcar todos
-					</button>
-					<button type="button" class="boton boton--contorno"
-							onclick="mdqMarcar('aptitud-masiva', false)">
-						<i class="fas fa-ban"></i> Ninguno
-					</button>
-					<button type="submit" class="boton boton--primario">
-						<i class="fas fa-graduation-cap"></i> Asignar aptitud
-					</button>
-				</div>
-				<p class="masiva-ayuda">
-					Marque a quiénes se les asigna: queda con vigencia abierta desde la
-					fecha indicada y se puede ajustar o retirar después en su ficha.
-				</p>
-			</div>
-
 			<div class="tabla-envoltura">
 				<table class="tabla">
 					<thead>
 					<tr>
-						<th class="celda-sel" sec:authorize="hasRole('TALENTO_HUMANO')">Elegir</th>
+						
 						<th>Documento</th>
 						<th>Nombre</th>
 						<th>Área</th>
 						<th>Cargo</th>
-						<th>Turno</th>
+						<th>Estado laboral hoy</th><th>Turno</th>
 						<!-- La misma expresión que la celda: si una se oculta y la otra no,
 						     la fila queda desalineada respecto al encabezado. -->
 						<th sec:authorize="hasAnyRole('TALENTO_HUMANO','COORD_OPERACIONES','COORD_AREA')">Gestionar</th>
@@ -526,11 +488,7 @@
 					</thead>
 					<tbody>
 					<tr th:each="fila : ${colaboradores}">
-						<td class="celda-sel" data-label="Elegir"
-							sec:authorize="hasRole('TALENTO_HUMANO')">
-							<input type="checkbox" class="masiva-check" name="ids" th:value="${fila.id}"
-								   title="Marcar para la aptitud masiva">
-						</td>
+						
 						<td class="tenue" data-label="Documento" th:text="${fila.documento}">CC</td>
 
 						<td class="celda-nombre" data-label="Nombre">
@@ -550,7 +508,7 @@
 
 						<td data-label="Cargo" th:text="${fila.cargoNombre}">Cargo</td>
 
-						<td data-label="Turno">
+						<td data-label="Estado laboral hoy"><div class="estado-laboral" th:each="estado : ${estadosLaborales[fila.id]}"><strong class="estado-laboral__titulo" th:text="${estado.nombre}"></strong><dl class="estado-laboral__fechas" th:if="${estado.desde != null}"><div><dt>Inicio</dt><dd><span th:text="${#temporals.format(estado.desde,'dd/MM/yyyy')}"></span><small th:text="${#temporals.format(estado.desde,'hh:mm a')}"></small></dd></div><div><dt>Fin</dt><dd><span th:text="${#temporals.format(estado.hasta,'dd/MM/yyyy')}"></span><small th:text="${#temporals.format(estado.hasta,'hh:mm a')}"></small></dd></div></dl><span class="estado-laboral__retiro" th:if="${estado.fechaRetiro != null}" th:text="${'Fecha de retiro: ' + #temporals.format(estado.fechaRetiro,'dd/MM/yyyy')}"></span></div></td><td data-label="Turno">
 							<span class="etiqueta" th:classappend="${fila.turnoNombre == null} ? 'etiqueta--gris' : ''"
 								  th:text="${fila.turnoNombre} ?: 'Sin turno'">Turno</span>
 						</td>
@@ -569,7 +527,8 @@
 								   class="boton boton--fantasma boton--chico">
 									<i class="fas fa-pen"></i> Perfil
 								</a>
-								<a th:href="@{/colaboradores/{id}/turno(id=${fila.id})}"
+								<a class="boton boton--contorno boton--chico" th:href="@{/colaboradores/{id}/historial(id=${fila.id})}"><i class="fas fa-chart-column"></i> Ver historial</a>
+<a th:if="${fila.disponible}" th:href="@{/colaboradores/{id}/turno(id=${fila.id})}"
 								   sec:authorize="hasAnyRole('TALENTO_HUMANO','COORD_OPERACIONES','COORD_AREA')"
 								   class="boton boton--fantasma boton--chico">
 									<i class="fas fa-clock"></i> Turno
@@ -581,28 +540,20 @@
 					<tr th:if="${#lists.isEmpty(colaboradores)}" class="tabla--vacia">
 						<td colspan="7" data-label="Aviso">
 							<i class="fas fa-users vacio-icono" aria-hidden="true"></i>
-							<strong>No hay colaboradores que mostrar</strong><br>
-							<span th:if="${areaSeleccionada != null}">El filtro no arrojó resultados.</span>
-							<span th:unless="${areaSeleccionada != null}">No hay personal activo en las áreas de su alcance.</span>
+							<strong th:text="${retirados ? 'No hay colaboradores retirados que mostrar' : 'No hay colaboradores que mostrar'}"></strong><br>
+							<span>Revise el área y la búsqueda seleccionadas.</span>
 						</td>
 					</tr>
 					</tbody>
 				</table>
 			</div>
-		</form>
+
 
 		<div class="tarjeta__pie">
 			<span th:text="${#lists.size(colaboradores)} + ' colaborador(es)'">0</span>
 		</div>
 	</div>
 
-	<script>
-		// Marca o desmarca todas las casillas habilitadas de la barra masiva.
-		function mdqMarcar(formId, estado) {
-			document.querySelectorAll('#' + formId + ' input[name="ids"]:not(:disabled)')
-					.forEach(function (casilla) { casilla.checked = estado; });
-		}
-	</script>
 
 </div>
 </body>

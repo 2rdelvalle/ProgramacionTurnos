@@ -117,17 +117,17 @@ class NivelacionPantallaTest {
 		BigDecimal supuesto = salario.add(valor);
 
 		MvcResult pintado = mvc.perform(get("/horas-extra/nivelacion").param("mes", MES_LEJANO.toString())
-				.param("quincena", "1").session(sesionDe("th"))).andExpect(status().isOk())
+				.param("quincena", "1").session(sesionDe("talentohumano"))).andExpect(status().isOk())
 				.andExpect(view().name("horas-extra-nivelacion")).andReturn();
 		String html = pintado.getResponse().getContentAsString();
 
 		assertThat(html).contains("1a quincena").contains(persona.getNombreCompleto());
 		assertThat(html).as("el salario base, sin decimales")
-				.contains("$" + dinero(salario, "#,##0"));
+				.contains("COP $ " + dinero(salario, "#,##0"));
 		assertThat(html).as("el valor de las horas de la quincena")
-				.contains("$" + dinero(valor, "#,##0.00"));
+				.contains("COP $ " + dinero(valor, "#,##0.00"));
 		assertThat(html).as("y el supuesto sueldo = salario + valor")
-				.contains("$" + dinero(supuesto, "#,##0.00"));
+				.contains("COP $ " + dinero(supuesto, "#,##0.00"));
 	}
 
 	@Test
@@ -144,7 +144,7 @@ class NivelacionPantallaTest {
 
 		MvcResult descarga = mvc
 				.perform(get("/horas-extra/nivelacion/exportar").param("mes", MES_LEJANO.toString())
-						.param("quincena", "1").session(sesionDe("th")))
+						.param("quincena", "1").session(sesionDe("talentohumano")))
 				.andExpect(status().isOk()).andExpect(content().contentType(XLSX))
 				.andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
 						containsString("nivelacion-" + MES_LEJANO + "-q1.xlsx")))
@@ -182,7 +182,7 @@ class NivelacionPantallaTest {
 		Colaborador persona = persona(0);
 		hora(persona, LocalDate.now(), TipoHoraExtra.EXTRA_NOCTURNA, "4.00");
 
-		mvc.perform(get("/horas-extra/nivelacion").session(sesionDe("th"))).andExpect(status().isOk())
+		mvc.perform(get("/horas-extra/nivelacion").session(sesionDe("talentohumano"))).andExpect(status().isOk())
 				.andExpect(content().string(containsString(persona.getNombreCompleto())));
 	}
 
@@ -210,7 +210,7 @@ class NivelacionPantallaTest {
 		YearMonth mes = YearMonth.now().plusMonths(3);
 
 		mvc.perform(get("/horas-extra/nivelacion").param("mes", mes.toString()).param("quincena", "1")
-				.session(sesionDe("th"))).andExpect(status().isOk())
+				.session(sesionDe("talentohumano"))).andExpect(status().isOk())
 				.andExpect(content().string(containsString("Sin horas en la quincena")))
 				.andExpect(content().string(containsString("Aún no se han confirmado horas ejecutadas")))
 				.andExpect(content().string(containsString("Ve a Horas ejecutadas")));
@@ -224,7 +224,7 @@ class NivelacionPantallaTest {
 		hora(deLaSegunda, mes.atDay(20), TipoHoraExtra.EXTRA_DIURNA, "4.00");
 
 		mvc.perform(get("/horas-extra/nivelacion").param("mes", mes.toString()).param("quincena", "1")
-				.session(sesionDe("th"))).andExpect(status().isOk())
+				.session(sesionDe("talentohumano"))).andExpect(status().isOk())
 				.andExpect(content().string(containsString("Sin horas en la quincena")))
 				.andExpect(content().string(containsString("pero sí las hay en la 2a quincena")));
 	}
@@ -257,14 +257,14 @@ class NivelacionPantallaTest {
 		Long ajena = areas.findAll().stream().map(Area::getId).filter(id -> !id.equals(idArea))
 				.findFirst().orElseThrow(() -> new AssertionError("debe existir un area ademas de OPE"));
 		mvc.perform(get("/horas-extra/nivelacion").param("mes", mes.toString()).param("quincena", "1")
-				.param("area", ajena.toString()).session(sesionDe("th"))).andExpect(status().isOk())
+				.param("area", ajena.toString()).session(sesionDe("talentohumano"))).andExpect(status().isOk())
 				.andExpect(content().string(containsString("Sin coincidencias con el filtro")))
 				.andExpect(content().string(not(containsString("Sin horas en la quincena"))))
 				.andExpect(content().string(not(containsString(deLaPrimera.getNombreCompleto()))));
 
 		MvcResult descarga = mvc.perform(get("/horas-extra/nivelacion/exportar")
 				.param("mes", mes.toString()).param("quincena", "1")
-				.param("q", deLaPrimera.getDocumento()).session(sesionDe("th")))
+				.param("q", deLaPrimera.getDocumento()).session(sesionDe("talentohumano")))
 				.andExpect(status().isOk()).andReturn();
 		try (XSSFWorkbook libro = new XSSFWorkbook(
 				new ByteArrayInputStream(descarga.getResponse().getContentAsByteArray()))) {
@@ -282,13 +282,13 @@ class NivelacionPantallaTest {
 
 	private String tablaDe(YearMonth mes, int quincena) throws Exception {
 		return mvc.perform(get("/horas-extra/nivelacion").param("mes", mes.toString())
-				.param("quincena", String.valueOf(quincena)).session(sesionDe("th"))).andExpect(status().isOk())
+				.param("quincena", String.valueOf(quincena)).session(sesionDe("talentohumano"))).andExpect(status().isOk())
 				.andReturn().getResponse().getContentAsString();
 	}
 
 	private String tablaConQ(YearMonth mes, String texto) throws Exception {
 		return mvc.perform(get("/horas-extra/nivelacion").param("mes", mes.toString()).param("quincena", "1")
-				.param("q", texto).session(sesionDe("th"))).andExpect(status().isOk())
+				.param("q", texto).session(sesionDe("talentohumano"))).andExpect(status().isOk())
 				.andReturn().getResponse().getContentAsString();
 	}
 
@@ -298,7 +298,7 @@ class NivelacionPantallaTest {
 		registro.setFecha(fecha);
 		registro.setTipoHora(tipo);
 		registro.setHoras(new BigDecimal(cantidad));
-		registro.setRegistradoPor(usuarios.findByUsername("th")
+		registro.setRegistradoPor(usuarios.findByUsername("talentohumano")
 				.orElseThrow(() -> new AssertionError("el usuario de Talento Humano debe existir")));
 		horasCreadas.add(horas.save(registro).getId());
 	}
@@ -317,7 +317,7 @@ class NivelacionPantallaTest {
 
 	/** El mismo formato de la pantalla: coma de millar, punto decimal. */
 	private static String dinero(BigDecimal valor, String patron) {
-		return new DecimalFormat(patron, DecimalFormatSymbols.getInstance(Locale.US)).format(valor);
+		return new DecimalFormat("#,##0", DecimalFormatSymbols.getInstance(Locale.forLanguageTag("es-CO"))).format(valor);
 	}
 
 	private MockHttpSession sesionDe(String usuario) throws Exception {

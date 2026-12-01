@@ -40,6 +40,7 @@ import org.hibernate.annotations.UpdateTimestamp;
  * se validan en una única clase de la capa de servicio, no aquí.
  */
 @Entity
+@org.hibernate.annotations.DynamicUpdate
 @Table(name = "programacion_extendido")
 @Getter
 @Setter
@@ -49,6 +50,9 @@ public class ProgramacionExtendido extends EntidadConFechaCreacion {
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
+
+    @Column(name = "bloque_id", nullable = false, length = 36)
+    private String bloqueId = java.util.UUID.randomUUID().toString();
 
 	@ManyToOne(fetch = FetchType.LAZY, optional = false)
 	@JoinColumn(name = "colaborador_id", nullable = false)

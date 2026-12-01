@@ -27,6 +27,22 @@
 	var botonAgregar = document.getElementById("agregar-ficha");
 	var pista = document.getElementById("pista-agregar");
 	var botonGuardar = document.getElementById("guardar-lote");
+	var consultasCandidatos = new WeakMap();
+	var peticionesCandidatos = new Map();
+    if(window.addEventListener)window.addEventListener("focus",function(){peticionesCandidatos.clear();fichas().forEach(cargarCandidatos);});
+	function consultarCandidatos(url) {
+		var ahora = Date.now();
+		peticionesCandidatos.forEach(function (entrada, clave) {
+			if (ahora - entrada.fecha > 5000) peticionesCandidatos.delete(clave);
+		});
+		if (peticionesCandidatos.has(url)) return peticionesCandidatos.get(url).promesa;
+		var promesa = fetch(url, { headers: { Accept: "application/json" } }).then(function (respuesta) {
+			if (!respuesta.ok) throw new Error("No se pudo consultar el personal.");
+			return respuesta.json();
+		}).catch(function (error) { peticionesCandidatos.delete(url); throw error; });
+		peticionesCandidatos.set(url, { fecha: ahora, promesa: promesa });
+		return promesa;
+	}
 
 	function fichas() {
 		return Array.prototype.slice.call(contenedor.querySelectorAll(".ficha"));
@@ -187,7 +203,7 @@
 			radio.checked = false;
 		});
 
-		ocultar(ficha.querySelector("[data-excepcion]"), true);
+		ocultar(ficha.querySelector("[data-excepcion]"), false);
 		ficha.classList.remove("ficha--emergencia");
 
 		var compatibilidad = ficha.querySelector("[data-compatibilidad]");
@@ -218,10 +234,17 @@
 		var fecha = campo(ficha, "fecha");
 		var desde = campo(ficha, "horaInicio");
 		var hasta = campo(ficha, "horaFin");
+		var fechaFin = campo(ficha, "fechaFin");
 		if (!fecha || !fecha.value || !desde || !hasta || !desde.value || !hasta.value) {
 			return null;
 		}
-		return { inicio: fecha.value + "T" + desde.value, fin: fecha.value + "T" + hasta.value };
+		var diaFin = fechaFin && fechaFin.value ? fechaFin.value : fecha.value;
+		if ((!fechaFin || !fechaFin.value) && hasta.value <= desde.value) {
+			var siguiente = new Date(fecha.value + "T00:00:00Z");
+			siguiente.setUTCDate(siguiente.getUTCDate() + 1);
+			diaFin = siguiente.toISOString().slice(0, 10);
+		}
+		return { inicio: fecha.value + "T" + desde.value, fin: diaFin + "T" + hasta.value };
 	}
 
 	/* Muestra u oculta lo que la ficha necesita según cómo va. */
@@ -239,6 +262,7 @@
 	 * que pertenece, que es lo contrario de lo que hace el resto de los errores.
 	 */
 	function revisarExcepcion(ficha) {
+		mostrarDetalleCandidato(ficha);
 		var bloque = ficha.querySelector("[data-excepcion]");
 		if (!bloque) {
 			return;
@@ -249,7 +273,16 @@
 		var motivo = bloque.querySelector("textarea");
 		var escrito = motivo && motivo.value.trim() !== "";
 		var conError = bloque.querySelector(".campo__error") !== null;
-		ocultar(bloque, !(necesitaExcepcion || escrito || conError));
+		ocultar(bloque, false);
+        if(motivo){motivo.disabled=!necesitaExcepcion;motivo.required=!!necesitaExcepcion;if(!necesitaExcepcion)motivo.value="";}
+	}
+
+	function mostrarDetalleCandidato(ficha) {
+		var persona = campo(ficha, "colaboradorId");
+		var detalle = ficha.querySelector("[data-detalle-candidato]");
+		if (!detalle) return;
+		var opcion = persona && persona.selectedOptions.length ? persona.selectedOptions[0] : null;
+		detalle.textContent = opcion && opcion.value ? (opcion.dataset.detalle || "Consultando aptitudes…") : "Seleccione una persona para ver sus aptitudes, novedades laborales y nivelación.";
 	}
 
 	/*
@@ -264,7 +297,7 @@
 		revisarExcepcion(ficha);
 		if (bloque && !estabaAbierto && !bloque.hidden) {
 			var motivo = bloque.querySelector("textarea");
-			if (motivo && !motivo.value.trim()) {
+			if (motivo && !motivo.disabled && !motivo.value.trim()) {
 				motivo.focus();
 			}
 		}
@@ -298,12 +331,17 @@
 	}
 
 	function cargarCandidatos(ficha) {
+		var consulta = {};
+		consultasCandidatos.set(ficha, consulta);
 		var area = campo(ficha, "areaId");
 		var operacion = campo(ficha, "tipoOperacionId");
 		var fecha = campo(ficha, "fecha");
 		var persona = campo(ficha, "colaboradorId");
 		var aviso = ficha.querySelector("[data-compatibilidad]");
 		if (!area || !fecha || !persona || !area.value || !fecha.value) {
+			if (persona) {
+				persona.innerHTML = "<option value=''>Seleccione...</option>";
+			}
 			/*
 			 * Antes este caso se quedaba en silencio: el selector de persona no
 			 * mostraba a nadie y el aviso no decía nada, y parecía que la pantalla
@@ -331,17 +369,16 @@
 			aviso.textContent = "Consultando compatibilidad y acumulado...";
 			aviso.className = "compatibilidad";
 		}
-		fetch("/programaciones/candidatos?" + params.toString(), { headers: { Accept: "application/json" } })
-			.then(function (respuesta) {
-				if (!respuesta.ok) throw new Error("No se pudo consultar el personal.");
-				return respuesta.json();
-			})
+		var urlCandidatos = formulario.getAttribute("data-candidatos-url") || "/programaciones/candidatos";
+		consultarCandidatos(urlCandidatos + "?" + params.toString())
 			.then(function (candidatos) {
+				if (consultasCandidatos.get(ficha) !== consulta) return;
 				var seleccionado = persona.value;
 				persona.innerHTML = "<option value=''>Seleccione...</option>";
 				var conExcepcion = [];
 				var sinDisponibilidad = [];
-				candidatos.forEach(function (candidato) {
+				var promedio=candidatos.reduce(function(s,c){return s+Number(c.horasEjecutadas || 0);},0)/Math.max(1,candidatos.length);
+                candidatos.forEach(function (candidato) {
 					var marcas = [];
 					if (candidato.requiereNivelacion) {
 						marcas.push("REQUIERE NIVELACIÓN");
@@ -354,8 +391,11 @@
 					}
 					var opcion = document.createElement("option");
 					opcion.value = candidato.id;
-					opcion.textContent = candidato.nombreCompleto + " · " + candidato.horasEjecutadas + " h"
-						+ (marcas.length ? " · " + marcas.join(" · ") : "");
+					var h=Number(candidato.horasEjecutadas || 0);
+                    var signo=Math.abs(h-promedio)<0.01?"=":(h>promedio?"+":"−");
+                    opcion.textContent = signo+" "+candidato.nombreCompleto+" · "+h+" h"+(!candidato.cumpleAptitud?" · Sin aptitud":"")+(!candidato.disponible?" · No disponible":"");
+					opcion.dataset.detalle = candidato.horasEjecutadas + " h acumuladas · "
+						+ (marcas.length ? marcas.join(" · ") : "Cumple aptitudes y está disponible.");
 					opcion.dataset.excepcion =
 						(candidato.requiereNivelacion || !candidato.cumpleAptitud) ? "1" : "0";
 					/*
@@ -399,9 +439,12 @@
 					: "Personal ordenado por compatibilidad y menor acumulado de horas extra.";
 				aviso.className = "compatibilidad "
 					+ (resumen.length ? "compatibilidad--alerta" : "compatibilidad--ok");
+				aviso.textContent = "Ordenado por compatibilidad y nivelación. Seleccione una persona para ver el detalle.";
+				aviso.className = "compatibilidad";
 			}
 		})
 			.catch(function () {
+				if (consultasCandidatos.get(ficha) !== consulta) return;
 				if (aviso) {
 					aviso.textContent = "No se pudo cargar la compatibilidad; puede continuar y el servidor validará la propuesta.";
 					aviso.className = "compatibilidad compatibilidad--alerta";
@@ -517,7 +560,7 @@
 		var excepcion = ficha.querySelector("[data-excepcion]");
 		if (excepcion && !excepcion.hidden && !esEmergencia(ficha)) {
 			var motivo = excepcion.querySelector("textarea");
-			if (motivo && !motivo.value.trim()) {
+			if (motivo && !motivo.disabled && !motivo.value.trim()) {
 				return false;
 			}
 		}
@@ -584,7 +627,7 @@
 				return;
 			}
 			var motivo = bloque.querySelector("textarea");
-			if (motivo && !motivo.value.trim()) {
+			if (motivo && !motivo.disabled && !motivo.value.trim()) {
 				pendiente = motivo;
 			}
 		});

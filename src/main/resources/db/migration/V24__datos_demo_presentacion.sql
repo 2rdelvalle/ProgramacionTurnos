@@ -37,9 +37,12 @@ WHERE p.estado = 'CERRADA'
                   WHERE h.programacion_id = p.id);
 
 -- 2) Horas extra directas (sin programacion) de dias pasados.
+--    Solo se insertan si el colaborador y el usuario existen: en una base
+--    nueva (QA/CI) esos ids de demostracion no existen y la FK fallaria.
 INSERT INTO hora_extra_ejecutada
     (colaborador_id, fecha, tipo_hora, horas, registrado_por, observacion, created_at)
-VALUES
+SELECT d.colaborador_id, d.fecha, d.tipo_hora, d.horas, d.registrado_por, d.observacion, d.created_at
+FROM (VALUES
     (17, DATE '2026-10-05', 'EXTRA_DIURNA',           4.00, 1, 'Horas extra de demostracion', now()),
     (17, DATE '2026-09-22', 'EXTRA_DIURNA',           4.00, 1, 'Horas extra de demostracion', now()),
     (18, DATE '2026-10-06', 'EXTRA_DIURNA',           8.00, 1, 'Horas extra de demostracion', now()),
@@ -59,7 +62,10 @@ VALUES
     (22, DATE '2026-09-29', 'EXTRA_DIURNA',           5.00, 1, 'Horas extra de demostracion', now()),
     (23, DATE '2026-10-08', 'EXTRA_DIURNA',           4.00, 1, 'Horas extra de demostracion', now()),
     (23, DATE '2026-10-11', 'EXTRA_DOMINICAL_DIURNA', 6.00, 1, 'Horas extra de demostracion', now()),
-    (23, DATE '2026-09-30', 'EXTRA_DIURNA',           4.00, 1, 'Horas extra de demostracion', now());
+    (23, DATE '2026-09-30', 'EXTRA_DIURNA',           4.00, 1, 'Horas extra de demostracion', now())
+) AS d(colaborador_id, fecha, tipo_hora, horas, registrado_por, observacion, created_at)
+WHERE EXISTS (SELECT 1 FROM colaborador c WHERE c.id = d.colaborador_id)
+  AND EXISTS (SELECT 1 FROM usuario u WHERE u.id = d.registrado_por);
 
 -- 3) Meriendas y cenas de dias pasados (mas la del dia de hoy). Si la
 --    lista de ese dia y tipo ya existe se reutiliza; cada miembro entra
@@ -90,6 +96,11 @@ BEGIN
             (DATE '2026-10-15', 'MERIENDA', 21, 2)
         ) AS s(fecha, tipo, colab, area)
     LOOP
+        -- En una base nueva los ids de demostracion no existen: se omite la fila.
+        CONTINUE WHEN NOT EXISTS (SELECT 1 FROM colaborador WHERE id = fila.colab)
+                   OR NOT EXISTS (SELECT 1 FROM area WHERE id = fila.area)
+                   OR NOT EXISTS (SELECT 1 FROM usuario WHERE id = 1);
+
         SELECT l.id INTO lista
         FROM lista_alimentacion l
         WHERE l.fecha = fila.fecha AND l.tipo = fila.tipo
@@ -132,6 +143,12 @@ BEGIN
             (TIMESTAMP '2026-10-16 05:30:00', 863,   1, 'PROGRAMADO', 18)
         ) AS s(salida, vehiculo, destino, estado, colab)
     LOOP
+        -- En una base nueva los ids de demostracion no existen: se omite la fila.
+        CONTINUE WHEN NOT EXISTS (SELECT 1 FROM colaborador WHERE id = fila.colab)
+                   OR NOT EXISTS (SELECT 1 FROM vehiculo WHERE id = fila.vehiculo)
+                   OR NOT EXISTS (SELECT 1 FROM destino WHERE id = fila.destino)
+                   OR NOT EXISTS (SELECT 1 FROM usuario WHERE id = 1);
+
         SELECT v.id INTO viaje
         FROM viaje_transporte v
         WHERE v.salida = fila.salida

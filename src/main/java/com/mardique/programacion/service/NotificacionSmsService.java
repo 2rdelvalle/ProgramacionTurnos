@@ -26,6 +26,8 @@ import com.mardique.programacion.domain.NotificacionSms;
 import com.mardique.programacion.domain.ProgramacionExtendido;
 import com.mardique.programacion.domain.TipoSms;
 import com.mardique.programacion.domain.ViajePasajero;
+
+
 import com.mardique.programacion.notification.NotificacionSmsPort;
 import com.mardique.programacion.repository.NotificacionSmsRepository;
 import com.mardique.programacion.repository.ViajePasajeroRepository;
@@ -33,7 +35,7 @@ import com.mardique.programacion.repository.ViajePasajeroRepository;
 @Service
 public class NotificacionSmsService {
 
-	private static final DateTimeFormatter FORMATO = DateTimeFormatter.ofPattern("dd/MM HH:mm");
+	private static final DateTimeFormatter FORMATO = DateTimeFormatter.ofPattern("dd/MM hh:mm a", java.util.Locale.US);
 
 	/**
 	 * Reintento máximo por mensaje. Sin este tope, un número inválido reintentaba
@@ -54,9 +56,10 @@ public class NotificacionSmsService {
 			EstadoProgramacion.CERRADA);
 
 	private final NotificacionSmsRepository notificaciones;
+    @org.springframework.beans.factory.annotation.Autowired private org.springframework.transaction.support.TransactionTemplate transaccion;
+    @jakarta.persistence.PersistenceContext private jakarta.persistence.EntityManager em;
 
 	private final NotificacionSmsPort proveedor;
-
 	private final AuditoriaService auditoria;
 
 	private final ViajePasajeroRepository pasajeros;
@@ -71,25 +74,18 @@ public class NotificacionSmsService {
 
 	@Transactional
 	public NotificacionSms crearConfirmacion(ProgramacionExtendido programacion) {
-		return crear(programacion, TipoSms.CONFIRMACION,
-				"Mardique: tienes " + programacion.getTipo().name().toLowerCase() + " el "
-						+ programacion.getInicioEfectivo().format(FORMATO) + " a "
-						+ programacion.getFinEfectivo().format(FORMATO) + ". Confirmado por Talento Humano.");
+		return crear(programacion, TipoSms.CONFIRMACION, comunicado(programacion, "Turno confirmado", programacion.getMotivo()));
 	}
 
 	@Transactional
 	public NotificacionSms crearActualizacion(ProgramacionExtendido programacion) {
-		return crear(programacion, TipoSms.ACTUALIZACION,
-				"Mardique: tu programacion cambio. Nuevo horario: "
-						+ programacion.getInicioEfectivo().format(FORMATO) + " a "
-						+ programacion.getFinEfectivo().format(FORMATO) + ".");
+		return crear(programacion, TipoSms.ACTUALIZACION, comunicado(programacion, "Cambio de horario", programacion.getMotivoAjuste()));
 	}
 
 	@Transactional
 	public NotificacionSms crearCancelacion(ProgramacionExtendido programacion) {
-		return crear(programacion, TipoSms.CANCELACION,
-				"Mardique: tu programacion del " + programacion.getInicioEfectivo().format(FORMATO)
-						+ " fue cancelada.");
+		return crear(programacion, TipoSms.CANCELACION, comunicado(programacion, "Turno cancelado", null)
+                + "\nEsta programación queda cancelada.");
 	}
 
 	/**
@@ -137,7 +133,8 @@ public class NotificacionSmsService {
 			throw new IllegalStateException("Solo se notifican programaciones aprobadas o en ejecucion; esta esta en "
 					+ programacion.getEstado() + ".");
 		}
-		return crear(programacion, TipoSms.ASIGNACION, mensajeAsignacion(programacion));
+		ViajePasajero pasajero = pasajeros.findByProgramacionId(programacion.getId()).orElse(null);
+        return crear(programacion, TipoSms.ASIGNACION, smsAsignacion(programacion, pasajero));
 	}
 
 	/**
@@ -178,7 +175,33 @@ public class NotificacionSmsService {
 		return texto.length() <= LIMITE_MENSAJE ? texto : texto.substring(0, LIMITE_MENSAJE - 1) + "…";
 	}
 
-	private static String construirAsignacion(ProgramacionExtendido programacion, String motivo,
+	static String smsAsignacion(ProgramacionExtendido turno, ViajePasajero pasajero) {
+        String aviso = comunicado(turno, "Turno confirmado", turno.getMotivo());
+        if (pasajero == null) return aviso;
+        var vehiculo = pasajero.getViaje().getVehiculo();
+        aviso += "\n*Vehículo:* " + vehiculo.getPlaca();
+        if (vehiculo.getConductor() != null) aviso += "\n*Conductor:* " + vehiculo.getConductor();
+        if (pasajero.getColaborador() != null && pasajero.getColaborador().getPuntoResidencia() != null)
+            aviso += "\n*Recogida o destino:* " + pasajero.getColaborador().getPuntoResidencia();
+        return aviso;
+    }
+
+    private static String comunicado(ProgramacionExtendido turno, String asunto, String motivo) {
+        String tipo = switch (turno.getTipo()) {
+            case EXTENDIDO -> "Extendido";
+            case INGRESO -> "Ingreso";
+            case SABADO -> "Sábado";
+            case DOMINGO -> "Domingo";
+            case FESTIVO -> "Festivo";
+        };
+        String aviso = "*" + asunto + "*\n\n" + turno.getColaborador().getNombreCompleto()
+                + "\n*Tipo:* " + tipo
+                + "\n*Entrada:* " + turno.getInicioEfectivo().format(FORMATO)
+                + "\n*Salida:* " + turno.getFinEfectivo().format(FORMATO);
+        return motivo == null || motivo.isBlank() ? aviso : aviso + "\n*Motivo:* " + motivo;
+    }
+
+    private static String construirAsignacion(ProgramacionExtendido programacion, String motivo,
 			ViajePasajero pasajero) {
 		StringBuilder texto = new StringBuilder("Mardique: se te asigno ")
 				.append(programacion.getTipo().name().toLowerCase(Locale.ROOT)).append(' ')
@@ -190,8 +213,8 @@ public class NotificacionSmsService {
 			if (pasajero.getViaje().getVehiculo().getConductor() != null) {
 				texto.append(" (conductor ").append(pasajero.getViaje().getVehiculo().getConductor()).append(')');
 			}
-			if (pasajero.getViaje().getDestino() != null) {
-				texto.append(", destino ").append(pasajero.getViaje().getDestino().getNombre());
+			if (pasajero.getColaborador() != null) {
+				texto.append(", recogida o destino ").append(pasajero.getColaborador().getPuntoResidencia());
 			}
 			texto.append('.');
 		}
@@ -237,31 +260,27 @@ public class NotificacionSmsService {
 
 	/** Procesa mensajes pendientes sin revertir la decision de TH. */
 	@Scheduled(fixedDelayString = "${app.sms.reintento-ms:60000}")
-	@Transactional
 	public void procesarPendientes() {
-		LocalDateTime limite = LocalDateTime.now().minusMinutes(1);
-		// La consulta solo devuelve PENDIENTE y FALLIDO: ya reintentados, ya
-		// agotados o recién creados hace más de un minuto.
-		List<NotificacionSms> pendientes = notificaciones.findByEstadoInAndCreatedAtLessThan(
-				List.of(EstadoSms.PENDIENTE, EstadoSms.FALLIDO), limite);
-		for (NotificacionSms notificacion : pendientes) {
-			if (notificacion.getIntentos() >= MAX_INTENTOS) {
-				// El tope se marco la ultima vez que fallo; aqui solo se ignora
-				// para no volver a llamar al proveedor.
-				continue;
-			}
-			enviar(notificacion);
-		}
-	}
+        boolean whatsapp = proveedor.usaWhatsApp();
+        var ids = notificaciones.pendientesDeEnvio(whatsapp, LocalDateTime.now().minusMinutes(1),
+                MAX_INTENTOS, PageRequest.of(0, 50));
+        for (Long id : ids) {
+            transaccion.executeWithoutResult(tx -> {
+                var aviso = notificaciones.bloquearEnvio(id).orElse(null);
+                if (aviso != null && aviso.isEnvioWhatsapp() == whatsapp && !aviso.isEnvioAndroid()
+                        && (aviso.getEstado() == EstadoSms.PENDIENTE || aviso.getEstado() == EstadoSms.FALLIDO)
+                        && aviso.getIntentos() < MAX_INTENTOS) {
+                    enviar(aviso);
+                }
+            });
+        }
+    }
 
 	private NotificacionSms crear(ProgramacionExtendido programacion, TipoSms tipo, String mensaje) {
 		String celular = celularEnviado(programacion.getColaborador().getCelular());
-		if (mensaje.length() > LIMITE_MENSAJE) {
-			throw new IllegalArgumentException("El mensaje SMS supera los " + LIMITE_MENSAJE + " caracteres.");
-		}
 		List<NotificacionSms> anteriores = notificaciones.findByProgramacionIdOrderByCreatedAtAsc(programacion.getId());
 		for (NotificacionSms anterior : anteriores) {
-			if (anterior.getTipo() != tipo) {
+			if (anterior.isEnvioWhatsapp() != proveedor.usaWhatsApp() || anterior.getTipo() != tipo || anterior.getEstado()==EstadoSms.CANCELADO) {
 				continue;
 			}
 			if (mensaje.equals(anterior.getMensaje())) {
@@ -275,14 +294,18 @@ public class NotificacionSmsService {
 			// El turno cambió (horario, motivo o vehículo) y el aviso sigue en
 			// cola o fallido: se reemplaza en el lugar, sin duplicar filas.
 			anterior.setMensaje(mensaje);
+            anterior.setPartesAceptadas(0);
+            anterior.setIdMensajeProveedor(null);
 			anterior.setCelularDestino(celular);
+			anterior.setEnvioWhatsapp(proveedor.usaWhatsApp());
 			anterior.setEstado(EstadoSms.PENDIENTE);
 			anterior.setIntentos(0);
 			anterior.setUltimoError(null);
 			return notificaciones.save(anterior);
 		}
 		NotificacionSms notificacion = new NotificacionSms();
-		notificacion.setColaborador(programacion.getColaborador());
+		notificacion.setEnvioWhatsapp(proveedor.usaWhatsApp());
+        notificacion.setColaborador(programacion.getColaborador());
 		notificacion.setProgramacion(programacion);
 		notificacion.setTipo(tipo);
 		notificacion.setCelularDestino(celular);
@@ -340,7 +363,11 @@ public class NotificacionSmsService {
 	public void reintentar(Long id) {
 		NotificacionSms notificacion = notificaciones.findById(id)
 				.orElseThrow(() -> new NoSuchElementException("No existe el mensaje SMS " + id + "."));
-		if (notificacion.getEstado() != EstadoSms.FALLIDO) {
+		if(em!=null)em.refresh(notificacion,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+		if (notificacion.isEnvioWhatsapp() != proveedor.usaWhatsApp()) {
+            throw new IllegalStateException("Este aviso pertenece a otro canal.");
+        }
+        if (notificacion.getEstado() != EstadoSms.FALLIDO) {
 			throw new IllegalStateException(
 					"Solo se reintantan los mensajes fallidos; este esta en " + notificacion.getEstado() + ".");
 		}
@@ -360,7 +387,7 @@ public class NotificacionSmsService {
 		notificacion.setIntentos(intento);
 		try {
 			notificacion.setIdMensajeProveedor(proveedor.enviar(notificacion.getCelularDestino(), notificacion.getMensaje()));
-			notificacion.setEstado(EstadoSms.ENVIADO);
+            notificacion.setEstado(EstadoSms.ENVIADO);
 			notificacion.setEnviadoAt(LocalDateTime.now());
 			notificacion.setUltimoError(null);
 		} catch (RuntimeException excepcion) {

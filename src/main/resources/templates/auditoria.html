@@ -190,7 +190,7 @@
 		.audit .etiqueta--info { background: #e6effa; color: #24406a; }
 		.audit .etiqueta--gris { background: #eceff3; color: var(--a-tenue); }
 		.audit .etiqueta--ok { background: #dff3e6; color: #1f6b43; }
-		.audit .etiqueta--alerta { background: #fdf0d9; color: #9a5a0a; }
+		.audit .etiqueta--alerta { background: #e8eef5; color: #9a5a0a; }
 		.audit .etiqueta--error { background: #fdecec; color: #b42318; }
 		.audit .tarjeta__cabecera > .etiqueta { align-self: center; }
 
@@ -421,7 +421,7 @@
 							<span class="fecha"
 								  th:text="${#temporals.format(entrada.fecha, 'dd/MM/yy')}">fecha</span>
 						<span class="fecha__hora"
-							  th:text="${#temporals.format(entrada.fecha, 'HH:mm:ss')}">hora</span>
+							  th:text="${#temporals.format(entrada.fecha, 'hh:mm a:ss')}">hora</span>
 					</td>
 
 					<td data-label="Actor">

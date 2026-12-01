@@ -15,7 +15,7 @@ import com.mardique.programacion.domain.Colaborador;
  */
 public record ColaboradorFilaDto(Long id, String documento, String nombreCompleto, String areaCodigo,
 		String areaNombre, String cargoNombre, String turnoNombre, BigDecimal salarioVigente,
-		boolean puedeVerSalario) {
+		boolean puedeVerSalario, boolean disponible) {
 
 	public static ColaboradorFilaDto de(Colaborador colaborador, boolean puedeVerSalario,
 			BigDecimal salarioVigente) {
@@ -23,7 +23,7 @@ public record ColaboradorFilaDto(Long id, String documento, String nombreComplet
 				colaborador.getNombreCompleto(), colaborador.getArea().getCodigo(),
 				colaborador.getArea().getNombre(), colaborador.getCargo().getNombre(),
 				colaborador.getTurno() != null ? colaborador.getTurno().getNombre() : null,
-				puedeVerSalario ? salarioVigente : null, puedeVerSalario);
+				puedeVerSalario ? salarioVigente : null, puedeVerSalario, colaborador.disponibleEn(java.time.LocalDate.now()));
 	}
 
 	public boolean tieneSalario() {

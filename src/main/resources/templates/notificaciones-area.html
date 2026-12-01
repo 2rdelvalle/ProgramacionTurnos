@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" th:replace="~{fragments/layout :: pagina('Notificaciones y actualizaciones', 'notificaciones-area', ~{::contenido})}">
+<body>
+<main th:fragment="contenido" class="entrega-pagina">
+<header class="gestion-hero"><span class="gestion-icono"><i class="fas fa-bell" aria-hidden="true"></i></span><div><span class="gestion-eyebrow">PROGRAMACIÓN DE TURNOS</span><h1>Notificaciones y actualizaciones</h1><p>Consulte los envíos y las actualizaciones de las áreas a su cargo.</p></div></header>
+<div class="alerta alerta--error" th:if="${error}" th:text="${error}">
+</div>
+<div class="alerta" th:if="${mensaje}" th:text="${mensaje}">
+</div>
+<div class="acciones-seccion"><a class="boton boton--contorno" th:href="@{/notificaciones/historial}"><i class="fas fa-clock-rotate-left"></i> Historial de notificaciones</a><form sec:authorize="hasAnyRole('TALENTO_HUMANO','ADMIN')" th:action="@{/notificaciones/recordar}" method="post" data-confirm="¿Enviar un recordatorio a los encargados de área?" ><button class="boton"><i class="fas fa-bell"></i> Recordar a encargados de área enviar extendidos</button></form><form th:action="@{/notificaciones/leidas}" method="post"><button class="boton boton--contorno">Marcar actualizaciones como leídas</button></form></div>
+<section class="tarjeta gestion-registros"><header class="tarjeta__cabecera"><h2>Actualizaciones de mis áreas</h2><p>Las leídas pasan al historial después de 5 minutos. Se muestran hasta 50 recientes.</p></header><div class="tarjeta__cuerpo"><p th:if="${#lists.isEmpty(actualizaciones)}">No hay actualizaciones recientes.</p><article class="campana-item" th:each="a : ${actualizaciones}" th:attr="data-archivar-en=${a.segundos_restantes}"><strong th:text="${a.nombre}"></strong><span th:text="${a.mensaje}"></span><small><span th:text="${a.area}"></span> · <span th:text="${#dates.format(a.enviado,'dd/MM/yyyy hh:mm a')}"></span> · <span th:text="${a.leida ? 'Leída' : 'Nueva'}"></span></small><a th:href="@{/programaciones/dia(dia=${#dates.format(a.fecha,'yyyy-MM-dd')})}">Ver personal del día</a></article></div></section>
+<form method="get" class="filtros">
+<label class="campo">Día <input type="date" name="dia" th:value="${dia}" required>
+</label>
+<button class="boton">Consultar</button>
+<a class="boton boton--fantasma" href="?">Hoy</a>
+</form>
+<div class="tabla-envoltura">
+<table class="tabla">
+<thead>
+<tr>
+<th>Persona</th>
+<th>Área</th>
+<th>Estado SMS</th>
+<th>Mensaje</th>
+<th>Enviado</th>
+</tr>
+</thead>
+<tbody>
+<tr th:each="f : ${filas}">
+<td data-label="Persona" th:text="${f.nombre}">
+</td>
+<td data-label="Área" th:text="${f.area}">
+</td>
+<td data-label="Estado SMS" th:text="${f.estado}">
+</td>
+<td data-label="Mensaje" th:text="${f.mensaje}">
+</td>
+<td data-label="Enviado" th:text="${f.enviado_at == null ? 'Pendiente' : #dates.format(f.enviado_at,'hh:mm a')}">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<section class="tarjeta" th:if="${not #lists.isEmpty(propuestas)}"><header class="tarjeta__cabecera"><h2>Extendidos enviados pendientes de revisión</h2></header><div class="tabla-envoltura"><table class="tabla"><thead><tr><th>Persona</th><th>Área</th><th>Jornada</th><th>Acción</th></tr></thead><tbody><tr th:each="p : ${propuestas}"><td th:text="${p.nombre}"></td><td th:text="${p.area}"></td><td th:text="${#dates.format(p.fecha,'dd/MM/yyyy hh:mm a')}"></td><td><a class="boton boton--chico" th:href="@{/programaciones/revision(dia=${#dates.format(p.fecha,'yyyy-MM-dd')})}">Revisar</a></td></tr></tbody></table></div></section></main>
+</body>
+</html>

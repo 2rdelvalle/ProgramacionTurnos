@@ -54,11 +54,11 @@ public class TurnoGestionService {
 	// Turnos
 	// ------------------------------------------------------------------
 
-	/** Todos los turnos, activos o no: la pantalla permite reactivar. */
+	/** Turnos disponibles; los retirados se conservan para las relaciones históricas. */
 	@PreAuthorize("hasAnyRole('TALENTO_HUMANO','ADMIN')")
 	@Transactional(readOnly = true)
 	public List<Turno> turnos() {
-		return turnos.findAllByOrderByNombreAsc();
+		return turnos.findByActivoTrueOrderByNombreAsc();
 	}
 
 	/** Turno puntual, para la ficha de edición. */

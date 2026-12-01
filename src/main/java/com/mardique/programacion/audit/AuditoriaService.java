@@ -43,6 +43,12 @@ public class AuditoriaService {
 	 */
 	@Transactional(propagation = Propagation.REQUIRES_NEW)
 	public Auditoria registrar(RegistroAuditoria registro) {
+		return registrarEnTransaccionActual(registro);
+	}
+
+	/** Para cambios administrativos: el dato y su auditoría se confirman juntos. */
+	@Transactional
+	public Auditoria registrarEnTransaccionActual(RegistroAuditoria registro) {
 		Auditoria entrada = new Auditoria();
 		entrada.setAccion(registro.accion().name());
 		entrada.setEntidad(registro.entidad().nombreTabla());

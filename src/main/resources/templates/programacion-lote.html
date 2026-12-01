@@ -184,7 +184,7 @@
 		.prop-lote .etiqueta--info { background: #e6effa; color: #24406a; }
 		.prop-lote .etiqueta--gris { background: #eceff3; color: var(--a-tenue); }
 		.prop-lote .etiqueta--ok { background: #dff3e6; color: #1f6b43; }
-		.prop-lote .etiqueta--alerta { background: #fdf0d9; color: #9a5a0a; }
+		.prop-lote .etiqueta--alerta { background: #e8eef5; color: #9a5a0a; }
 		.prop-lote .etiqueta--error { background: #fdecec; color: #b42318; }
 
 		/* ---- Botones ---- */
@@ -439,16 +439,14 @@
 					<td class="tabla__num" data-label="Fecha"
 						th:text="${#temporals.format(propuesta.inicioProgramado, 'dd/MM/yyyy')}">fecha</td>
 					<td class="tabla__num" data-label="Horario"
-						th:text="${#temporals.format(propuesta.inicioProgramado, 'HH:mm')} + ' – ' + ${#temporals.format(propuesta.finProgramado, 'HH:mm')}">
+						th:text="${#temporals.format(propuesta.inicioProgramado, 'hh:mm a')} + ' – ' + ${#temporals.format(propuesta.finProgramado, 'hh:mm a')}">
 						00:00
 					</td>
 					<td class="tabla__num" data-label="Horas"
 						th:text="${propuesta.horasProgramadas} + ' h'">0 h</td>
 					<td data-label="Estado">
 							<span class="etiqueta"
-								  th:classappend="${propuesta.estado == 'APROBADA' or propuesta.estado == 'EJECUTADA' or propuesta.estado == 'CERRADA'} ? 'etiqueta--ok'
-											: (${propuesta.estado == 'RECHAZADA' or propuesta.estado == 'CANCELADA'} ? 'etiqueta--error'
-												: (${propuesta.estado == 'ENVIADA' or propuesta.estado == 'EN_REVISION_TH'} ? 'etiqueta--alerta' : 'etiqueta--gris'))"
+								  th:classappend="${propuesta.estado.name() == 'AJUSTADA' ? 'etiqueta--ajustada' : (propuesta.estado.name() == 'APROBADA' or propuesta.estado.name() == 'EJECUTADA' or propuesta.estado.name() == 'CERRADA' ? 'etiqueta--ok' : (propuesta.estado.name() == 'RECHAZADA' or propuesta.estado.name() == 'CANCELADA' ? 'etiqueta--error' : (propuesta.estado.name() == 'ENVIADA' or propuesta.estado.name() == 'EN_REVISION_TH' ? 'etiqueta--alerta' : 'etiqueta--gris')))}"
 								  th:text="${propuesta.estado}">BORRADOR</span>
 					</td>
 					<td class="tenue" data-label="Motivo" th:text="${propuesta.motivo}">motivo</td>

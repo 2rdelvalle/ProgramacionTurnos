@@ -11,7 +11,8 @@
 	  <html th:replace="~{fragments/layout :: pagina('Título', 'clave-nav', ~{::contenido})}">
 	    <body>
 	      <div th:fragment="contenido"> ... </div>
-	    </body>
+	
+</body>
 	  </html>
 
 	Un solo fragmento, y sobre <html> a propósito. Antes el archivo declaraba
@@ -51,7 +52,6 @@
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-	<meta name="theme-color" content="#1e3a5f">
 	<meta name="robots" content="noindex, nofollow, noarchive">
 	<title th:text="${titulo} + ' · Mardique'">Mardique</title>
 
@@ -63,6 +63,7 @@
 	-->
 	<link rel="stylesheet" th:href="@{/vendor/fontawesome/css/all.min.css}">
 	<link rel="stylesheet" th:href="@{/css/app.css}">
+<link rel="stylesheet" th:href="@{/css/entrega.css(v=20261130a)}">
 
 	<!--
 		Aspecto del layout según el boceto. Va después de app.css para
@@ -82,7 +83,7 @@
 			--lyt-texto: #b9c8da;
 			--lyt-grupo: #8fa6c0;
 		}
-		html { background: var(--lyt-fondo); }
+		html { background: var(--fondo-navegacion); }
 
 		/* ======================= BARRA LATERAL ======================= */
 		.lateral {
@@ -374,7 +375,7 @@
 		/* La barra superior clara solo en escritorio: en móvil se conserva la de app.css */
 		@media (min-width: 901px) {
 			.superior {
-				background: rgba(244, 248, 252, .92);
+				background: #f4f8fc;
 				border-bottom: 1px solid #e4ecf5;
 			}
 			.superior::after { display: none; }
@@ -393,9 +394,10 @@
 		/* Barra de progreso: un solo color */
 		.lyt-progreso { background: var(--lyt-oro); }
 	</style>
-	<link rel="icon"
-		  href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230b1929'/><text x='16' y='23' font-size='17' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='%23f09a36'>M</text></svg>">
+	
 
+<link rel="icon" type="image/png" th:href="@{/images/Icon180.png(v=20261123e)}">
+	<th:block th:replace="~{fragments/navegacion :: cabecera}"></th:block>
 </head>
 
 <body>
@@ -476,7 +478,17 @@
 					   sec:authorize="hasAnyRole('COORD_OPERACIONES','COORD_AREA','TALENTO_HUMANO','ADMIN')">
 						<span class="lateral__icono"><i class="fas fa-circle-plus"></i></span> Proponer extendido
 					</a>
-				</nav>
+				<a th:href="@{/programaciones/dia}" class="lateral__enlace" th:classappend="${activo == 'seguimiento-dia'} ? 'activo' : ''"><span class="lateral__icono"><i class="fas fa-calendar-day" aria-hidden="true"></i></span><span>Personal de hoy</span></a>
+
+
+
+<a sec:authorize="hasRole('ADMIN')" th:href="@{/sistemas/alimentacion}" th:classappend="${activo == 'alimentacion-config' ? 'activo' : ''}" th:attr="aria-current=${activo == 'alimentacion-config' ? 'page' : null}" class="lateral__enlace"><span class="lateral__icono"><i class="fas fa-utensils"></i></span><span>Horarios de alimentación</span></a>
+<a sec:authorize="hasRole('ADMIN')" th:href="@{/incidencias}" class="lateral__enlace" th:classappend="${activo == 'incidencias'} ? 'activo' : ''"><span class="lateral__icono"><i class="fas fa-history" aria-hidden="true"></i></span><span>Incidencias</span></a>
+<a sec:authorize="hasAnyRole('TALENTO_HUMANO','ADMIN')" th:href="@{/entregas}" class="lateral__enlace" th:classappend="${activo == 'entregas'} ? 'activo' : ''"><span class="lateral__icono"><i class="fas fa-utensils" aria-hidden="true"></i></span><span>Recepción de alimentos</span></a>
+<a sec:authorize="hasRole('ADMIN')" th:href="@{/catalogos/organizacion}" class="lateral__enlace" th:classappend="${activo == 'catalogos-organizacion'} ? 'activo' : ''"><span class="lateral__icono"><i class="fas fa-sitemap" aria-hidden="true"></i></span><span>Áreas y cargos</span></a>
+<a sec:authorize="hasRole('ADMIN')" th:href="@{/sistemas/usuarios}" class="lateral__enlace" th:classappend="${activo == 'usuarios'} ? 'activo' : ''"><span class="lateral__icono"><i class="fas fa-user-shield" aria-hidden="true"></i></span><span>Usuarios y accesos</span></a>
+<a sec:authorize="hasRole('ADMIN')" th:href="@{/sistemas/parametros}" class="lateral__enlace" th:classappend="${activo == 'parametros'} ? 'activo' : ''"><span class="lateral__icono"><i class="fas fa-sliders-h" aria-hidden="true"></i></span><span>Parámetros laborales</span></a>
+</nav>
 			</div>
 
 			<!--
@@ -538,7 +550,7 @@
 				</nav>
 			</div>
 
-			<div class="lateral__seccion">
+			<div class="lateral__seccion" sec:authorize="!hasRole('ADMIN')">
 				<div class="lateral__grupo">Datos</div>
 				<nav class="lateral__nav" aria-label="Datos">
 					<!--
@@ -550,15 +562,10 @@
 					<a th:href="@{/horas-extra/ejecucion}" class="lateral__enlace"
 					   th:classappend="${activo} == 'horas-ejecucion' ? 'activo' : ''"
 					   th:attr="aria-current=${activo == 'horas-ejecucion' ? 'page' : null}"
-					   sec:authorize="hasAnyRole('COORD_OPERACIONES','COORD_AREA','TALENTO_HUMANO','NOMINA')">
+					   sec:authorize="hasAnyRole('COORD_OPERACIONES','COORD_AREA','TALENTO_HUMANO','NOMINA','ADMIN')">
 						<span class="lateral__icono"><i class="fas fa-user-clock"></i></span> Horas ejecutadas
 					</a>
-					<a th:href="@{/notificaciones/sms}" class="lateral__enlace"
-					   th:classappend="${activo} == 'notificaciones-sms' ? 'activo' : ''"
-					   th:attr="aria-current=${activo == 'notificaciones-sms' ? 'page' : null}"
-					   sec:authorize="hasAnyRole('TALENTO_HUMANO','NOMINA','ADMIN')">
-						<span class="lateral__icono"><i class="fas fa-comment-sms"></i></span> Notificaciones
-					</a>
+					
 					<!--
 						La pantalla de horas extra es la de la quincena (antes
 						"nivelación"): una sola entrada para una sola pantalla,
@@ -567,7 +574,7 @@
 					<a th:href="@{/horas-extra/nivelacion}" class="lateral__enlace"
 					   th:classappend="${activo} == 'horas-extra' ? 'activo' : ''"
 					   th:attr="aria-current=${activo == 'horas-extra' ? 'page' : null}"
-					   sec:authorize="hasAnyRole('TALENTO_HUMANO','NOMINA')">
+					   sec:authorize="hasAnyRole('TALENTO_HUMANO','NOMINA','ADMIN')">
 						<span class="lateral__icono"><i class="fas fa-scale-balanced"></i></span> Horas extra
 					</a>
 					<!--
@@ -578,7 +585,7 @@
 					<a th:href="@{/nivelacion}" class="lateral__enlace"
 					   th:classappend="${activo} == 'nivelacion' ? 'activo' : ''"
 					   th:attr="aria-current=${activo == 'nivelacion' ? 'page' : null}"
-					   sec:authorize="hasAnyRole('TALENTO_HUMANO','NOMINA')">
+					   sec:authorize="hasAnyRole('TALENTO_HUMANO','NOMINA','ADMIN')">
 						<span class="lateral__icono"><i class="fas fa-chart-column"></i></span> Nivelación
 					</a>
 				</nav>
@@ -588,22 +595,8 @@
 
 		<!-- Tarjeta de usuario: saludo según la hora, rol y salida con confirmación -->
 		<div class="lateral__usuario" th:if="${principalActual != null}">
-			<div class="lateral__avatar"
-				 th:text="${#strings.toUpperCase(#strings.substring(principalActual.nombreCompleto(), 0, 1))}">U</div>
-
-			<div class="lateral__meta">
-				<div class="lateral__saludo" id="lytSaludo">Hola</div>
-				<div class="lateral__persona" th:text="${principalActual.nombreCompleto}">Usuario</div>
-				<div class="lateral__rol">
-					<!--
-						El nombre del rol sale tal cual, con sus guiones bajos: es el
-						código que coincide con lo que dice la bitácora y con lo que
-						mira quien depura permisos. Cambiarlo por un texto "bonito"
-						rompe esa correspondencia sin ganar nada.
-					-->
-					<span th:text="${#strings.listJoin(principalActual.nombresDeRol(), ' · ')}">ROL</span>
-				</div>
-			</div>
+            <div class="lateral__avatar"><img th:if="${identidadLateral.foto != 0}" th:src="@{/areas/{id}/foto(id=${identidadLateral.foto})}" alt="Foto del área"><span th:if="${identidadLateral.foto == 0}" th:text="${#strings.substring(identidadLateral.nombre,0,1)}">U</span></div>
+            <div class="lateral__meta"><div class="lateral__saludo" id="lytSaludo">Hola</div><div class="lateral__persona" th:text="${identidadLateral.nombre}">Usuario</div><div class="lateral__rol" th:if="${!identidadLateral.coordinador}"><span th:text="${#strings.replace(#strings.listJoin(principalActual.nombresDeRol(), ' · '),'_',' ')}">ROL</span></div></div>
 
 			<form th:action="@{/logout}" method="post" id="lytFormSalir">
 				<button type="submit" class="lateral__salir" aria-label="Cerrar sesión" title="Cerrar sesión">
@@ -632,13 +625,7 @@
 					"notificacionesPendientes" con un valor mayor que cero; si no existe,
 					no se pinta.
 				-->
-				<a th:href="@{/notificaciones/sms}" class="superior__campana" title="Notificaciones"
-				   aria-label="Notificaciones"
-				   sec:authorize="hasAnyRole('TALENTO_HUMANO','NOMINA','ADMIN')">
-					<i class="far fa-bell"></i>
-					<span class="superior__punto"
-						  th:if="${notificacionesPendientes != null and notificacionesPendientes > 0}"></span>
-				</a>
+				<div class="campana-menu" data-menu-campana th:attr="data-usuario=${principalActual.usuarioId()}"><aside class="campana-avance" data-campana-avance hidden role="status" aria-live="polite"></aside><button type="button" class="superior__campana" title="Actualizaciones" aria-label="Actualizaciones" aria-expanded="false" aria-controls="campanaPanel" data-campana th:attr="data-notificaciones-url=@{/notificaciones/area},data-resumen-url=@{/notificaciones/resumen},data-revision-url=@{/programaciones/revision},data-dia-url=@{/programaciones/dia}"><i class="far fa-bell" aria-hidden="true"></i><span class="campana-contador" data-contador-campana hidden></span></button><section id="campanaPanel" class="campana-panel" hidden aria-label="Actualizaciones recientes"><div class="campana-cabecera"><h2>Actualizaciones recientes</h2><form th:action="@{/notificaciones/leidas}" method="post" data-leer-avisos><button type="submit" title="Marcar todas como leídas" aria-label="Marcar todas como leídas"><i class="fas fa-check-double" aria-hidden="true"></i></button></form></div><p class="tenue" data-estado-campana>Cargando…</p><div data-recientes-campana></div><a class="campana-ver-todas" th:href="@{/notificaciones/area}">Ver todas las actualizaciones</a></section></div>
 
 				<div class="superior__fecha">
 					<i class="far fa-calendar"></i>
@@ -657,6 +644,7 @@
 			-->
 			<th:block th:replace="${contenido}"></th:block>
 		</main>
+        <span id="vista-lista" hidden></span>
 	</div>
 </div>
 
@@ -699,7 +687,12 @@
 	</div>
 </div>
 
+<script th:src="@{/js/estados-programacion.js}" th:attr="data-url=@{/programaciones/estado-avisos}" defer></script>
+<script th:src="@{/js/cambios-formulario.js}" defer></script>
 <script th:src="@{/js/app.js}"></script>
+<script th:src="@{/js/limites-texto.js(v=20261125c)}" defer></script>
+<script th:src="@{/js/seguimiento.js(v=20261125f)}" defer></script>
+<script th:src="@{/js/avisos-procesos.js(v=20261123e)}" defer></script>
 
 <script>
 	(function () {
@@ -763,37 +756,7 @@
 		   carga, el aviso se queda visible, que es el comportamiento
 		   mínimo: nunca puede ser la razón por la que no se vea un error.
 		   ------------------------------------------------------------- */
-		var avisos = document.getElementById('lytAvisos');
-		var temporizadoresAviso = [];
-		var DEMORA_AVISO = 8000;
-
-		function ocultarAviso(aviso) {
-			if (!aviso || aviso.classList.contains('ya-se-va')) return;
-			aviso.classList.add('ya-se-va');
-			setTimeout(function () { aviso.style.display = 'none'; }, 320);
-		}
-
-		function cerrarAvisos() {
-			if (!avisos) return;
-			temporizadoresAviso.forEach(clearTimeout);
-			temporizadoresAviso = [];
-			Array.prototype.forEach.call(avisos.querySelectorAll('.lyt-aviso'), ocultarAviso);
-		}
-
-		if (avisos) {
-			var listaAvisos = avisos.querySelectorAll('.lyt-aviso');
-			Array.prototype.forEach.call(listaAvisos, function (aviso) {
-				temporizadoresAviso.push(setTimeout(function () { ocultarAviso(aviso); }, DEMORA_AVISO));
-			});
-			avisos.addEventListener('click', function (e) {
-				var boton = e.target.closest ? e.target.closest('.lyt-aviso__cerrar') : null;
-				if (!boton) return;
-				temporizadoresAviso.forEach(clearTimeout);
-				temporizadoresAviso = [];
-				ocultarAviso(boton.closest('.lyt-aviso'));
-			});
-		}
-
+		function cerrarAvisos() {}
 		document.addEventListener('keydown', function (e) {
 			if (e.key !== 'Escape') return;
 			if (abierto()) {
@@ -942,4 +905,4 @@
 
 </body>
 
-</html>t
+</html>

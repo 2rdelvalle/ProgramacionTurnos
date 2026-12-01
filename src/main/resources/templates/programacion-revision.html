@@ -235,10 +235,10 @@
 		.prop-rev .tarjeta__cuerpo { padding: 1.5rem; }
 
 		/* Acento cálido: acción principal (decidir) */
-		.prop-rev .tarjeta--decision { border-color: #f1d8b2; }
+		.prop-rev .tarjeta--decision { border-color: #dce5ef; }
 		.prop-rev .tarjeta--decision .tarjeta__cabecera {
-			background: #fdf8f0;
-			border-bottom-color: #f1d8b2;
+			background: #f3f6fa;
+			border-bottom-color: #dce5ef;
 		}
 		/* Acento azul: listado de referencia */
 		.prop-rev .tarjeta--referencia { border-color: var(--a-borde); }
@@ -270,7 +270,7 @@
 		}
 		.prop-rev .etiqueta::before { content: none; display: none; animation: none; }
 		.prop-rev .etiqueta--ok { background: #dff3e6; color: #1f6b43; }
-		.prop-rev .etiqueta--alerta { background: #fdf0d9; color: #9a5a0a; }
+		.prop-rev .etiqueta--alerta { background: #e8eef5; color: #9a5a0a; }
 		.prop-rev .etiqueta--error { background: #fdecec; color: #b42318; }
 		.prop-rev .etiqueta--info { background: #e6effa; color: #24406a; }
 		.prop-rev .etiqueta--gris { background: #eceff3; color: var(--a-tenue); }
@@ -412,10 +412,10 @@
 		.prop-rev .bloque-form__cuerpo .campo { margin-bottom: 0; }
 
 		/* Variante cálida */
-		.prop-rev .bloque-form--oro { border-color: #f1d8b2; }
+		.prop-rev .bloque-form--oro { border-color: #dce5ef; }
 		.prop-rev .bloque-form--oro .bloque-form__cabecera {
-			background: #fdf8f0;
-			border-bottom-color: #f1d8b2;
+			background: #f3f6fa;
+			border-bottom-color: #dce5ef;
 		}
 		.prop-rev .bloque-form--oro .bloque-form__icono { background: #e09837; }
 
@@ -622,7 +622,15 @@
 			.prop-rev .hero-icono { display: none; }
 			.prop-rev .rejilla-kpi { grid-template-columns: 1fr; gap: .75rem; }
 		}
-	</style>
+	
+        .acciones-bloque {display:flex;align-items:flex-start;flex-wrap:wrap;gap:.75rem;margin:0 0 1rem;}
+        .acciones-bloque details {flex:1 1 15rem;max-width:32rem;border:1px solid #dce5ee;border-radius:12px;background:#f8fafc;}
+        .acciones-bloque summary {padding:.8rem 1rem;color:#174475;font-weight:700;cursor:pointer;}
+        .acciones-bloque details form {padding:0 1rem 1rem;display:grid;gap:.7rem;}
+        .acciones-bloque label {display:grid;gap:.35rem;min-width:0;}
+        .acciones-bloque input,.acciones-bloque textarea {width:100%;min-width:0;box-sizing:border-box;}
+        @media(max-width:640px){.acciones-bloque>form,.acciones-bloque details{flex:1 1 100%;max-width:none;}}
+    </style>
 
 	<!-- ======== PORTADA ======== -->
 	<section class="hero-inicio">
@@ -631,9 +639,7 @@
 			<span class="hero-inicio__etiqueta">DECISIÓN DE TALENTO HUMANO</span>
 			<h1>Por aprobar</h1>
 			<p>
-				Revise día por día. Operaciones y Básculas salen juntas bajo el grupo
-				Puerto porque la decisión se toma sobre el conjunto: la operación se
-				reparte entre las dos y salen en el mismo turno.
+				Cada envío se organiza por área, día y tipo de servicio. Apruebe, ajuste o elimine el bloque completo; las horas se conservan por colaborador.
 			</p>
 		</div>
 	</section>
@@ -671,11 +677,6 @@
 			<div class="kpi__valor" th:text="${totalDelDia}">0</div>
 			<div class="kpi__detalle" th:text="'del ' + ${#temporals.format(dia, 'dd/MM/yyyy')}">del día</div>
 		</div>
-		<div class="kpi" th:each="entry : ${grupoDelDia}">
-			<div class="kpi__rotulo" th:text="${entry.key}">Grupo</div>
-			<div class="kpi__valor" th:text="${entry.value}">0</div>
-			<div class="kpi__detalle">propuestas</div>
-		</div>
 	</div>
 
 	<!-- ======== PENDIENTES POR DÍA ======== -->
@@ -687,9 +688,9 @@
 				<h2>
 					<span th:text="${#temporals.format(diaPendiente.key, 'EEEE dd/MM/yyyy')}">día</span>
 				</h2>
-				<p>Revise cada grupo y decida aprobar, ajustar o rechazar cada propuesta.</p>
+				<p>Revise los colaboradores de cada bloque y tome una decisión para todo el envío.</p>
 			</div>
-			<span class="etiqueta" th:text="${#lists.size(diaPendiente.value)} + ' grupos'">0</span>
+			<span class="etiqueta" th:text="${#lists.size(diaPendiente.value)} + ' bloques'">0</span>
 		</div>
 
 		<div class="tarjeta__cuerpo">
@@ -697,46 +698,31 @@
 			<div class="grupo" th:each="grupo : ${diaPendiente.value}">
 
 				<div class="grupo__cabecera">
-					<h3><i class="fas fa-layer-group"></i> <span th:text="${grupo.key}">Grupo</span></h3>
-					<p class="meta" th:text="${#lists.size(grupo.value)} + ' propuesta(s) en este grupo'">0</p>
+					<h3><i class="fas fa-layer-group"></i> <span th:text="${grupo.value[0].area.nombre + ' · ' + grupo.value[0].tipo}">Bloque</span></h3>
+					<p class="meta" th:text="${#lists.size(grupo.value)} + ' colaboradores en este bloque'">0</p>
 				</div>
 
-				<!--
-					Aprobación del lote: bloque con cabecera que explica qué implica
-					aprobar todo el grupo. Pide confirmación por data-confirm porque
-					afecta a varias personas de golpe y no hay forma de deshacerlo
-					desde la pantalla.
-				-->
-				<div class="bloque-form bloque-form--oro">
-					<div class="bloque-form__cabecera">
-						<div class="bloque-form__icono"><i class="fas fa-layer-group"></i></div>
-						<div>
-							<h3>Aprobar el grupo completo</h3>
-							<p>Aprobar todas las propuestas de este grupo a la vez. Añada un comentario para el lote si lo necesita.</p>
-						</div>
-					</div>
-					<div class="bloque-form__cuerpo">
-						<form th:action="@{/programaciones/revision/aprobar-grupo}" method="post" class="lote-form"
-							  th:attr="data-confirm=|Aprobar las ${#lists.size(grupo.value)} propuestas de ${grupo.key} del ${#temporals.format(diaPendiente.key, 'dd/MM/yyyy')}. La decisión no se puede deshacer.|"
-							  th:attrappend="data-confirm-titulo='Aprobar el grupo completo',data-confirm-ok='Sí, aprobar el lote'">
-							<input type="hidden" name="dia" th:value="${diaPendiente.key}">
-							<input type="hidden" name="grupo" th:value="${grupo.key}">
-							<input type="text" name="comentario" placeholder="Comentario para el lote (opcional)">
-							<button type="submit" class="boton boton--ok"
-									th:disabled="${#lists.isEmpty(grupo.value)}">
-								<i class="fas fa-check-double"></i>
-								Aprobar las <span th:text="${#lists.size(grupo.value)}">0</span>
-							</button>
-						</form>
-					</div>
-				</div>
-
-				<th:block th:each="p : ${grupo.value}">
-					<form th:id="'aprobar-' + ${p.id}"
-						  th:action="@{/programaciones/{id}/aprobar(id=${p.id})}" method="post"
-						  th:attr="data-confirm=|¿Aprobar tal como propuso ${p.solicitante.nombreCompleto}? Se le comunicará el horario definitivo.|"
-						  th:attrappend="data-confirm-ok='Sí, aprobar'"></form>
-				</th:block>
+                <div class="acciones-fila acciones-bloque">
+                    <form th:action="@{/programaciones/bloques/{id}/decision(id=${grupo.key})}" method="post" data-confirm="Se aprobará el bloque completo.">
+                        <input type="hidden" name="accion" value="aprobar"><button class="boton boton--ok" type="submit">Aprobar bloque</button>
+                    </form>
+                    <details class="detalle"><summary>Ajustar bloque</summary>
+                        <form class="formulario" th:action="@{/programaciones/bloques/{id}/decision(id=${grupo.key})}" method="post">
+                            <input type="hidden" name="accion" value="ajustar">
+                            <label>Entrada para todos<input type="datetime-local" name="inicio" required th:value="${grupo.value[0].inicioEfectivo}"></label>
+                            <label>Salida para todos<input type="datetime-local" name="fin" required th:value="${grupo.value[0].finEfectivo}"></label>
+                            <label>Motivo<textarea name="motivo" minlength="5" maxlength="500" required></textarea></label>
+                            <button class="boton" type="submit">Guardar ajuste del bloque</button>
+                        </form>
+                    </details>
+                    <details class="detalle"><summary>Eliminar bloque</summary>
+                        <form th:action="@{/programaciones/bloques/{id}/decision(id=${grupo.key})}" method="post" data-confirm="Se retirará el bloque de la revisión. El motivo quedará en el historial.">
+                            <input type="hidden" name="accion" value="eliminar">
+                            <label>Motivo<textarea name="motivo" minlength="5" maxlength="500" required></textarea></label>
+                            <button class="boton boton--peligro" type="submit">Eliminar bloque</button>
+                        </form>
+                    </details>
+                </div>
 
 				<div class="tabla-envoltura">
 					<!--
@@ -753,7 +739,7 @@
 							<th class="tabla__num">Fin</th>
 							<th class="tabla__num">Horas</th>
 							<th>Motivo</th>
-							<th>Decidir</th>
+							
 						</tr>
 						</thead>
 						<tbody>
@@ -788,12 +774,8 @@
 										sin aptitud
 									</span>
 							</td>
-							<td class="tabla__num" data-label="Inicio"
-								th:text="${#temporals.format(p.inicioEfectivo, 'dd/MM HH:mm')}">fecha</td>
-							<td class="tabla__num" data-label="Fin"
-								th:text="${#temporals.format(p.finEfectivo, 'dd/MM HH:mm')}">
-								fecha
-							</td>
+							<td class="celda-horario" data-label="Inicio"><strong th:text="${#temporals.format(p.inicioEfectivo, 'hh:mm a')}"></strong><small th:text="${#temporals.format(p.inicioEfectivo, 'dd/MM/yyyy')}"></small></td>
+							<td class="celda-horario" data-label="Fin"><strong th:text="${#temporals.format(p.finEfectivo, 'hh:mm a')}"></strong><small th:text="${#temporals.format(p.finEfectivo, 'dd/MM/yyyy')}"></small></td>
 							<td class="tabla__num" data-label="Horas"
 								th:text="${#numbers.formatDecimal(p.horasEfectivas, 1, 'COMMA', 2, 'POINT')}">
 								0
@@ -823,27 +805,7 @@
 								<span class="nota-fila" th:if="${p.solicitante != null}"
 									  th:text="'Envió: ' + ${p.solicitante.nombreCompleto}">Envió</span>
 							</td>
-							<td class="celda-acciones" data-label="Decidir">
-								<div class="acciones-fila">
-									<button type="submit" th:attr="form=|aprobar-${p.id}|"
-											class="boton boton--ok boton--chico"
-											th:title="'Aprobar tal como propuso ' + ${p.solicitante.nombreCompleto}">
-										<i class="fas fa-check"></i> Aprobar
-									</button>
-
-									<a th:href="@{/programaciones/{id}/ajustar(id=${p.id})}"
-									   class="boton boton--fantasma boton--chico"
-									   th:title="'Corregir las horas de ' + ${p.colaborador.nombreCompleto}">
-										<i class="fas fa-sliders"></i> Ajustar
-									</a>
-
-									<a th:href="@{/programaciones/{id}/rechazar(id=${p.id})}"
-									   class="boton boton--peligro boton--chico"
-									   th:title="'Rechazar la propuesta de ' + ${p.colaborador.nombreCompleto}">
-										<i class="fas fa-xmark"></i> Rechazar
-									</a>
-								</div>
-							</td>
+							
 						</tr>
 						</tbody>
 					</table>
@@ -926,17 +888,13 @@
 						<span class="tabla__secundario" th:if="${p.tipoOperacion != null}"
 							  th:text="${p.tipoOperacion.nombre}">Op</span>
 					</td>
-					<td class="tabla__num" data-label="Inicio"
-						th:text="${#temporals.format(p.inicioEfectivo, 'dd/MM HH:mm')}">fecha</td>
-					<td class="tabla__num" data-label="Fin"
-						th:text="${#temporals.format(p.finEfectivo, 'dd/MM HH:mm')}">fecha</td>
+					<td class="celda-horario" data-label="Inicio"><strong th:text="${#temporals.format(p.inicioEfectivo, 'hh:mm a')}"></strong><small th:text="${#temporals.format(p.inicioEfectivo, 'dd/MM/yyyy')}"></small></td>
+					<td class="celda-horario" data-label="Fin"><strong th:text="${#temporals.format(p.finEfectivo, 'hh:mm a')}"></strong><small th:text="${#temporals.format(p.finEfectivo, 'dd/MM/yyyy')}"></small></td>
 					<td class="tabla__num" data-label="Horas"
 						th:text="${#numbers.formatDecimal(p.horasEfectivas, 1, 'COMMA', 2, 'POINT')}">0</td>
 					<td data-label="Estado">
 						<span class="etiqueta"
-							  th:classappend="${p.estado.name() == 'APROBADA' or p.estado.name() == 'AJUSTADA' or p.estado.name() == 'EJECUTADA' or p.estado.name() == 'CERRADA'} ? 'etiqueta--ok'
-							                  : (${p.estado.name() == 'RECHAZADA' or p.estado.name() == 'CANCELADA'} ? 'etiqueta--error'
-							                  : (${p.estado.name() == 'ENVIADA' or p.estado.name() == 'EN_REVISION_TH'} ? 'etiqueta--alerta' : 'etiqueta--gris'))"
+							  th:classappend="${p.estado.name() == 'AJUSTADA' ? 'etiqueta--ajustada' : (p.estado.name() == 'APROBADA' or p.estado.name() == 'EJECUTADA' or p.estado.name() == 'CERRADA' ? 'etiqueta--ok' : (p.estado.name() == 'RECHAZADA' or p.estado.name() == 'CANCELADA' ? 'etiqueta--error' : (p.estado.name() == 'ENVIADA' or p.estado.name() == 'EN_REVISION_TH' ? 'etiqueta--alerta' : 'etiqueta--gris')))}"
 							  th:text="${p.estado}">ESTADO</span>
 					</td>
 					<!--
@@ -946,17 +904,7 @@
 						SMS en cola desde la pantalla. Solo aparece en los estados que
 						admiten la transacción, y solo para los roles que pueden hacerla.
 					-->
-					<td data-label="Acción">
-						<form th:if="${p.estado.name() == 'APROBADA' or p.estado.name() == 'AJUSTADA'}"
-							  sec:authorize="hasAnyRole('TALENTO_HUMANO','ADMIN')"
-							  th:action="@{/programaciones/{id}/notificar(id=${p.id})}" method="post"
-							  th:attr="data-confirm=|¿Notificar a ${p.colaborador.nombreCompleto}? El SMS queda en cola con el horario del turno.|"
-							  th:attrappend="data-confirm-ok='Sí, notificar'">
-							<button type="submit" class="boton boton--primario boton--chico">
-								<i class="fas fa-paper-plane"></i> Notificar
-							</button>
-						</form>
-					</td>
+					<td data-label="Acción"><div th:replace="~{fragments/acciones-programacion :: acciones(${p.id},${p.estado.name()})}"></div></td>
 				</tr>
 				</tbody>
 			</table>

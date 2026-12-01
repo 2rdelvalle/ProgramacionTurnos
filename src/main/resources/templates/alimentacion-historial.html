@@ -356,7 +356,7 @@
 							</a>
 							<form th:action="@{/alimentacion/listas/{id}/eliminar(id=${lista.id})}"
 								  method="post" class="form-linea"
-								  th:attr="data-confirm=|¿Eliminar la lista de ${lista.tipo.name() == 'MERIENDA' ? 'meriendas' : 'cenas'} del ${#temporals.format(lista.fecha, 'dd/MM/yyyy')}? Las personas quedan disponibles para otra lista.|,data-confirm-peligro='true'">
+								  th:attr="data-confirm=|¿Eliminar la lista de ${lista.tipo.name() == 'MERIENDA' ? 'meriendas' : 'cenas'} del ${#temporals.format(lista.fecha, 'dd/MM/yyyy')}? Las personas quedan disponibles para otra lista.|,data-confirm-peligro='true'"><label class="campo motivo-baja">Motivo de eliminación <input type="text" name="motivo" minlength="5" maxlength="500" required placeholder="Explique por qué se elimina"></label>
 								<input type="hidden" name="dia" th:value="${lista.fecha}">
 								<button type="submit" class="boton boton--peligro boton--chico">
 									<i class="fas fa-trash-can"></i> Eliminar

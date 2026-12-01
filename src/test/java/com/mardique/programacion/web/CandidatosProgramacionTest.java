@@ -236,7 +236,7 @@ class CandidatosProgramacionTest {
 				.containsExactlyInAnyOrderElementsOf(colaboradores.findByAreaIdAndActivoTrue(idArea).stream()
 						.map(Colaborador::getId).toList());
 		CandidatoSugeridoDto ausente = buscarSugerido(sugeridos, conAusencia.getId());
-		assertThat(ausente.avisos()).contains("AVISO: Ausencia registrada: VACACIONES");
+		assertThat(ausente.avisos()).anyMatch(a -> a.startsWith("AVISO: Ausencia registrada: VACACIONES"));
 		assertThat(ausente.aptoSinObservaciones()).as("tiene aviso, no esta limpio").isFalse();
 
 		List<CandidatoSugeridoDto> enOrden = new ArrayList<>(sugeridos);

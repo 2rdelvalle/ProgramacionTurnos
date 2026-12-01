@@ -69,6 +69,6 @@ public class UsuarioDetailsServiceImpl implements UserDetailsService {
 
 		return new UsuarioPrincipal(usuario.getId(), usuario.getUsername(), usuario.getPasswordHash(),
 				usuario.getNombreCompleto(), usuario.isActivo(), tiposDeRol,
-				alcanceImplicito.alcanceCompleto(tiposDeRol, areasAsignadas));
+				alcanceImplicito.alcanceCompleto(tiposDeRol, areasAsignadas), usuario.getVersionSesion());
 	}
 }

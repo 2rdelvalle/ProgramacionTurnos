@@ -64,6 +64,7 @@ import com.mardique.programacion.repository.UsuarioRepository;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@org.springframework.transaction.annotation.Transactional
 class FlujoProgramacionTest {
 
 	@Autowired
@@ -92,53 +93,6 @@ class FlujoProgramacionTest {
 	void areasDePrueba() {
 		idOperaciones = idDe("OPE");
 		idAduanas = idDe("ADU");
-		liberarLasFechasDeLaSuite();
-	}
-
-	/**
-	 * Borra también lo que esta clase dejó atrás, para que la base termine como
-	 * estaba y no se acumule entre corridas.
-	 */
-	@AfterEach
-	void liberarLasFechasDeLaSuiteAlTerminar() {
-		liberarLasFechasDeLaSuite();
-	}
-
-	/**
-	 * Borra las propuestas que usa la suite, dejando los horarios libres.
-	 *
-	 * <p>Hace falta porque el choque de horario pasó a ser un bloqueo, y esta base
-	 * de pruebas se reutiliza: las propuestas que dejó la corrida anterior siguen en
-	 * el mismo tramo, así que la segunda corrida se encontraría con su propio pasado
-	 * encima.
-	 *
-	 * <p>Se borran y no se cancelan. Cancelar parecía suficiente porque liberaba el
-	 * horario, pero la base es compartida con los datos reales y nadie borraba
-	 * después: cada corrida dejaba otro puñado de canceladas acumulándose, y como el
-	 * listado ordena por lo más reciente, el día en que abrió la pantalla de
-	 * programaciones ya no se veía más que basura de pruebas.
-	 *
-	 * <p>Borrar obliga a desarmar antes lo que apunta a la programación: las horas
-	 * ejecutadas, los pasajeros y los SMS. Las claves ajenas lo exigen, y esas tres
-	 * tablas no tienen otra fila que esta.
-	 */
-	private void liberarLasFechasDeLaSuite() {
-		List<Long> personas = colaboradores.findByAreaIdInAndActivoTrueOrderByNombresAsc(List.of(idOperaciones, idAduanas))
-				.stream().map(Colaborador::getId).toList();
-		List<Long> ids = programaciones
-				.findByColaboradorIdInAndInicioProgramadoGreaterThanEqualOrderByInicioProgramadoAsc(personas,
-						LocalDateTime.of(2030, 1, 1, 0, 0))
-				.stream().map(ProgramacionExtendido::getId).toList();
-		if (ids.isEmpty()) {
-			return;
-		}
-		// Los identificadores salen de la base y son números: no hay nada que
-		// interpretar ni escapar al armar la lista para el IN.
-		String lista = ids.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(","));
-		jdbc.update("delete from hora_extra_ejecutada where programacion_id in (" + lista + ")");
-		jdbc.update("delete from viaje_pasajero where programacion_id in (" + lista + ")");
-		jdbc.update("delete from notificacion_sms where programacion_id in (" + lista + ")");
-		jdbc.update("delete from programacion_extendido where id in (" + lista + ")");
 	}
 
 	private Long idDe(String codigo) {
@@ -181,19 +135,10 @@ class FlujoProgramacionTest {
 				.andExpect(status().is3xxRedirection())
 				.andExpect(flash().attributeExists("mensaje")).andReturn();
 
-		Long id = idsDelLoteEnUrl(creado.getResponse().getRedirectedUrl()).get(0);
-		assertThat(estadoDe(id)).isEqualTo(EstadoProgramacion.BORRADOR);
-
-		mvc.perform(get("/programaciones/enviadas/" + id).session(coordinador)).andExpect(status().isOk())
-				.andExpect(view().name("programacion-enviada"))
-				.andExpect(content().string(containsString(persona.getNombreCompleto())));
-
-		mvc.perform(post("/programaciones/" + id + "/enviar").with(csrf()).session(coordinador))
-				.andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("mensaje"));
-
+		Long id = ProgramacionesDePrueba.enviadas(creado, programaciones).getFirst();
 		assertThat(estadoDe(id)).isEqualTo(EstadoProgramacion.ENVIADA);
 
-		MockHttpSession th = iniciarSesion("th");
+		MockHttpSession th = iniciarSesion("talentohumano");
 
 		mvc.perform(post("/programaciones/" + id + "/aprobar").with(csrf()).session(th).param("comentario", "Correcto"))
 				.andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("mensaje"));
@@ -208,7 +153,7 @@ class FlujoProgramacionTest {
 		ProgramacionExtendido propuesta = enviarPropuesta("basculas", idAduanas, "2041-04-01", "18:00", "22:00",
 				"Carga de producto");
 
-		MockHttpSession th = iniciarSesion("th");
+		MockHttpSession th = iniciarSesion("talentohumano");
 
 		// El formulario tiene que abrir con las horas ya escritas y en el formato
 		// que input[type=datetime-local] acepta; con el formato corto de la
@@ -242,7 +187,7 @@ class FlujoProgramacionTest {
 		ProgramacionExtendido propuesta = enviarPropuesta("operaciones", idOperaciones, "2041-05-10", "19:00", "22:00",
 				"Sin cobertura");
 
-		MockHttpSession th = iniciarSesion("th");
+		MockHttpSession th = iniciarSesion("talentohumano");
 
 		mvc.perform(post("/programaciones/" + propuesta.getId() + "/rechazar").with(csrf()).session(th)
 				.param("motivo", "No hay presupuesto de horas extra para ese día"))
@@ -316,7 +261,7 @@ class FlujoProgramacionTest {
 		enviarPropuesta("operaciones", idOperaciones, "2042-09-30", "19:00", "23:00", "Puerto: carga MASS");
 		enviarPropuesta("basculas", idAduanas, "2042-09-30", "18:00", "22:00", "Puerto: consolidado");
 
-		mvc.perform(get("/programaciones/revision").param("dia", "2042-09-30").session(iniciarSesion("th")))
+		mvc.perform(get("/programaciones/revision").param("dia", "2042-09-30").session(iniciarSesion("talentohumano")))
 				.andExpect(status().isOk()).andExpect(view().name("programacion-revision"))
 				.andExpect(content().string(containsString("Puerto")))
 				// El listado del día es lo que evita que un día sin pendientes
@@ -334,7 +279,7 @@ class FlujoProgramacionTest {
 		ProgramacionExtendido cierre = enviarPropuesta("operaciones", idOperaciones, "2042-10-01", "23:30", "23:59",
 				"Cierre de turno");
 
-		MockHttpSession th = iniciarSesion("th");
+		MockHttpSession th = iniciarSesion("talentohumano");
 
 		mvc.perform(post("/programaciones/revision/aprobar-grupo").with(csrf()).session(th)
 				.param("dia", "2042-10-01").param("grupo", "Puerto").param("comentario", "Aprobado en bloque"))
@@ -354,7 +299,7 @@ class FlujoProgramacionTest {
 		ProgramacionExtendido propuesta = enviarPropuesta("operaciones", idOperaciones, "2042-10-02", "19:00", "23:00",
 				"Puerto: carga");
 
-		mvc.perform(post("/programaciones/revision/aprobar-grupo").with(csrf()).session(iniciarSesion("th"))
+		mvc.perform(post("/programaciones/revision/aprobar-grupo").with(csrf()).session(iniciarSesion("talentohumano"))
 				.param("dia", "2042-10-02").param("grupo", "Un grupo que no existe")).andExpect(status().is3xxRedirection())
 				.andExpect(flash().attributeExists("mensaje"));
 
@@ -457,7 +402,7 @@ class FlujoProgramacionTest {
 		ProgramacionExtendido propuesta = enviarPropuesta("operaciones", idOperaciones, "2041-08-01", "19:00", "22:00",
 				"Cobertura");
 
-		MockHttpSession th = iniciarSesion("th");
+		MockHttpSession th = iniciarSesion("talentohumano");
 		mvc.perform(post("/programaciones/" + propuesta.getId() + "/aprobar").with(csrf()).session(th))
 				.andExpect(status().is3xxRedirection());
 
@@ -473,7 +418,7 @@ class FlujoProgramacionTest {
 	// ------------------------------------------------------------------
 
 	@Test
-	@DisplayName("Tres propuestas entran en un solo envío y quedan como borrador")
+	@DisplayName("Tres propuestas entran en un solo envío y quedan en revisión")
 	void loteDeTresSeGuardaDeUna() throws Exception {
 		MockHttpSession coordinador = iniciarSesion("operaciones");
 		List<Colaborador> personas = variasPersonasDe(idOperaciones, 3);
@@ -507,9 +452,9 @@ class FlujoProgramacionTest {
 
 		// El resumen se pide con las identificaciones en la URL, no en la sesión.
 		String url = creado.getResponse().getRedirectedUrl();
-		assertThat(url).startsWith("/programaciones/lote/enviadas?ids=");
+		assertThat(url).isEqualTo("/programaciones");
 
-		List<Long> nuevas = idsDelLoteEnUrl(url);
+		List<Long> nuevas = ProgramacionesDePrueba.enviadas(creado, programaciones);
 		assertThat(nuevas).as("el resumen debe recibir las tres identificaciones").hasSize(3);
 		assertThat(new HashSet<>(nuevas)).as("tres fichas distintas, tres identificaciones distintas")
 				.hasSize(3);
@@ -520,8 +465,7 @@ class FlujoProgramacionTest {
 				.containsAll(nuevas).hasSize(antes.size() + 3);
 
 		for (Long id : nuevas) {
-			assertThat(estadoDe(id)).as("la propuesta %s debe quedar como borrador", id)
-					.isEqualTo(EstadoProgramacion.BORRADOR);
+			assertThat(estadoDe(id)).isEqualTo(EstadoProgramacion.ENVIADA);
 		}
 		// Y cada una es de la persona que pedía su ficha. Esto se mira sobre las
 		// identificaciones nuevas, no sobre "las propuestas de esas personas desde
@@ -782,10 +726,6 @@ class FlujoProgramacionTest {
 	// Apoyo
 	// ------------------------------------------------------------------
 
-	private List<Long> idsDelLoteEnUrl(String url) {
-		return java.util.Arrays.stream(url.substring(url.indexOf("?") + 1).split("&"))
-				.map(par -> par.substring(par.indexOf('=') + 1)).map(Long::valueOf).toList();
-	}
 
 	/**
 	 * Todas las identificaciones de propuestas que hay en la base ahora mismo.
@@ -799,7 +739,7 @@ class FlujoProgramacionTest {
 				.collect(java.util.stream.Collectors.toCollection(HashSet::new));
 	}
 
-	/** Crea un borrador por el endpoint del lote y devuelve su identificador. */
+	/** Simula una propuesta antigua pendiente de envío para comprobar la compatibilidad. */
 	private Long crearBorrador(MockHttpSession sesion, Long colaboradorId, Long areaId, String fecha, String desde,
 			String hasta, String motivo) throws Exception {
 		MvcResult creado = mvc.perform(post("/programaciones/lote").with(csrf()).session(sesion)
@@ -809,7 +749,11 @@ class FlujoProgramacionTest {
 				.param("extendidos[0].fecha", fecha).param("extendidos[0].horaInicio", desde)
 				.param("extendidos[0].horaFin", hasta).param("extendidos[0].motivo", motivo))
 				.andExpect(status().is3xxRedirection()).andReturn();
-		return idsDelLoteEnUrl(creado.getResponse().getRedirectedUrl()).get(0);
+		Long id = ProgramacionesDePrueba.enviadas(creado, programaciones).getFirst();
+		var antigua = programaciones.findById(id).orElseThrow();
+		antigua.setEstado(EstadoProgramacion.BORRADOR);
+		programaciones.saveAndFlush(antigua);
+		return id;
 	}
 
 	/** Varias personas distintas del área, para poder meter fichas diferentes. */
@@ -858,8 +802,8 @@ class FlujoProgramacionTest {
 						.param("extendidos[0].horaFin", hasta).param("extendidos[0].motivo", motivo))
 				.andExpect(status().is3xxRedirection()).andReturn();
 
-		Long id = idsDelLoteEnUrl(creado.getResponse().getRedirectedUrl()).get(0);
-		mvc.perform(post("/programaciones/" + id + "/enviar").with(csrf()).session(sesion)).andExpect(status().is3xxRedirection());
+		Long id = ProgramacionesDePrueba.enviadas(creado, programaciones).get(0);
+		assertThat(estadoDe(id)).isEqualTo(EstadoProgramacion.ENVIADA);
 
 		return programaciones.findById(id).orElseThrow();
 	}

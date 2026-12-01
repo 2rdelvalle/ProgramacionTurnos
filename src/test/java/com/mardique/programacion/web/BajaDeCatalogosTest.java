@@ -118,7 +118,7 @@ class BajaDeCatalogosTest {
 	@Test
 	@DisplayName("El catálogo de operaciones trae el buscador de filas y su paginación")
 	void elCatalogoTraeElBuscadorDeFilas() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 
 		String html = mvc.perform(get("/operaciones").session(sesion)).andExpect(status().isOk()).andReturn()
 				.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
@@ -133,7 +133,7 @@ class BajaDeCatalogosTest {
 	@Test
 	@DisplayName("Una operación se elimina aunque tenga requisitos y programaciones que la citan")
 	void laOperacionSeEliminaConSusRequisitos() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 
 		String codigo = codigoNuevo("OP");
 		mvc.perform(post("/operaciones").with(csrf()).session(sesion).param("codigo", codigo)
@@ -194,7 +194,7 @@ class BajaDeCatalogosTest {
 	@Test
 	@DisplayName("Una aptitud se elimina aunque otra operación la exija y una persona la tenga")
 	void laAptitudSeEliminaConSusVinculos() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 
 		TipoOperacion enUso = operaciones.findByActivoTrueOrderByNombreAsc().stream().findFirst()
 				.orElseThrow(() -> new AssertionError("debe haber al menos una operación sembrada"));
@@ -239,7 +239,7 @@ class BajaDeCatalogosTest {
 	@Test
 	@DisplayName("El vehículo se corrige y se elimina con sus salidas")
 	void elVehiculoSeCorrigeYSeElimina() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 
 		String placa = ("PZ" + UUID.randomUUID().toString().replace("-", "")).substring(0, 8).toUpperCase();
 		mvc.perform(post("/transporte/vehiculos").with(csrf()).session(sesion).param("placa", placa)

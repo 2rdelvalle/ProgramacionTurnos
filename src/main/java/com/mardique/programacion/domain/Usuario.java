@@ -50,4 +50,6 @@ public class Usuario extends EntidadConFechaCreacion {
 
 	@Column(name = "activo", nullable = false)
 	private boolean activo = true;
+	@Column(name="version_sesion",nullable=false)
+	private long versionSesion;
 }

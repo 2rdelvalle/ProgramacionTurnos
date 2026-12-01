@@ -73,7 +73,7 @@ class SeguridadWebTest {
 	@Test
 	@DisplayName("Cerrar sesión desde cualquier rol termina en el acceso, no en un 403")
 	void cerrarSesionTerminaEnElAcceso() throws Exception {
-		for (String usuario : new String[] { "th", "operaciones", "basculas" }) {
+		for (String usuario : new String[] { "talentohumano", "operaciones", "basculas" }) {
 			MvcResult acceso = mvc.perform(formLogin().user(usuario).password("basico"))
 					.andExpect(status().is3xxRedirection())
 					.andExpect(authenticated().withUsername(usuario)).andReturn();
@@ -94,9 +94,9 @@ class SeguridadWebTest {
 	@Test
 	@DisplayName("Toda pantalla autenticada pinta el hidden _csrf con su token")
 	void todaPantallaPintaElTokenCsrf() throws Exception {
-		MvcResult acceso = mvc.perform(formLogin().user("th").password("basico"))
+		MvcResult acceso = mvc.perform(formLogin().user("talentohumano").password("basico"))
 				.andExpect(status().is3xxRedirection())
-				.andExpect(authenticated().withUsername("th")).andReturn();
+				.andExpect(authenticated().withUsername("talentohumano")).andReturn();
 		MockHttpSession sesion = (MockHttpSession) acceso.getRequest().getSession(false);
 
 		MvcResult pintado = mvc.perform(get("/").session(sesion)).andExpect(status().isOk()).andReturn();

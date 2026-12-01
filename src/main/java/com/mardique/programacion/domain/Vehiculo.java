@@ -29,6 +29,8 @@ public class Vehiculo {
 
 	@Column(name = "placa", nullable = false, length = 10, unique = true)
 	private String placa;
+    @Column(name="marca_modelo",length=100)
+    private String marcaModelo;
 
 	@Column(name = "capacidad", nullable = false)
 	private Integer capacidad;

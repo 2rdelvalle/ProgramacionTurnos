@@ -22,6 +22,8 @@ import com.mardique.programacion.service.AlimentacionService;
 @Controller
 @PreAuthorize("hasAnyRole('TALENTO_HUMANO','ADMIN')")
 public class AlimentacionController {
+	@org.springframework.beans.factory.annotation.Autowired
+	private com.mardique.programacion.service.SeguimientoOperativoService seguimiento;
 
 	private final AlimentacionService alimentacion;
 
@@ -136,9 +138,9 @@ public class AlimentacionController {
 	 * entrar en otra lista del mismo día.
 	 */
 	@PostMapping("/alimentacion/listas/{listaId}/eliminar")
-	public String eliminar(@PathVariable Long listaId, @RequestParam LocalDate dia, RedirectAttributes redireccion) {
+	public String eliminar(@PathVariable Long listaId, @RequestParam LocalDate dia, @RequestParam String motivo, RedirectAttributes redireccion) {
 		try {
-			alimentacion.eliminarLista(listaId);
+			seguimiento.eliminarLista(listaId, motivo);
 			redireccion.addFlashAttribute("mensaje", "Lista eliminada.");
 		} catch (IllegalArgumentException | IllegalStateException excepcion) {
 			redireccion.addFlashAttribute("error", excepcion.getMessage());

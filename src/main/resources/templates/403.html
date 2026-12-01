@@ -120,13 +120,15 @@
 			.err .error-caja__acciones .boton { flex: 1 1 100%; justify-content: center; }
 		}
 	</style>
+<link rel="icon" type="image/png" th:href="@{/images/Icon180.png(v=20261123d)}">
+	<th:block th:replace="~{fragments/navegacion :: cabecera}"></th:block>
 </head>
 
 <body class="error-pagina err">
 
 <div class="error-caja">
 	<div class="error-caja__codigo">403</div>
-	<h1>Acceso denegado</h1>
+	<h1 th:text="${csrfVencido == true ? 'Formulario vencido' : 'Acceso denegado'}">Acceso denegado</h1><p th:if="${csrfVencido == true}">La sesión o el formulario cambió desde que abrió esta página. La operación no se ejecutó. Vuelva al inicio, abra el formulario y envíelo de nuevo.</p>
 
 	<!--
 		Tres mensajes distintos según de dónde venga el 403, y ninguno con el
@@ -147,7 +149,7 @@
 		Esta acción no llegó a ejecutarse: su rol no incluye esta pantalla, así
 		que no se modificó nada.
 	</p>
-	<p th:unless="${auditado != null}">
+	<p th:unless="${auditado != null or csrfVencido == true}">
 		No tiene permisos para ver esta página. Si cree que es un error,
 		contacte al administrador.
 	</p>
@@ -158,5 +160,6 @@
 	</div>
 </div>
 
+<span id="vista-lista" hidden></span>
 </body>
 </html>

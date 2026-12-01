@@ -104,6 +104,13 @@ public class AlimentacionService {
 	private final ActualUsuario actualUsuario;
 
 	private final AuditoriaService auditoria;
+    @org.springframework.beans.factory.annotation.Autowired private HorariosAlimentacionService horarios;
+    @org.springframework.beans.factory.annotation.Autowired private org.springframework.jdbc.core.JdbcTemplate db;
+    private Map<Long,TipoAlimentacion> reasignables(LocalDate dia){
+        Map<Long,TipoAlimentacion> resultado=new LinkedHashMap<>();
+        if(db!=null) db.query("SELECT programacion_id,tipo FROM alimentacion_reasignable WHERE fecha=?", (org.springframework.jdbc.core.RowCallbackHandler) r -> resultado.put(r.getLong(1),TipoAlimentacion.valueOf(r.getString(2))),dia);
+        return resultado;
+    }
 
 	public AlimentacionService(ProgramacionExtendidoRepository programaciones, ListaAlimentacionRepository listas,
 			ListaAlimentacionPersonaRepository personas, AreaRepository areas, UsuarioRepository usuarios,
@@ -132,16 +139,18 @@ public class AlimentacionService {
 	 * @param p programación con inicio y fin efectivos.
 	 * @return el tipo, o {@code null} si no corresponde a esta pantalla.
 	 */
-	public static TipoAlimentacion clasificar(ProgramacionExtendido p) {
+	public static TipoAlimentacion clasificar(ProgramacionExtendido p) { return clasificar(p,HORA_ENTRADA_CENA,HORA_SALIDA_MERIENDA); }
+    private TipoAlimentacion clasificarVigente(ProgramacionExtendido p){return horarios==null?clasificar(p):clasificar(p,horarios.hora("cena"),horarios.hora("merienda"));}
+    private static TipoAlimentacion clasificar(ProgramacionExtendido p,LocalTime cena,LocalTime merienda) {
 		LocalDateTime inicio = p.getInicioEfectivo();
 		LocalDateTime fin = p.getFinEfectivo();
 		if (inicio == null || fin == null) {
 			return null;
 		}
-		if (inicio.toLocalTime().equals(HORA_ENTRADA_CENA)) {
+		if (inicio.toLocalTime().equals(cena)) {
 			return TipoAlimentacion.CENA;
 		}
-		if (fin.toLocalTime().equals(HORA_SALIDA_MERIENDA)) {
+		if (fin.toLocalTime().equals(merienda)) {
 			return TipoAlimentacion.MERIENDA;
 		}
 		return null;
@@ -167,10 +176,13 @@ public class AlimentacionService {
 		LocalDateTime desde = dia.atStartOfDay();
 		LocalDateTime hasta = dia.plusDays(1).atStartOfDay();
 		var delDia = programaciones.findPorInicioEfectivoEnEstadosEnAreas(visibles, CONFIRMADOS, desde, hasta);
+		Map<Long, TipoAlimentacion> liberadas = reasignables(dia);
 		Map<Long, TipoAlimentacion> tipoDe = new LinkedHashMap<>();
 		List<ProgramacionExtendido> clasificadas = new ArrayList<>();
+		LocalTime cenaVigente=horarios==null?HORA_ENTRADA_CENA:horarios.hora("cena"),meriendaVigente=horarios==null?HORA_SALIDA_MERIENDA:horarios.hora("merienda");
 		for (ProgramacionExtendido p : delDia) {
-			TipoAlimentacion tipo = clasificar(p);
+            if(!p.getColaborador().disponibleEn(dia))continue;
+			TipoAlimentacion tipo = liberadas.getOrDefault(p.getId(), clasificar(p,cenaVigente,meriendaVigente));
 			if (tipo != null) {
 				tipoDe.put(p.getId(), tipo);
 				clasificadas.add(p);
@@ -202,12 +214,14 @@ public class AlimentacionService {
 		if (programacionIds == null || programacionIds.isEmpty()) {
 			throw new IllegalArgumentException("Marque al menos una persona.");
 		}
+        if(db!=null)db.execute("LOCK TABLE lista_alimentacion IN SHARE ROW EXCLUSIVE MODE");
 		Collection<Long> areaIds = areas.findByActivaTrueOrderByNombreAsc().stream().map(Area::getId).toList();
 		Set<Long> visibles = alcance.areasVisibles(areaIds);
 		// El filtro de áreas va en la consulta: un id de otra área ni siquiera
 		// llega de vuelta, igual que en la asignación masiva de transporte.
 		List<ProgramacionExtendido> encontradas = programaciones.findByIdInAndAreaIdIn(programacionIds, visibles);
 		Set<Long> enLista = personas.colaboradoresEnListasDe(dia, tipo);
+        Map<Long,TipoAlimentacion> liberadas=reasignables(dia);
 		String nombreTipo = tipo == TipoAlimentacion.MERIENDA ? "merienda" : "cena";
 
 		List<String> motivos = new ArrayList<>();
@@ -219,13 +233,16 @@ public class AlimentacionService {
 				motivos.add("La programacion " + programacionId + " no esta disponible en su alcance.");
 			}
 		}
+		LocalTime cenaVigente=horarios==null?HORA_ENTRADA_CENA:horarios.hora("cena"),meriendaVigente=horarios==null?HORA_SALIDA_MERIENDA:horarios.hora("merienda");
 		for (ProgramacionExtendido p : encontradas) {
 			String nombre = p.getColaborador().getNombres() + " " + p.getColaborador().getApellidos();
-			if (!CONFIRMADOS.contains(p.getEstado())) {
+			if (!p.getColaborador().disponibleEn(dia)) {
+                motivos.add(nombre + ": colaborador inactivo, retirado o fuera de vigencia.");
+            } else if (!CONFIRMADOS.contains(p.getEstado())) {
 				motivos.add(nombre + ": su programacion no esta confirmada.");
 			} else if (!p.getInicioEfectivo().toLocalDate().equals(dia)) {
 				motivos.add(nombre + ": su turno no es de este dia.");
-			} else if (clasificar(p) != tipo) {
+			} else if (liberadas.getOrDefault(p.getId(),clasificar(p,cenaVigente,meriendaVigente)) != tipo) {
 				motivos.add(nombre + ": sus horas no corresponden a " + nombreTipo + ".");
 			} else if (enLista.contains(p.getColaborador().getId())) {
 				motivos.add(nombre + ": ya esta en una lista de " + nombreTipo + " de este dia.");
@@ -237,10 +254,10 @@ public class AlimentacionService {
 			return new ResultadoCreacion(null, 0, motivos);
 		}
 
-		ListaAlimentacion lista = new ListaAlimentacion();
+		ListaAlimentacion lista = listas.findByFechaOrderByIdDesc(dia).stream().filter(l->l.getTipo()==tipo).findFirst().orElseGet(ListaAlimentacion::new);
 		lista.setFecha(dia);
 		lista.setTipo(tipo);
-		lista.setCreadoPor(usuarios.findById(actualUsuario.principal().usuarioId())
+		if(lista.getId()==null)lista.setCreadoPor(usuarios.findById(actualUsuario.principal().usuarioId())
 				.orElseThrow(() -> new IllegalStateException("El usuario autenticado no existe.")));
 		ListaAlimentacion guardada = listas.save(lista);
 		for (ProgramacionExtendido p : aceptadas) {
@@ -252,6 +269,7 @@ public class AlimentacionService {
 			fila.setArea(p.getArea());
 			fila.setProgramacion(p);
 			personas.save(fila);
+            if(db!=null) db.update("DELETE FROM alimentacion_reasignable WHERE programacion_id=? AND fecha=?",p.getId(),dia);
 		}
 		auditoria.registrar(RegistroAuditoria.de(AccionAuditada.CREAR, EntidadAuditada.LISTA_ALIMENTACION)
 				.entidadId(guardada.getId()).motivo("Lista de " + nombreTipo + " guardada con " + aceptadas.size()
@@ -352,7 +370,8 @@ public class AlimentacionService {
 	public void eliminarLista(Long listaId) {
 		ListaAlimentacion lista = listas.findById(listaId)
 				.orElseThrow(() -> new IllegalArgumentException("La lista no existe."));
-		personas.deleteByListaId(listaId);
+		if(db!=null) db.update("INSERT INTO alimentacion_reasignable(programacion_id,fecha,tipo) SELECT programacion_id,?,? FROM lista_alimentacion_persona WHERE lista_id=? AND programacion_id IS NOT NULL ON CONFLICT(programacion_id,fecha) DO UPDATE SET tipo=EXCLUDED.tipo",lista.getFecha(),lista.getTipo().name(),listaId);
+        personas.deleteByListaId(listaId);
 		// Los borrados derivados entran en la sesión y se ejecutan al volcar;
 		// se vuelcan aquí para que las personas desaparezcan antes que la lista.
 		personas.flush();

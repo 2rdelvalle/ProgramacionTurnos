@@ -54,7 +54,7 @@ public class InicializadorUsuarios implements ApplicationRunner {
 	@Value("${app.inicializador.habilitado:true}")
 	private boolean habilitado;
 
-	@Value("${app.inicializador.th.usuario:th}")
+	@Value("${app.inicializador.th.usuario:talentohumano}")
 	private String thUsuario;
 
 

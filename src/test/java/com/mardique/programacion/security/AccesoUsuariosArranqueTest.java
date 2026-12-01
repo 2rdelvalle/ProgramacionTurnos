@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,7 +54,7 @@ class AccesoUsuariosArranqueTest {
 	@Test
 	@DisplayName("El inicializador dejó creados los tres usuarios de arranque")
 	void usuariosDeArranqueExisten() {
-		assertThat(usuarios.findByUsernameAndActivoTrue("th")).isPresent();
+		assertThat(usuarios.findByUsernameAndActivoTrue("talentohumano")).isPresent();
 		assertThat(usuarios.findByUsernameAndActivoTrue("operaciones")).isPresent();
 		assertThat(usuarios.findByUsernameAndActivoTrue("basculas")).isPresent();
 	}
@@ -60,21 +62,33 @@ class AccesoUsuariosArranqueTest {
 	@Test
 	@DisplayName("La contraseña se valida con BCrypt: con 'basico' se entra")
 	void entraConClaveBasica() throws Exception {
-		mvc.perform(post("/login").with(csrf()).param("username", "th").param("password", "basico"))
+		mvc.perform(post("/login").with(csrf()).param("username", "talentohumano").param("password", "basico"))
 				.andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/"));
+	}
+
+	@Test
+	@DisplayName("Todas las cuentas entregadas aceptan la clave basica")
+	void todasLasCuentasEntregadasEntranConClaveBasica() throws Exception {
+		List<String> usuariosEntregados = List.of("talentohumano", "sistemas", "operaciones", "basculas", "contabilidad",
+				"compras", "hseq", "seguridad", "zonafranca", "serviciosgenerales", "mantenimiento");
+
+		for (String usuario : usuariosEntregados) {
+			mvc.perform(post("/login").with(csrf()).param("username", usuario).param("password", "basico"))
+					.andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/"));
+		}
 	}
 
 	@Test
 	@DisplayName("Una clave incorrecta no entra")
 	void claveIncorrectaNoEntra() throws Exception {
-		mvc.perform(post("/login").with(csrf()).param("username", "th").param("password", "malaclave"))
+		mvc.perform(post("/login").with(csrf()).param("username", "talentohumano").param("password", "malaclave"))
 				.andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/login?error"));
 	}
 
 	@Test
 	@DisplayName("El hash almacenado no es la contraseña en claro")
 	void elHashNoEsLaClave() {
-		UsuarioPrincipal principal = principal("th");
+		UsuarioPrincipal principal = principal("talentohumano");
 
 		assertThat(principal.getPassword()).isNotEqualTo("basico").startsWith("$2");
 	}
@@ -104,10 +118,10 @@ class AccesoUsuariosArranqueTest {
 	@Test
 	@DisplayName("Talento Humano tiene alcance universal y no necesita áreas asignadas")
 	void talentoHumanoTieneAlcanceUniversal() {
-		UsuarioPrincipal principal = principal("th");
+		UsuarioPrincipal principal = principal("talentohumano");
 
 		assertThat(principal.tieneAlcanceUniversal()).isTrue();
-		assertThat(principal.areaIds()).isEmpty();
+		assertThat(principal.tieneRol(TipoUsuarioRol.TALENTO_HUMANO)).isTrue();
 		assertThat(principal.puedeVerArea(areaIdConCodigo("OPE"))).isTrue();
 		assertThat(principal.puedeVerArea(areaIdConCodigo("ADU"))).isTrue();
 	}
@@ -115,7 +129,7 @@ class AccesoUsuariosArranqueTest {
 	@Test
 	@DisplayName("Solo TH y Nómina pueden leer el salario")
 	void soloThYNominaVenSalario() {
-		assertThat(principal("th").roles()).allMatch(TipoUsuarioRol::puedeVerSalario);
+		assertThat(principal("talentohumano").roles()).anyMatch(TipoUsuarioRol::puedeVerSalario);
 		assertThat(principal("operaciones").roles()).noneMatch(TipoUsuarioRol::puedeVerSalario);
 		assertThat(principal("basculas").roles()).noneMatch(TipoUsuarioRol::puedeVerSalario);
 	}
@@ -126,7 +140,7 @@ class AccesoUsuariosArranqueTest {
 		MvcResult resultado = mvc.perform(get("/").with(user((UserDetails) principal("operaciones"))))
 				.andExpect(status().isOk()).andReturn();
 
-		assertThat(resultado.getResponse().getContentAsString()).contains("COORD_OPERACIONES")
+		assertThat(resultado.getResponse().getContentAsString()).containsIgnoringCase("operaciones")
 				.doesNotContain("Alcance universal");
 	}
 

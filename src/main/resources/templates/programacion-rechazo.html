@@ -485,8 +485,8 @@
 			<div>
 				<dt>Tramo efectivo</dt>
 				<dd>
-					<span th:text="${#temporals.format(programacion.inicioEfectivo, 'dd/MM HH:mm')}
-							+ ' → ' + ${#temporals.format(programacion.finEfectivo, 'dd/MM HH:mm')}">
+					<span th:text="${#temporals.format(programacion.inicioEfectivo, 'dd/MM hh:mm a')}
+							+ ' → ' + ${#temporals.format(programacion.finEfectivo, 'dd/MM hh:mm a')}">
 						tramo
 					</span>
 				</dd>
@@ -512,28 +512,28 @@
 			<div class="rejilla-2">
 				<label class="campo">
 					<span class="campo__etiqueta">Aptitud</span>
-					<input type="text" readonly
+					<input maxlength="160" type="text" readonly
 						   th:value="${programacion.incumpleAptitud} ? 'No cumple la aptitud de la operación' : 'Cumple la aptitud'">
 				</label>
 				<label class="campo">
 					<span class="campo__etiqueta">Nivelación</span>
-					<input type="text" readonly
+					<input maxlength="160" type="text" readonly
 						   th:value="${programacion.requeriaNivelacion} ? 'Requiere nivelación' : 'No requiere nivelación'">
 				</label>
 				<label class="campo">
 					<span class="campo__etiqueta">Emergencia</span>
-					<input type="text" readonly
+					<input maxlength="160" type="text" readonly
 						   th:value="${programacion.esEmergencia} ? 'Sí, es una emergencia' : 'No es emergencia'">
 				</label>
 				<label class="campo" th:if="${programacion.esEmergencia}">
 					<span class="campo__etiqueta">Evento</span>
-					<input type="text" th:value="${programacion.referenciaEvento}" readonly>
+					<input maxlength="160" type="text" th:value="${programacion.referenciaEvento}" readonly>
 				</label>
 			</div>
 			<label class="campo" th:if="${programacion.motivoExcepcionCandidato != null}"
 				   style="margin-top: 1rem;">
 				<span class="campo__etiqueta">Motivo de la excepción</span>
-				<input type="text" th:value="${programacion.motivoExcepcionCandidato}" readonly>
+				<input maxlength="160" type="text" th:value="${programacion.motivoExcepcionCandidato}" readonly>
 			</label>
 		</div>
 	</div>
@@ -570,7 +570,7 @@
 					<div class="bloque-form__cuerpo">
 						<label class="campo">
 							<span class="campo__etiqueta">Motivo</span>
-							<textarea name="motivo" rows="4" required
+							<textarea maxlength="500" name="motivo" rows="4" required
 									  placeholder="Qué hay que corregir, o por qué no procede"></textarea>
 							<span class="campo__ayuda">Aparecerá en la ficha del coordinador al recibir la propuesta de vuelta.</span>
 						</label>

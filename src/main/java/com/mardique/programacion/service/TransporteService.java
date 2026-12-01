@@ -45,14 +45,14 @@ public class TransporteService {
 	 * prometan cosas distintas: si la pantalla ofrece una salida, el servidor la
 	 * acepta; si el servidor la rechaza, la pantalla no la ofrece.
 	 */
-	public static final int VENTANA_HORAS = 8;
+	public static final int VENTANA_MINUTOS = 20;
 
 	/**
 	 * ¿La salida cae dentro de la ventana permitida para ese fin de turno?
 	 *
 	 * <p>Aplica las mismas dos reglas que exige
 	 * {@link #agregarPasajero(Long, Long)}: el mismo día en que termina el
-	 * turno y sin pasar de {@value #VENTANA_HORAS} horas después del fin; lo
+	 * turno y sin pasar de {@value #VENTANA_MINUTOS} minutos después del fin; lo
 	 * de "mismo día" no es un lujo, es que la de asignación directa también
 	 * lo pide y el desplegable no debe prometer una salida que después se
 	 * rechaza.
@@ -60,20 +60,20 @@ public class TransporteService {
 	 * @param fin    fin efectivo del turno.
 	 * @param salida fecha y hora de salida del vehículo.
 	 * @return {@code true} si la salida es del mismo día del fin, no es antes
-	 *         de él ni más de {@value #VENTANA_HORAS} horas después.
+	 *         de él ni más de {@value #VENTANA_MINUTOS} minutos después.
 	 */
 	public static boolean salidaDentroDeVentana(LocalDateTime fin, LocalDateTime salida) {
 		return salida.toLocalDate().equals(fin.toLocalDate()) && !salida.isBefore(fin)
-				&& !salida.isAfter(fin.plusHours(VENTANA_HORAS));
+				&& !salida.isAfter(fin.plusMinutes(VENTANA_MINUTOS));
 	}
 
 	/**
 	 * La misma ventana, pero según el sentido del viaje.
 	 *
 	 * <p>En una salida el vehículo sale <strong>después</strong> del fin del
-	 * turno (hasta {@value #VENTANA_HORAS} horas); en un ingreso sale
-	 * <strong>antes</strong> del inicio del turno (hasta {@value #VENTANA_HORAS}
-	 * horas antes, sin pasarse de la entrada). En los dos casos tiene que ser
+	 * turno (hasta {@value #VENTANA_MINUTOS} minutos); en un ingreso sale
+	 * <strong>antes</strong> del inicio del turno (hasta {@value #VENTANA_MINUTOS}
+	 * minutos antes, sin pasarse de la entrada). En los dos casos tiene que ser
 	 * el mismo día de la referencia efectiva.
 	 *
 	 * <p>Vive aquí, junto a {@link #salidaDentroDeVentana}, por la misma razón:
@@ -87,7 +87,7 @@ public class TransporteService {
 	public static boolean viajeDentroDeVentana(TipoViaje tipo, LocalDateTime referencia, LocalDateTime salida) {
 		if (tipo == TipoViaje.INGRESO) {
 			return salida.toLocalDate().equals(referencia.toLocalDate()) && !salida.isAfter(referencia)
-					&& !salida.isBefore(referencia.minusHours(VENTANA_HORAS));
+					&& !salida.isBefore(referencia.minusMinutes(VENTANA_MINUTOS));
 		}
 		return salidaDentroDeVentana(referencia, salida);
 	}
@@ -140,9 +140,9 @@ public class TransporteService {
 		TipoViaje sentido = tipo == null ? TipoViaje.SALIDA : tipo;
 		Vehiculo vehiculo = vehiculos.findById(vehiculoId)
 				.orElseThrow(() -> new IllegalArgumentException("El vehiculo no existe."));
-		Destino destino = destinos.findById(destinoId)
+		Destino destino = destinoId == null ? null : destinos.findById(destinoId)
 				.orElseThrow(() -> new IllegalArgumentException("El destino no existe."));
-		if (!vehiculo.isActivo() || !destino.isActivo()) {
+		if (!vehiculo.isActivo() || (destino != null && !destino.isActivo())) {
 			throw new IllegalStateException("El vehiculo y el destino deben estar activos.");
 		}
 		if (!viajes.findByVehiculoIdAndSalidaAndEstadoNot(vehiculoId, salida, EstadoViaje.CANCELADO).isEmpty()) {
@@ -197,9 +197,9 @@ public class TransporteService {
 		}
 		Vehiculo vehiculo = vehiculos.findById(vehiculoId)
 				.orElseThrow(() -> new IllegalArgumentException("El vehiculo no existe."));
-		Destino destino = destinos.findById(destinoId)
+		Destino destino = destinoId == null ? null : destinos.findById(destinoId)
 				.orElseThrow(() -> new IllegalArgumentException("El destino no existe."));
-		if (!vehiculo.isActivo() || !destino.isActivo()) {
+		if (!vehiculo.isActivo() || (destino != null && !destino.isActivo())) {
 			throw new IllegalStateException("El vehiculo y el destino deben estar activos.");
 		}
 		int creadas = 0;
@@ -224,7 +224,8 @@ public class TransporteService {
 		ProgramacionExtendido programacion = programaciones.findConRelacionesById(programacionId)
 				.orElseThrow(() -> new IllegalArgumentException("La programacion no existe."));
 		alcance.verificar(programacion.getArea().getId());
-		if (!EnumSetPermitidos.contiene(programacion.getEstado())) {
+		if(!programacion.getColaborador().disponibleEn(viaje.getSalida().toLocalDate()))throw new IllegalArgumentException("El colaborador está inactivo, retirado o fuera de vigencia.");
+        if (!EnumSetPermitidos.contiene(programacion.getEstado())) {
 			throw new IllegalStateException("Solo se puede transportar personal con programacion aprobada.");
 		}
 		// El sentido del viaje decide qué hora del programa manda. En una salida el
@@ -244,9 +245,9 @@ public class TransporteService {
 			if (!viaje.getSalida().toLocalDate().equals(inicio.toLocalDate())) {
 				throw new IllegalArgumentException("El ingreso debe ser el mismo dia en que empieza el turno.");
 			}
-			if (viaje.getSalida().isBefore(inicio.minusHours(VENTANA_HORAS))) {
-				throw new IllegalArgumentException("El ingreso es mas de " + VENTANA_HORAS
-						+ " horas antes de que empiece el turno (inicio " + inicio + ", salida " + viaje.getSalida()
+			if (viaje.getSalida().isBefore(inicio.minusMinutes(VENTANA_MINUTOS))) {
+				throw new IllegalArgumentException("El ingreso es mas de " + VENTANA_MINUTOS
+						+ " minutos antes de que empiece el turno (inicio " + inicio + ", salida " + viaje.getSalida()
 						+ ").");
 			}
 		} else {
@@ -263,9 +264,9 @@ public class TransporteService {
 			// pasaba la validacion y la persona quedaba esperando un carro que no era
 			// el suyo. Ocho horas cubren las salidas reales del grupo (fin 15:00 ->
 			// 15:56, fin 19:00 -> 19:56, fin 23:00 -> 23:56, fin 07:56 -> 15:56).
-			if (viaje.getSalida().isAfter(programacion.getFinEfectivo().plusHours(VENTANA_HORAS))) {
-				throw new IllegalArgumentException("La salida es mas de " + VENTANA_HORAS
-						+ " horas despues de que termina el turno (fin " + programacion.getFinEfectivo() + ", salida "
+			if (viaje.getSalida().isAfter(programacion.getFinEfectivo().plusMinutes(VENTANA_MINUTOS))) {
+				throw new IllegalArgumentException("La salida es mas de " + VENTANA_MINUTOS
+						+ " minutos despues de que termina el turno (fin " + programacion.getFinEfectivo() + ", salida "
 						+ viaje.getSalida() + ").");
 			}
 		}
@@ -376,7 +377,7 @@ public class TransporteService {
 		// vehículo, y los mostraba el día de entrada donde ninguna salida servía
 		// (no puede salir antes de que termine el turno).
 		return programaciones.findPorFinEfectivoEnEstados(visibles,
-				List.of(EstadoProgramacion.APROBADA, EstadoProgramacion.AJUSTADA, EstadoProgramacion.NOTIFICADA), desde,
+				List.of(EstadoProgramacion.APROBADA, EstadoProgramacion.AJUSTADA, EstadoProgramacion.NOTIFICADA, EstadoProgramacion.EJECUTADA, EstadoProgramacion.CERRADA), desde,
 				hasta);
 	}
 
@@ -397,7 +398,7 @@ public class TransporteService {
 			return List.of();
 		}
 		return programaciones.findPorInicioEfectivoEnEstadosEnAreas(visibles,
-				List.of(EstadoProgramacion.APROBADA, EstadoProgramacion.AJUSTADA, EstadoProgramacion.NOTIFICADA),
+				List.of(EstadoProgramacion.APROBADA, EstadoProgramacion.AJUSTADA, EstadoProgramacion.NOTIFICADA, EstadoProgramacion.EJECUTADA, EstadoProgramacion.CERRADA),
 				desde, hasta);
 	}
 
@@ -546,7 +547,7 @@ public class TransporteService {
 	@PreAuthorize("hasAnyRole('TALENTO_HUMANO','ADMIN')")
 	@Transactional
 	public void eliminarDestino(Long destinoId) {
-		Destino destino = destinos.findById(destinoId)
+		Destino destino = destinoId == null ? null : destinos.findById(destinoId)
 				.orElseThrow(() -> new IllegalArgumentException("El destino no existe."));
 		List<ViajeTransporte> salidas = viajes.findByDestinoId(destinoId);
 		for (ViajeTransporte salida : salidas) {
@@ -576,7 +577,7 @@ public class TransporteService {
 	private static final class EnumSetPermitidos {
 		private static boolean contiene(EstadoProgramacion estado) {
 			return estado == EstadoProgramacion.APROBADA || estado == EstadoProgramacion.AJUSTADA
-					|| estado == EstadoProgramacion.NOTIFICADA;
+					|| estado == EstadoProgramacion.NOTIFICADA || estado == EstadoProgramacion.EJECUTADA || estado == EstadoProgramacion.CERRADA;
 		}
 	}
 }

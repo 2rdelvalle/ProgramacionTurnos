@@ -10,9 +10,9 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfFilter;
-import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.csrf.XorCsrfTokenRequestAttributeHandler;
 
 @Configuration
 @EnableMethodSecurity
@@ -26,31 +26,34 @@ public class SecurityConfig {
 	}
 
 	@Bean
-	public SecurityFilterChain filtroDeSeguridad(HttpSecurity http) throws Exception {
+	public SecurityFilterChain filtroDeSeguridad(HttpSecurity http, org.springframework.jdbc.core.JdbcTemplate db,
+			@org.springframework.beans.factory.annotation.Value("${app.seguridad.intentos-por-minuto:20}") int intentos) throws Exception {
 
-		// Handler plano: para Thymeleaf server-side es el más estable.
-		// Con el Xor por defecto hay que sincronizar bien la cookie y el
-		// input hidden; con el plano, lo que se pinta es lo que se valida.
-		CsrfTokenRequestAttributeHandler csrfHandler = new CsrfTokenRequestAttributeHandler();
+		// Token ligado a la sesión y enmascarado en los formularios.
+		XorCsrfTokenRequestAttributeHandler csrfHandler = new XorCsrfTokenRequestAttributeHandler();
 
 		http
 				.authorizeHttpRequests(pedidos -> pedidos
+						.dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR, jakarta.servlet.DispatcherType.FORWARD).permitAll()
+						.requestMatchers("/actuator/**", "/cuenta/clave", "/incidencias", "/catalogos/**").hasRole("ADMIN")
 						.requestMatchers("/login", "/css/**", "/js/**", "/vendor/**", "/images/**",
 								"/favicon.ico", "/error", "/403")
 						.permitAll()
 						.anyRequest().authenticated())
 
-				// Token CSRF en cookie XSRF-TOKEN (no usa HttpSession, así
-				// que el render de /login tras el logout ya no intenta crear
-				// una sesión sobre una respuesta comprometida).
 			.csrf(csrf -> csrf
-					.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+					.csrfTokenRepository(new HttpSessionCsrfTokenRepository())
 					.csrfTokenRequestHandler(csrfHandler))
 
-			// Después de CsrfFilter el token ya está como atributo del
-			// pedido; materializarlo acá garantiza que el Set-Cookie salga
-			// antes de que el render comprometa la respuesta.
+			// Crear el token y la sesión antes de escribir HTML extenso.
 			.addFilterAfter(new CsrfTempranoFilter(), CsrfFilter.class)
+			.addFilterBefore(new LimiteAccesoFilter(intentos), org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class)
+			.addFilterBefore(new EstadoCuentaFilter(db), org.springframework.security.web.access.intercept.AuthorizationFilter.class)
+			.requestCache(cache -> cache.requestCache(new org.springframework.security.web.savedrequest.NullRequestCache()))
+			.headers(headers -> headers
+				.contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"))
+				.referrerPolicy(ref -> ref.policy(org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.SAME_ORIGIN))
+				.permissionsPolicy(p -> p.policy("camera=(), microphone=(), geolocation=()")))
 
 				.formLogin(acceso -> acceso
 						.loginPage("/login")
@@ -65,15 +68,26 @@ public class SecurityConfig {
 						})
 						.invalidateHttpSession(true)
 						.clearAuthentication(true)
-						.deleteCookies("JSESSIONID")
+						.deleteCookies("JSESSIONID", "XSRF-TOKEN")
 						.permitAll())
 
 				// Mismo forward a /403 que accessDeniedPage, pero con el motivo
 			// en el log: si vuelve a aparecer un 403, ahí está el método, la
 			// ruta y la causa (permiso faltante o token CSRF inválido).
 			.exceptionHandling(errores -> errores.accessDeniedHandler((peticion, respuesta, excepcion) -> {
+				if (excepcion instanceof org.springframework.security.web.csrf.CsrfException) {
+					var sesionActual=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+					if (peticion.getRequestURI().equals(peticion.getContextPath()+"/login") || sesionActual == null
+							|| !(sesionActual.getPrincipal() instanceof UsuarioPrincipal)) {
+						respuesta.setStatus(303);
+						respuesta.setHeader("Location",peticion.getContextPath()+"/login?expirado");
+						return;
+					}
+					peticion.setAttribute("csrfVencido",true);
+				}
+				respuesta.setStatus(HttpServletResponse.SC_FORBIDDEN);
 				log.warn("Acceso denegado: {} {} — {}", peticion.getMethod(), peticion.getRequestURI(),
-						excepcion.getMessage());
+						excepcion.getClass().getSimpleName());
 				peticion.getRequestDispatcher("/403").forward(peticion, respuesta);
 			}));
 

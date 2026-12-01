@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es" th:replace="~{fragments/layout :: pagina('Ajustar propuesta', 'revision', ~{::contenido})}">
+<html lang="es" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" th:replace="~{fragments/layout :: pagina('Ajustar propuesta', 'revision', ~{::contenido})}">
 
 <body>
 <div th:fragment="contenido" class="ajuste">
@@ -224,10 +224,10 @@
 		.ajuste .tarjeta__cuerpo { padding: 1.5rem; }
 
 		/* Acento cálido: es la acción de aprobar con ajuste */
-		.ajuste .tarjeta--decision { border-color: #f1d8b2; }
+		.ajuste .tarjeta--decision { border-color: #dce5ef; }
 		.ajuste .tarjeta--decision .tarjeta__cabecera {
-			background: #fdf8f0;
-			border-bottom-color: #f1d8b2;
+			background: #f3f6fa;
+			border-bottom-color: #dce5ef;
 		}
 
 		/* ---- Íconos de sección ---- */
@@ -257,7 +257,7 @@
 		}
 		.ajuste .etiqueta::before { content: none; display: none; animation: none; }
 		.ajuste .etiqueta--ok { background: #dff3e6; color: #1f6b43; }
-		.ajuste .etiqueta--alerta { background: #fdf0d9; color: #9a5a0a; }
+		.ajuste .etiqueta--alerta { background: #e8eef5; color: #9a5a0a; }
 		.ajuste .etiqueta--error { background: #fdecec; color: #b42318; }
 		.ajuste .etiqueta--info { background: #e6effa; color: #24406a; }
 		.ajuste .etiqueta--gris { background: #eceff3; color: var(--a-tenue); }
@@ -394,10 +394,10 @@
 		.ajuste .bloque-form__cuerpo .campo { margin-bottom: 0; }
 
 		/* Variante cálida: motivo del ajuste */
-		.ajuste .bloque-form--oro { border-color: #f1d8b2; }
+		.ajuste .bloque-form--oro { border-color: #dce5ef; }
 		.ajuste .bloque-form--oro .bloque-form__cabecera {
-			background: #fdf8f0;
-			border-bottom-color: #f1d8b2;
+			background: #f3f6fa;
+			border-bottom-color: #dce5ef;
 		}
 		.ajuste .bloque-form--oro .bloque-form__icono { background: #e09837; }
 
@@ -591,8 +591,8 @@
 			<div>
 				<dt>Propuesto</dt>
 				<dd>
-					<span th:text="${#temporals.format(programacion.inicioProgramado, 'dd/MM HH:mm')}
-							+ ' → ' + ${#temporals.format(programacion.finProgramado, 'dd/MM HH:mm')}">
+					<span th:text="${#temporals.format(programacion.inicioProgramado, 'dd/MM hh:mm a')}
+							+ ' → ' + ${#temporals.format(programacion.finProgramado, 'dd/MM hh:mm a')}">
 						tramo
 					</span>
 					<small th:text="${#numbers.formatDecimal(programacion.horasProgramadas, 1, 'COMMA', 2, 'POINT')} + ' h'">
@@ -621,28 +621,28 @@
 			<div class="rejilla-2">
 				<label class="campo">
 					<span class="campo__etiqueta">Aptitud</span>
-					<input type="text" readonly
+					<input maxlength="160" type="text" readonly
 						   th:value="${programacion.incumpleAptitud} ? 'No cumple la aptitud de la operación' : 'Cumple la aptitud'">
 				</label>
 				<label class="campo">
 					<span class="campo__etiqueta">Nivelación</span>
-					<input type="text" readonly
+					<input maxlength="160" type="text" readonly
 						   th:value="${programacion.requeriaNivelacion} ? 'Requiere nivelación' : 'No requiere nivelación'">
 				</label>
 				<label class="campo">
 					<span class="campo__etiqueta">Emergencia</span>
-					<input type="text" readonly
+					<input maxlength="160" type="text" readonly
 						   th:value="${programacion.esEmergencia} ? 'Sí, es una emergencia' : 'No es emergencia'">
 				</label>
 				<label class="campo" th:if="${programacion.esEmergencia}">
 					<span class="campo__etiqueta">Evento</span>
-					<input type="text" th:value="${programacion.referenciaEvento}" readonly>
+					<input maxlength="160" type="text" th:value="${programacion.referenciaEvento}" readonly>
 				</label>
 			</div>
 			<label class="campo" th:if="${programacion.motivoExcepcionCandidato != null}"
 				   style="margin-top: 1rem;">
 				<span class="campo__etiqueta">Motivo de la excepción</span>
-				<input type="text" th:value="${programacion.motivoExcepcionCandidato}" readonly>
+				<input maxlength="160" type="text" th:value="${programacion.motivoExcepcionCandidato}" readonly>
 			</label>
 		</div>
 	</div>
@@ -705,8 +705,8 @@
 									  title="Horas guardadas en Turnos y horarios">
 								<button type="button" class="chip-hora" th:each="rapido : ${horariosRapidos}"
 										th:attr="data-hora=${#temporals.format(rapido.hora, 'HH:mm')}"
-										th:title="${rapido.etiqueta}" th:text="${rapido.etiqueta}">15:40</button>
-								<a class="chip-hora chip-hora--mas" th:href="@{/turnos}" target="_blank"
+										th:title="${rapido.etiqueta}" th:text="${#temporals.format(rapido.hora, 'hh:mm a')}">15:40</button>
+								<a sec:authorize="hasAnyRole('TALENTO_HUMANO','ADMIN')" class="chip-hora chip-hora--mas" th:href="@{/turnos}" target="_blank"
 								   rel="noopener" title="Agregar o quitar horas rápidas">+ Agregar</a>
 							</span>
 								<span class="campo__error" th:if="${#fields.hasErrors('inicio')}" th:errors="*{inicio}">
@@ -720,8 +720,8 @@
 									  title="Horas guardadas en Turnos y horarios">
 								<button type="button" class="chip-hora" th:each="rapido : ${horariosRapidos}"
 										th:attr="data-hora=${#temporals.format(rapido.hora, 'HH:mm')}"
-										th:title="${rapido.etiqueta}" th:text="${rapido.etiqueta}">23:56</button>
-								<a class="chip-hora chip-hora--mas" th:href="@{/turnos}" target="_blank"
+										th:title="${rapido.etiqueta}" th:text="${#temporals.format(rapido.hora, 'hh:mm a')}">23:56</button>
+								<a sec:authorize="hasAnyRole('TALENTO_HUMANO','ADMIN')" class="chip-hora chip-hora--mas" th:href="@{/turnos}" target="_blank"
 								   rel="noopener" title="Agregar o quitar horas rápidas">+ Agregar</a>
 							</span>
 								<span class="campo__error" th:if="${#fields.hasErrors('fin')}" th:errors="*{fin}">
@@ -744,7 +744,7 @@
 					<div class="bloque-form__cuerpo">
 						<label class="campo">
 							<span class="campo__etiqueta">Por qué se ajusta</span>
-							<textarea th:field="*{motivo}" rows="3" th:errorclass="campo--error"
+							<textarea maxlength="500" th:field="*{motivo}" rows="3" th:errorclass="campo--error"
 									  placeholder="Por qué se cambia lo que propuso el coordinador"></textarea>
 							<span class="campo__error" th:if="${#fields.hasErrors('motivo')}" th:errors="*{motivo}">
 								Error
@@ -765,7 +765,7 @@
 					<div class="bloque-form__cuerpo">
 						<label class="campo">
 							<span class="campo__etiqueta">Comentario</span>
-							<input type="text" th:field="*{comentario}" th:errorclass="campo--error"
+							<input maxlength="160" type="text" th:field="*{comentario}" th:errorclass="campo--error"
 								   placeholder="Opcional">
 							<span class="campo__error" th:if="${#fields.hasErrors('comentario')}" th:errors="*{comentario}">
 								Error

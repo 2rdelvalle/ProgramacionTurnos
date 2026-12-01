@@ -32,12 +32,16 @@ public interface ColaboradorSalarioRepository extends JpaRepository<ColaboradorS
 			where s.colaborador.id = :colaboradorId
 			  and s.vigenciaDesde <= :fecha
 			  and (s.vigenciaHasta is null or s.vigenciaHasta >= :fecha)
+			order by s.vigenciaDesde desc, s.id desc limit 1
 			""")
 	Optional<ColaboradorSalario> findVigente(@Param("colaboradorId") Long colaboradorId,
 			@Param("fecha") LocalDate fecha);
 
 	/** Histórico completo, del más reciente al más antiguo. */
 	List<ColaboradorSalario> findByColaboradorIdOrderByVigenciaDesdeDesc(Long colaboradorId);
+
+	Optional<ColaboradorSalario> findFirstByColaboradorIdAndVigenciaDesdeGreaterThanOrderByVigenciaDesdeAsc(
+			Long colaboradorId, LocalDate fecha);
 
 	/**
 	 * Salarios vigentes de varios colaboradores de una vez. Evita el problema de
@@ -53,6 +57,7 @@ public interface ColaboradorSalarioRepository extends JpaRepository<ColaboradorS
 			where s.colaborador.id in :colaboradorIds
 			  and s.vigenciaDesde <= :fecha
 			  and (s.vigenciaHasta is null or s.vigenciaHasta >= :fecha)
+			order by s.vigenciaDesde desc, s.id desc
 			""")
 	List<Object[]> findVigentesDe(@Param("colaboradorIds") Collection<Long> colaboradorIds,
 			@Param("fecha") LocalDate fecha);

@@ -231,7 +231,7 @@
 		.sms-band .etiqueta--info { background: #e6effa; color: #24406a; }
 		.sms-band .etiqueta--gris { background: #eceff3; color: var(--a-tenue); }
 		.sms-band .etiqueta--ok { background: #dff3e6; color: #1f6b43; }
-		.sms-band .etiqueta--alerta { background: #fdf0d9; color: #9a5a0a; }
+		.sms-band .etiqueta--alerta { background: #e8eef5; color: #9a5a0a; }
 		.sms-band .etiqueta--error { background: #fdecec; color: #b42318; }
 
 		/* ---- Tabla dentro de recuadro ---- */
@@ -431,12 +431,12 @@
 				<tbody>
 				<tr th:each="sms : ${mensajes}">
 					<td data-label="Creado"
-						th:text="${sms.createdAt != null ? #temporals.format(sms.createdAt, 'dd/MM/yyyy HH:mm') : '—'}">07/10/2026 18:00</td>
+						th:text="${sms.createdAt != null ? #temporals.format(sms.createdAt, 'dd/MM/yyyy hh:mm a') : '—'}">07/10/2026 18:00</td>
 					<td class="celda-nombre" data-label="Colaborador">
 						<span class="tabla__principal" th:text="${sms.colaborador.nombreCompleto}">Nombre</span>
 						<small class="tenue" th:if="${sms.programacion != null}">
 							<span th:text="${sms.programacion.tipo}">EXTENDIDO</span>
-							· <span th:text="${#temporals.format(sms.programacion.inicioEfectivo, 'dd/MM HH:mm')}">07/10 18:00</span>
+							· <span th:text="${#temporals.format(sms.programacion.inicioEfectivo, 'dd/MM hh:mm a')}">07/10 18:00</span>
 						</small>
 					</td>
 					<td data-label="Tipo">
@@ -464,7 +464,7 @@
 						</span>
 						<span class="tenue"
 							  th:if="${sms.ultimoError == null and sms.enviadoAt != null and (sms.idMensajeProveedor == null or !#strings.startsWith(sms.idMensajeProveedor, 'FAKE-'))}"
-							  th:text="'enviado ' + ${#temporals.format(sms.enviadoAt, 'dd/MM HH:mm')}">enviado</span>
+							  th:text="'enviado ' + ${#temporals.format(sms.enviadoAt, 'dd/MM hh:mm a')}">enviado</span>
 						<span class="tenue"
 							  th:if="${sms.ultimoError == null and sms.idMensajeProveedor != null and !#strings.startsWith(sms.idMensajeProveedor, 'FAKE-')}"
 							  th:text="'SID ' + ${sms.idMensajeProveedor}">SID SM...</span>

@@ -262,7 +262,9 @@ FROM (VALUES
     ('CC10000065', DATE '2026-10-15', 'EXTRA_DIURNA',           4.00),
     ('CC10000067', DATE '2026-10-15', 'EXTRA_DIURNA',           3.00)
 ) AS v(documento, fecha, tipo, horas)
-JOIN colaborador cl ON cl.documento = v.documento;
+JOIN colaborador cl ON cl.documento = v.documento
+-- En una base nueva el usuario 1 no existe todavia: se omite.
+WHERE EXISTS (SELECT 1 FROM usuario WHERE id = 1);
 
 DO $$
 DECLARE
@@ -279,6 +281,10 @@ BEGIN
             (DATE '2026-10-14', 'MERIENDA', 'CC10000064')
         ) AS s(fecha, tipo, documento)
     LOOP
+        -- En una base nueva los datos de demostracion no existen: se omite la fila.
+        CONTINUE WHEN NOT EXISTS (SELECT 1 FROM colaborador WHERE documento = fila.documento)
+                   OR NOT EXISTS (SELECT 1 FROM usuario WHERE id = 1);
+
         SELECT l.id INTO lista
         FROM lista_alimentacion l
         WHERE l.fecha = fila.fecha AND l.tipo = fila.tipo
@@ -312,6 +318,12 @@ BEGIN
             (TIMESTAMP '2026-10-14 16:30:00', 861, 1, 'INGRESO', 'CC10000028')
         ) AS s(salida, vehiculo, destino, tipo, documento)
     LOOP
+        -- En una base nueva los datos de demostracion no existen: se omite la fila.
+        CONTINUE WHEN NOT EXISTS (SELECT 1 FROM colaborador WHERE documento = fila.documento)
+                   OR NOT EXISTS (SELECT 1 FROM vehiculo WHERE id = fila.vehiculo)
+                   OR NOT EXISTS (SELECT 1 FROM destino WHERE id = fila.destino)
+                   OR NOT EXISTS (SELECT 1 FROM usuario WHERE id = 1);
+
         SELECT v.id INTO viaje
         FROM viaje_transporte v
         WHERE v.salida = fila.salida

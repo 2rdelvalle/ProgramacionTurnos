@@ -2635,9 +2635,9 @@ textarea { min-height: 6rem; resize: vertical; line-height: 1.6; }
 .linea-tiempo li:nth-child(n + 5) { animation-delay: .24s; }
 .linea-tiempo li:first-child::before { animation: mdqPulso 2.4s ease-in-out infinite; }
 
-/* Botones: brillo que cruza al pasar el cursor */
+/* Interacciones mate, sin reflejos decorativos. */
 .boton::after {
-	content: "";
+	content: none;
 	position: absolute;
 	top: 0;
 	bottom: 0;
@@ -2674,7 +2674,7 @@ textarea { min-height: 6rem; resize: vertical; line-height: 1.6; }
 .hero-inicio__acciones { animation: mdqSube .6s var(--curva) .26s backwards; }
 
 .hero-inicio::before {
-	content: "";
+	content: none;
 	position: absolute;
 	top: 0;
 	bottom: 0;

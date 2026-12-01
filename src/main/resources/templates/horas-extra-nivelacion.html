@@ -241,7 +241,7 @@
 		}
 		.he-niv .etiqueta::before { content: none; display: none; animation: none; }
 		.he-niv .etiqueta--ok { background: #dff3e6; color: #1f6b43; }
-		.he-niv .etiqueta--alerta { background: #fdf0d9; color: #9a5a0a; }
+		.he-niv .etiqueta--alerta { background: #e8eef5; color: #9a5a0a; }
 		.he-niv .etiqueta--error { background: #fdecec; color: #b42318; }
 		.he-niv .etiqueta--gris { background: #eceff3; color: var(--a-tenue); }
 
@@ -425,7 +425,7 @@
 			</div>
 			<div class="campo campo--buscar">
 				<label class="campo__etiqueta" for="filtro-q">Nombre o cédula</label>
-				<input id="filtro-q" type="search" name="q" th:value="${busqueda}"
+				<input maxlength="160" id="filtro-q" type="search" name="q" th:value="${busqueda}"
 					   placeholder="Nombre o cédula…" autocomplete="off">
 			</div>
 
@@ -470,19 +470,19 @@
 					</td>
 					<td class="tabla__num" data-label="Salario base">
 						<strong th:if="${fila.salarioBase != null}"
-								th:text="'$' + ${#numbers.formatDecimal(fila.salarioBase, 1, 'COMMA', 0, 'POINT')}">$0</strong>
+								th:text="'COP $ ' + ${#numbers.formatDecimal(fila.salarioBase, 1, 'POINT', 0, 'COMMA')}">$0</strong>
 						<span class="sin-registro" th:unless="${fila.salarioBase != null}">Sin registro</span>
 					</td>
 					<td class="tabla__num cifra" data-label="Horas extra"
 						th:text="${#numbers.formatDecimal(fila.horasEjecutadas, 1, 'COMMA', 2, 'POINT')}">0.00</td>
 					<td class="tabla__num" data-label="Valor h. extra">
 						<span th:if="${fila.valorHorasExtra != null}"
-							  th:text="'$' + ${#numbers.formatDecimal(fila.valorHorasExtra, 1, 'COMMA', 2, 'POINT')}">$0.00</span>
+							  th:text="'COP $ ' + ${#numbers.formatDecimal(fila.valorHorasExtra, 1, 'POINT', 0, 'COMMA')}">$0.00</span>
 						<span class="sin-registro" th:unless="${fila.valorHorasExtra != null}">Sin parámetros</span>
 					</td>
 					<td class="tabla__num" data-label="Supuesto sueldo">
 						<strong class="cifra cifra--sueldo" th:if="${fila.supuestoSueldo != null}"
-								th:text="'$' + ${#numbers.formatDecimal(fila.supuestoSueldo, 1, 'COMMA', 2, 'POINT')}">$0.00</strong>
+								th:text="'COP $ ' + ${#numbers.formatDecimal(fila.supuestoSueldo, 1, 'POINT', 0, 'COMMA')}">$0.00</strong>
 						<span class="sin-registro" th:unless="${fila.supuestoSueldo != null}">—</span>
 					</td>
 					<td data-label="Nivelación">

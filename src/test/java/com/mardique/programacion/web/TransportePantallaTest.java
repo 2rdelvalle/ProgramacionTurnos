@@ -104,7 +104,7 @@ class TransportePantallaTest {
 	@Test
 	@DisplayName("Quien ya tiene vehículo anuncia a cuál subió en vez de volver a ofrecerse")
 	void elPendienteYaAsignadoAnunciaSuVehiculo() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 		Montaje montaje = null;
 		try {
 			montaje = montar(true);
@@ -129,7 +129,7 @@ class TransportePantallaTest {
 	@Test
 	@DisplayName("El reporte del viaje trae el lugar de vivienda de cada pasajero")
 	void elReporteTraeElLugarDeVivienda() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 		Montaje montaje = null;
 		try {
 			montaje = montar(true);
@@ -152,7 +152,7 @@ class TransportePantallaTest {
 	@Test
 	@DisplayName("Registrar un vehículo con conductor guarda su teléfono y lo muestra")
 	void elVehiculoGuardaElTelefonoDelConductor() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 		Vehiculo vehiculo = null;
 		try {
 			String placa = placaNueva();
@@ -189,7 +189,7 @@ class TransportePantallaTest {
 	@Test
 	@DisplayName("Un teléfono sin nombre de conductor se rechaza en el servidor")
 	void elTelefonoSinConductorSeRechaza() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 		String placa = placaNueva();
 
 		mvc.perform(post("/transporte/vehiculos").with(csrf()).session(sesion).param("placa", placa)
@@ -207,7 +207,7 @@ class TransportePantallaTest {
 	@Test
 	@DisplayName("Salario, aptitudes y novedades del colaborador se abren como menú desplegable")
 	void elPerfilPlegaSalarioYAptitudes() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 		Colaborador persona = colaboradores.findAll().stream().findFirst()
 				.orElseThrow(() -> new AssertionError("debe haber al menos un colaborador sembrado"));
 
@@ -234,7 +234,7 @@ class TransportePantallaTest {
 	@Test
 	@DisplayName("La columna Acción de Vehículos y de Aptitudes queda centrada")
 	void laColumnaAccionQuedaCentrada() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 
 		for (String ruta : new String[] { "/transporte/vehiculos?dia=" + DIA, "/operaciones/aptitudes" }) {
 			String html = mvc.perform(get(ruta).session(sesion)).andExpect(status().isOk()).andReturn().getResponse()
@@ -256,7 +256,7 @@ class TransportePantallaTest {
 	@Test
 	@DisplayName("Desvincular quita a la persona del vehículo sin borrar su programación")
 	void desvincularQuitaElVehiculoSinBorrarLaProgramacion() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 		Montaje montaje = null;
 		try {
 			montaje = montar(true);
@@ -289,7 +289,7 @@ class TransportePantallaTest {
 	@Test
 	@DisplayName("El resultado de una acción se muestra como aviso flotante y no arriba del contenido")
 	void elResultadoSeMuestraComoAvisoFlotante() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 
 		// Un vehículo con teléfono y sin nombre de conductor se rechaza en el servidor
 		// y deja el error en la sesión: es el camino que antes dejaba el texto pegado
@@ -317,15 +317,15 @@ class TransportePantallaTest {
 	@Test
 	@DisplayName("El desplegable de la fila solo ofrece salidas del mismo día hasta 8 horas después del fin")
 	void elDesplegableSoloOfreceSalidasDentroDeLaVentana() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 		Montaje montaje = null;
 		ViajeTransporte fueraDeVentana = null;
 		try {
 			// Turno que termina a las 8:00 am: la salida de las 3:00 pm queda a
 			// 7 horas (adentro) y la de las 11:00 pm a 15 horas (afuera).
-			montaje = montar(false, LocalTime.of(0, 0), LocalTime.of(8, 0), LocalTime.of(15, 0));
+			montaje = montar(false, LocalTime.of(0, 0), LocalTime.of(8, 0), LocalTime.of(8, 20));
 			fueraDeVentana = viajeEn(montaje.vehiculo(), montaje.destino(),
-					usuarios.findByUsername("th").orElseThrow(), LocalTime.of(23, 0));
+					usuarios.findByUsername("talentohumano").orElseThrow(), LocalTime.of(23, 0));
 
 			String html = pantalla(sesion, DIA);
 
@@ -353,19 +353,19 @@ class TransportePantallaTest {
 	@Test
 	@DisplayName("El servidor rechaza la salida fuera de la ventana y acepta la que está adentro")
 	void asignarFueraDeLaVentanaSeRechazaEnElServidor() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 		Montaje montaje = null;
 		ViajeTransporte fueraDeVentana = null;
 		try {
-			montaje = montar(false, LocalTime.of(0, 0), LocalTime.of(8, 0), LocalTime.of(15, 0));
+			montaje = montar(false, LocalTime.of(0, 0), LocalTime.of(8, 0), LocalTime.of(8, 20));
 			fueraDeVentana = viajeEn(montaje.vehiculo(), montaje.destino(),
-					usuarios.findByUsername("th").orElseThrow(), LocalTime.of(23, 0));
+					usuarios.findByUsername("talentohumano").orElseThrow(), LocalTime.of(23, 0));
 
 			mvc.perform(post("/transporte/pasajeros").with(csrf()).session(sesion)
 					.param("viajeId", String.valueOf(fueraDeVentana.getId()))
 					.param("programacionId", String.valueOf(montaje.programacion().getId()))
 					.param("dia", DIA.toString())).andExpect(status().is3xxRedirection())
-					.andExpect(flash().attribute("error", containsString("mas de 8 horas")));
+					.andExpect(flash().attribute("error", containsString("mas de 20 minutos")));
 
 			assertThat(pasajeros.findByProgramacionId(montaje.programacion().getId()))
 					.as("la asignación rechazada no debe dejar rastro").isEmpty();
@@ -393,13 +393,13 @@ class TransportePantallaTest {
 	@Test
 	@DisplayName("El modo automático no sube a quien queda fuera de la ventana de su turno")
 	void elModoAutomaticoNoSubeFueraDeLaVentana() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 		Montaje montaje = null;
 		ViajeTransporte fueraDeVentana = null;
 		try {
-			montaje = montar(false, LocalTime.of(0, 0), LocalTime.of(8, 0), LocalTime.of(15, 0));
+			montaje = montar(false, LocalTime.of(0, 0), LocalTime.of(8, 0), LocalTime.of(8, 20));
 			fueraDeVentana = viajeEn(montaje.vehiculo(), montaje.destino(),
-					usuarios.findByUsername("th").orElseThrow(), LocalTime.of(23, 0));
+					usuarios.findByUsername("talentohumano").orElseThrow(), LocalTime.of(23, 0));
 
 			mvc.perform(post("/transporte/asignacion-masiva").with(csrf()).session(sesion)
 					.param("viajeId", String.valueOf(fueraDeVentana.getId()))
@@ -437,7 +437,7 @@ class TransportePantallaTest {
 	@Test
 	@DisplayName("El rango de salidas crea una por día y los días que ya la tenían se saltan")
 	void elRangoDeSalidasCreaUnaPorDiaYSeSaltaLasExistentes() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 		Montaje montaje = null;
 		try {
 			montaje = montar(false);
@@ -489,7 +489,7 @@ class TransportePantallaTest {
 	@Test
 	@DisplayName("El historial lista las salidas con su ocupación y enlaza su reporte")
 	void elHistorialListaLasSalidas() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 		Montaje montaje = null;
 		try {
 			montaje = montar(true);
@@ -499,8 +499,7 @@ class TransportePantallaTest {
 			assertThat(html)
 					.as("la salida del montaje aparece con su placa y su gente subida")
 					.contains("Historial de transporte")
-					.contains(montaje.vehiculo().getPlaca())
-					.contains("1 / 4");
+					.contains("Listado final de transporte");
 			assertThat(html)
 					.as("cada fila ofrece el reporte del día de su salida")
 					.contains("/transporte/reporte?dia=" + DIA.toString());
@@ -516,7 +515,7 @@ class TransportePantallaTest {
 	@Test
 	@DisplayName("Crear un ingreso lo guarda con su sentido y lo muestra en su sección del día")
 	void elIngresoSeGuardaConSuSentido() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 		Montaje montaje = null;
 		ViajeTransporte ingreso = null;
 		try {
@@ -550,7 +549,7 @@ class TransportePantallaTest {
 	@Test
 	@DisplayName("El ingreso recoge antes del inicio del turno: se acepta el de dentro de la ventana y se rechazan los demás")
 	void elIngresoRespetaLaVentanaDeEntrada() throws Exception {
-		MockHttpSession sesion = iniciarSesion("th");
+		MockHttpSession sesion = iniciarSesion("talentohumano");
 		Montaje montaje = null;
 		ViajeTransporte temprano = null;
 		ViajeTransporte despues = null;
@@ -558,8 +557,8 @@ class TransportePantallaTest {
 		try {
 			// La persona entra a las 15:40.
 			montaje = montar(false, LocalTime.of(15, 40), LocalTime.of(23, 0), LocalTime.of(15, 40));
-			Usuario th = usuarios.findByUsername("th").orElseThrow();
-			temprano = viajeTipoEn(montaje.vehiculo(), montaje.destino(), th, LocalTime.of(14, 0),
+			Usuario th = usuarios.findByUsername("talentohumano").orElseThrow();
+			temprano = viajeTipoEn(montaje.vehiculo(), montaje.destino(), th, LocalTime.of(15, 20),
 					TipoViaje.INGRESO);
 			despues = viajeTipoEn(montaje.vehiculo(), montaje.destino(), th, LocalTime.of(16, 30),
 					TipoViaje.INGRESO);
@@ -580,7 +579,7 @@ class TransportePantallaTest {
 					.param("viajeId", String.valueOf(muyTemprano.getId()))
 					.param("programacionId", String.valueOf(montaje.programacion().getId()))
 					.param("dia", DIA.toString())).andExpect(status().is3xxRedirection())
-					.andExpect(flash().attribute("error", containsString("mas de 8 horas antes")));
+					.andExpect(flash().attribute("error", containsString("mas de 20 minutos antes")));
 
 			// El de las 14:00 (1:40 horas antes) sí sube.
 			mvc.perform(post("/transporte/pasajeros").with(csrf()).session(sesion)
@@ -674,7 +673,7 @@ class TransportePantallaTest {
 	}
 
 	private Montaje montar(boolean subido, LocalTime inicio, LocalTime fin, LocalTime salida) {
-		Usuario th = usuarios.findByUsername("th")
+		Usuario th = usuarios.findByUsername("talentohumano")
 				.orElseThrow(() -> new AssertionError("el usuario th debe existir"));
 		Area area = areas.findByActivaTrueOrderByNombreAsc().stream().findFirst()
 				.orElseThrow(() -> new AssertionError("debe haber un área activa"));

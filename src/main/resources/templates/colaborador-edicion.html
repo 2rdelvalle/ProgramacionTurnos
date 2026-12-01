@@ -154,10 +154,10 @@
 			background: #f7fbf8;
 			border-bottom-color: #dcebe2;
 		}
-		.colab-edit .tarjeta--salario { border-color: #f1d8b2; }
+		.colab-edit .tarjeta--salario { border-color: #dce5ef; }
 		.colab-edit .tarjeta--salario .tarjeta__cabecera {
-			background: #fdf8f0;
-			border-bottom-color: #f1d8b2;
+			background: #f3f6fa;
+			border-bottom-color: #dce5ef;
 		}
 		.colab-edit .tarjeta--config { border-color: var(--a-borde); }
 
@@ -271,7 +271,7 @@
 		.colab-edit .etiqueta--info { background: #e6effa; color: #24406a; }
 		.colab-edit .etiqueta--gris { background: #eceff3; color: var(--a-tenue); }
 		.colab-edit .etiqueta--ok { background: #dff3e6; color: #1f6b43; }
-		.colab-edit .etiqueta--alerta { background: #fdf0d9; color: #9a5a0a; }
+		.colab-edit .etiqueta--alerta { background: #e8eef5; color: #9a5a0a; }
 		.colab-edit .etiqueta--error { background: #fdecec; color: #b42318; }
 
 		/* ---- Botones ---- */
@@ -624,7 +624,7 @@
 			<p>
 				Actualice los datos personales, registre el salario vigente y administre
 				las aptitudes y habilitaciones del colaborador.
-			</p>
+			</p><div style="margin-top:1rem"><a class="boton boton--fantasma" style="color:white;border:1px solid #ffffff55;background:#ffffff12" th:href="@{/colaboradores}"><i class="fas fa-arrow-left" aria-hidden="true"></i> Volver a colaboradores</a></div>
 		</div>
 	</section>
 
@@ -657,7 +657,7 @@
 		</div>
 
 		<div class="tarjeta__cuerpo">
-			<form th:action="@{/colaboradores/{id}(id=${gestion.id})}" th:object="${formulario}" method="post">
+			<form th:action="@{/colaboradores/{id}(id=${gestion.id})}" th:object="${formulario}" method="post"><div class="alerta alerta--error" th:if="${#fields.hasAnyErrors()}"><p th:each="err : ${#fields.allErrors()}" th:text="${err}"></p></div>
 
 				<!-- Bloque 1: datos personales -->
 				<div class="bloque-form">
@@ -672,17 +672,17 @@
 						<div class="rejilla-2">
 							<label class="campo">
 								<span class="campo__etiqueta">Documento</span>
-								<input type="text" th:field="*{documento}" th:errorclass="campo--error" required>
+								<input maxlength="30" type="text" th:field="*{documento}" pattern="[A-Za-z0-9]{3,30}" title="Entre 3 y 30 letras o números, sin espacios ni símbolos" th:errorclass="campo--error" required>
 								<span class="campo__error" th:errors="*{documento}"></span>
 							</label>
 							<label class="campo">
 								<span class="campo__etiqueta">Nombres</span>
-								<input type="text" th:field="*{nombres}" th:errorclass="campo--error" required>
+								<input maxlength="120" type="text" th:field="*{nombres}" pattern="[\p{L} ]+" title="Solo letras y espacios" th:errorclass="campo--error" required>
 								<span class="campo__error" th:errors="*{nombres}"></span>
 							</label>
 							<label class="campo">
 								<span class="campo__etiqueta">Apellidos</span>
-								<input type="text" th:field="*{apellidos}" th:errorclass="campo--error" required>
+								<input maxlength="120" type="text" th:field="*{apellidos}" pattern="[\p{L} ]+" title="Solo letras y espacios" th:errorclass="campo--error" required>
 								<span class="campo__error" th:errors="*{apellidos}"></span>
 							</label>
 							<label class="campo">
@@ -706,16 +706,16 @@
 						<div class="rejilla-2">
 							<label class="campo">
 								<span class="campo__etiqueta">Celular</span>
-								<input type="tel" th:field="*{celular}" placeholder="Para confirmaciones SMS">
+								<input maxlength="20" type="tel" th:field="*{celular}" placeholder="Para confirmaciones SMS">
 								<span class="campo__ayuda">Dato personal protegido; no se muestra a coordinadores.</span>
 							</label>
 							<label class="campo">
 								<span class="campo__etiqueta">Lugar de residencia</span>
-								<input type="text" th:field="*{lugarResidencia}" placeholder="Barrio, municipio o zona">
+								<input maxlength="160" type="text" th:field="*{lugarResidencia}" placeholder="Barrio, municipio o zona">
 							</label>
 							<label class="campo">
 								<span class="campo__etiqueta">Ubicación / dirección</span>
-								<input type="text" th:field="*{ubicacionResidencia}" placeholder="Dirección o referencia de recogida">
+								<input maxlength="160" type="text" th:field="*{ubicacionResidencia}" placeholder="Dirección o referencia de recogida">
 							</label>
 						</div>
 					</div>
@@ -753,10 +753,7 @@
 							</label>
 						</div>
 
-						<label class="check">
-							<input type="checkbox" th:field="*{activo}">
-							<span>Colaborador activo para programación</span>
-						</label>
+						<input type="hidden" th:field="*{activo}">
 					</div>
 				</div>
 
@@ -776,7 +773,22 @@
 		</div>
 	</div>
 
-	<!-- ======== SALARIO ======== -->
+	<section class="tarjeta entrega-pagina" id="vigencia">
+        <header class="tarjeta__cabecera"><span class="gestion-icono"><i class="fas fa-user-clock" aria-hidden="true"></i></span><div><h2>Acción y vigencia del colaborador</h2><p class="tenue">Active, renueve o inactive este perfil dejando el motivo.</p></div></header>
+        <div class="tarjeta__cuerpo">
+          <div class="gestion-resumen"><span>Estado registrado: <strong th:text="${estadoPersonal.fecha_retiro != null ? 'Retirado' : (estadoPersonal.activo ? 'Activo' : 'Inactivo')}"></strong></span><span>Vigencia hasta: <strong th:text="${estadoPersonal.vigente_hasta ?: 'Sin fecha límite'}"></strong></span></div>
+          <p class="gestion-ayuda" th:if="${estadoPersonal.comentario}" th:text="${estadoPersonal.comentario}"></p>
+          <form th:if="${estadoPersonal.fecha_retiro == null}" class="gestion-form" th:action="@{/colaboradores/{id}/estado(id=${gestion.id})}" method="post">
+            <label class="campo">Acción<select name="activo" required><option value="">Seleccione una acción</option><option value="true">Activar / renovar vigencia</option><option value="false">Inactivar colaborador</option></select></label>
+            <label class="campo">Vigencia hasta<input type="date" name="hasta" th:value="${estadoPersonal.vigente_hasta}"><small>Opcional. En blanco, sin fecha límite. Para renovar, use hoy o una fecha futura.</small></label>
+            <label class="campo gestion-ancho">Motivo / comentario<textarea name="motivo" required minlength="5" maxlength="500" rows="3" placeholder="Explique por qué realiza este cambio"></textarea><small>Obligatorio, entre 5 y 500 caracteres. Quedará en Incidencias.</small></label>
+            <button class="boton boton--primario" type="submit"><i class="fas fa-save" aria-hidden="true"></i> Guardar acción y vigencia</button>
+          </form>
+          <div class="gestion-ayuda" th:if="${estadoPersonal.fecha_retiro != null}"><strong>Retiro registrado: </strong><span th:text="${#dates.format(estadoPersonal.fecha_retiro,'dd/MM/yyyy')}"></span><p th:text="${estadoPersonal.motivo_retiro}"></p><small>El historial se conserva. El colaborador no está disponible para nuevas asignaciones.</small></div>
+          <details class="gestion-historial retiro-desplegable" th:if="${estadoPersonal.fecha_retiro == null}"><summary class="retiro-desplegable__boton"><span class="retiro-desplegable__icono" aria-hidden="true"><i class="fas fa-user-minus"></i></span><span class="retiro-desplegable__texto"><strong>Registrar retiro del colaborador</strong><small>Terminación del vínculo · Registrar fecha y motivo</small></span><span class="retiro-desplegable__indicador" aria-hidden="true"><i class="fas fa-chevron-down"></i></span></summary><form class="gestion-form" th:action="@{/colaboradores/{id}/retiro(id=${gestion.id})}" method="post" data-confirm="¿Registrar el retiro? Se conservará el historial y la persona dejará de estar disponible para nuevas asignaciones."><label class="campo">Fecha efectiva de retiro<input type="date" name="fechaRetiro" required th:max="${#temporals.format(#temporals.createToday(),'yyyy-MM-dd')}"></label><label class="campo gestion-ancho">Motivo del retiro<textarea name="motivo" minlength="5" maxlength="500" rows="3" required placeholder="Indique si corresponde a despido, renuncia o terminación de contrato y explique el motivo"></textarea></label><button class="boton boton--peligro">Registrar retiro</button></form></details>
+        </div>
+      </section>
+      <!-- ======== SALARIO ======== -->
 	<!--
 		Tarjeta aparte con su propio formulario: guardarla no debe enviar los
 		datos personales junto con el sueldo. El valor actual se muestra arriba
@@ -806,7 +818,7 @@
 							<h3>Salario vigente</h3>
 							<p th:if="${salarioActual != null}">
 								Actual:
-								<strong th:text="'$' + ${#numbers.formatDecimal(salarioActual.salarioBase, 1, 'COMMA', 0, 'POINT')}">$0</strong>
+								<strong th:text="'COP $ ' + ${#numbers.formatDecimal(salarioActual.salarioBase, 1, 'POINT', 0, 'COMMA')}">$0</strong>
 								desde <span th:text="${#temporals.format(salarioActual.vigenciaDesde, 'dd/MM/yyyy')}">fecha</span>.
 							</p>
 							<p th:unless="${salarioActual != null}">
@@ -959,17 +971,17 @@
 
 		<div class="tarjeta__cuerpo">
 
-			<form th:action="@{/colaboradores/{id}/novedades(id=${gestion.id})}" method="post">
+			<form class="form-novedad" th:action="@{/colaboradores/{id}/novedades(id=${gestion.id})}" method="post">
 				<div class="bloque-form">
 					<div class="bloque-form__cabecera">
 						<div class="bloque-form__icono"><i class="fas fa-calendar-minus"></i></div>
 						<div>
 							<h3>Registrar novedad</h3>
-							<p>La etiqueta es la del catálogo de la operación; el tipo define cómo se trata en la programación.</p>
+							<p>Seleccione la novedad e indique cuándo empieza y cuándo termina.</p>
 						</div>
 					</div>
 					<div class="bloque-form__cuerpo">
-						<div class="rejilla-4">
+						<div class="rejilla-4 novedad-rejilla">
 							<label class="campo">
 								<span class="campo__etiqueta">Tipo</span>
 								<select name="tipo" required>
@@ -994,12 +1006,12 @@
 								<span class="campo__etiqueta">Hasta</span>
 								<input type="datetime-local" name="hasta" required>
 							</label>
-							<label class="campo">
+							<label class="campo novedad-observacion">
 								<span class="campo__etiqueta">Observación</span>
-								<input type="text" name="observacion" maxlength="255" placeholder="Detalle opcional">
+								<textarea name="observacion" minlength="5" maxlength="255" rows="2" required placeholder="Explique el motivo de la novedad"></textarea>
 							</label>
-							<div class="campo">
-								<button type="submit" class="boton boton--primario boton--bloque">
+							<div class="campo novedad-acciones">
+								<button type="submit" class="boton boton--primario ">
 									<i class="fas fa-plus"></i> Registrar
 								</button>
 							</div>
@@ -1026,8 +1038,8 @@
 								  th:text="${registro.etiqueta != null ? registro.etiqueta : registro.observacion}">PERMISO</span>
 						</td>
 						<td data-label="Tipo" th:text="${registro.tipo}">PERMISO</td>
-						<td data-label="Desde" th:text="${#temporals.format(registro.desde, 'dd/MM/yyyy HH:mm')}">fecha</td>
-						<td data-label="Hasta" th:text="${#temporals.format(registro.hasta, 'dd/MM/yyyy HH:mm')}">fecha</td>
+						<td data-label="Desde" th:text="${#temporals.format(registro.desde, 'dd/MM/yyyy hh:mm a')}">fecha</td>
+						<td data-label="Hasta" th:text="${#temporals.format(registro.hasta, 'dd/MM/yyyy hh:mm a')}">fecha</td>
 						<td class="celda-accion" data-label="Acción">
 							<form th:action="@{/colaboradores/{id}/novedades/{registroId}/eliminar(id=${gestion.id}, registroId=${registro.id})}"
 								  method="post" class="form-linea">

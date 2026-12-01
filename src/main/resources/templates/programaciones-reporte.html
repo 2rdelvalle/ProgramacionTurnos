@@ -38,7 +38,7 @@
 			--fondo: #f4f7f9;
 		}
 
-		@page { size: A4 landscape; margin: 10mm; }
+		@page { size: A4 landscape; margin: 0; }
 		* { box-sizing: border-box; }
 		body {
 			margin: 0;
@@ -211,7 +211,10 @@
 			}
 			tr { break-inside: avoid; }
 		}
-	</style>
+	@media print { body { padding: 10mm; } }
+</style>
+<link rel="icon" type="image/png" th:href="@{/images/Icon180.png(v=20261123d)}">
+	<th:block th:replace="~{fragments/navegacion :: cabecera}"></th:block>
 </head>
 <body>
 
@@ -255,7 +258,7 @@
 				manda el horario ajustado, que es el que de verdad se trabaja.
 			-->
 			<td class="horario"
-				th:text="${#temporals.format(p.inicioEfectivo, 'dd/MM HH:mm')} + ' - ' + ${#temporals.format(p.finEfectivo, 'HH:mm')}">
+				th:text="${#temporals.format(p.inicioEfectivo, 'dd/MM hh:mm a')} + ' - ' + ${#temporals.format(p.finEfectivo, 'hh:mm a')}">
 				15/10 18:00 - 02:00
 			</td>
 			<!--
@@ -278,5 +281,6 @@
 	</div>
 </section>
 
+<span id="vista-lista" hidden></span>
 </body>
 </html>

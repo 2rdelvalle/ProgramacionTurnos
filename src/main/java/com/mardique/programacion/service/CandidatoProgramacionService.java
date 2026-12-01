@@ -53,6 +53,8 @@ public class CandidatoProgramacionService {
 	 * encima dejaría dos propuestas que se pisan y que alguien tendrá que descubrir a
 	 * mano.
 	 */
+	public static final String CHOQUE_DE_HORARIO = "Choque de horario";
+
 	private static final Collection<EstadoProgramacion> ESTADOS_EXCLUIDOS_DE_CHOQUE = EnumSet
 			.of(EstadoProgramacion.CANCELADA, EstadoProgramacion.RECHAZADA);
 
@@ -113,7 +115,7 @@ public class CandidatoProgramacionService {
 			throw new IllegalArgumentException("Indique la fecha para evaluar compatibilidad.");
 		}
 		boolean conTramo = inicio != null && fin != null && fin.isAfter(inicio);
-		List<Colaborador> personal = colaboradores.findByAreaIdAndActivoTrue(areaId);
+		List<Colaborador> personal = colaboradores.findByAreaIdAndActivoTrue(areaId).stream().filter(c -> c.disponibleEn(fecha)).toList();
 		var idsPersonal = personal.stream().map(Colaborador::getId).toList();
 		var evaluaciones = evaluarVarios(areaId, tipoOperacionId, fecha, idsPersonal);
 		AgendaDelDia agenda = conTramo ? agenda(idsPersonal, inicio, fin, fecha) : AgendaDelDia.SIN_TRAMO;
@@ -162,7 +164,7 @@ public class CandidatoProgramacionService {
 		if (fecha == null) {
 			throw new IllegalArgumentException("Indique la fecha para evaluar compatibilidad.");
 		}
-		List<Colaborador> personal = colaboradores.findByAreaIdAndActivoTrue(areaId);
+		List<Colaborador> personal = colaboradores.findByAreaIdAndActivoTrue(areaId).stream().filter(c -> c.disponibleEn(fecha)).toList();
 		List<Long> requeridasIds = tipoOperacionId == null ? List.of()
 				: requeridas.findByTipoOperacionId(tipoOperacionId).stream().map(r -> r.getHabilitacion().getId()).toList();
 		Map<Long, String> nombresRequeridos = tipoOperacionId == null ? Map.of()
@@ -232,7 +234,7 @@ public class CandidatoProgramacionService {
 			throw new IllegalArgumentException("Indique la fecha y hora del turno a asignar.");
 		}
 		LocalDate fecha = fechaTurno.toLocalDate();
-		List<Colaborador> personal = colaboradores.findByAreaIdAndActivoTrue(areaId);
+		List<Colaborador> personal = colaboradores.findByAreaIdAndActivoTrue(areaId).stream().filter(c -> c.disponibleEn(fecha)).toList();
 		var idsPersonal = personal.stream().map(Colaborador::getId).toList();
 		var evaluaciones = evaluarVarios(areaId, tipoOperacionId, fecha, idsPersonal);
 		BigDecimal descansoMinimo = descansoMinimo(fecha);
@@ -272,7 +274,7 @@ public class CandidatoProgramacionService {
 			if (ausencia != null && esCurso(ausencia)) {
 				avisos.add("AVISO: Tiene curso/capacitación programado" + etiquetaDe(ausencia));
 			} else if (ausencia != null) {
-				avisos.add("AVISO: Ausencia registrada: " + ausencia.getTipo().name());
+				avisos.add("AVISO: Ausencia registrada: " + descripcionAusencia(ausencia));
 			}
 			return new CandidatoSugeridoDto(persona, evaluacion.horasAcumuladas(), avisos,
 					evaluacion.cumpleAptitud() && avisos.isEmpty());
@@ -352,6 +354,11 @@ public class CandidatoProgramacionService {
 		return nombre.contains("curso") || nombre.contains("capacitaci");
 	}
 
+    public static String descripcionAusencia(ColaboradorNoDisponible registro) {
+        var formato=java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy hh:mm a",java.util.Locale.forLanguageTag("es-CO"));
+        return (registro.getNovedad()==null?registro.getTipo().name():registro.getNovedad().getNombre())
+            + " · Desde " + registro.getDesde().format(formato) + " hasta " + registro.getHasta().format(formato);
+    }
 	/** Etiqueta de la novedad entre paréntesis, o vacía si el registro no tiene. */
 	private static String etiquetaDe(ColaboradorNoDisponible registro) {
 		return registro.getNovedad() == null ? "" : " (" + registro.getNovedad().getNombre() + ")";
@@ -435,14 +442,14 @@ public class CandidatoProgramacionService {
 			}
 			List<String> bloqueos = new java.util.ArrayList<>();
 			if (Boolean.TRUE.equals(chocan.get(colaboradorId))) {
-				bloqueos.add("Choque de horario");
+				bloqueos.add(CHOQUE_DE_HORARIO);
 			}
 			List<String> avisos = new java.util.ArrayList<>();
 			ColaboradorNoDisponible ausencia = ausencias.get(colaboradorId);
 			if (ausencia != null && esCurso(ausencia)) {
 				avisos.add("Curso o capacitación programado" + etiquetaDe(ausencia));
 			} else if (ausencia != null) {
-				bloqueos.add("Ausencia registrada: " + ausencia.getTipo().name());
+				bloqueos.add("Ausencia registrada: " + descripcionAusencia(ausencia));
 			}
 			BigDecimal cumplidos = descansoCumplido(colaboradorId);
 			if (cumplidos != null && cumplidos.compareTo(descansoMinimo) < 0) {

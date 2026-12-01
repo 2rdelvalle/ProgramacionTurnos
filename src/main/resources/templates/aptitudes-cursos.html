@@ -132,11 +132,11 @@
 		}
 		.op-cat .tarjeta__cuerpo { padding: 1.5rem; }
 
-		/* Acento cálido: alta / nueva maquinaria (cabecera #fdf8f0) */
-		.op-cat .tarjeta--alta { border-color: #f1d8b2; }
+		/* Acento cálido: alta / nueva maquinaria (cabecera #f3f6fa) */
+		.op-cat .tarjeta--alta { border-color: #dce5ef; }
 		.op-cat .tarjeta--alta .tarjeta__cabecera {
-			background: #fdf8f0;
-			border-bottom-color: #f1d8b2;
+			background: #f3f6fa;
+			border-bottom-color: #dce5ef;
 		}
 		/* Acento azul: listado (cabecera por defecto) */
 		.op-cat .tarjeta--config { border-color: var(--a-borde); }
@@ -172,7 +172,7 @@
 		.op-cat .etiqueta--info { background: #e6effa; color: #24406a; }
 		.op-cat .etiqueta--gris { background: #eceff3; color: var(--a-tenue); }
 		.op-cat .etiqueta--ok { background: #dff3e6; color: #1f6b43; }
-		.op-cat .etiqueta--alerta { background: #fdf0d9; color: #9a5a0a; }
+		.op-cat .etiqueta--alerta { background: #e8eef5; color: #9a5a0a; }
 		.op-cat .etiqueta--error { background: #fdecec; color: #b42318; }
 		.op-cat .tarjeta__cabecera > .etiqueta { align-self: center; }
 
@@ -510,15 +510,15 @@
 						<div class="rejilla-campos">
 							<label class="campo">
 								<span class="campo__etiqueta">Código</span>
-								<input type="text" name="codigo" placeholder="VOLQUETA" required>
+								<input maxlength="30" type="text" name="codigo" placeholder="VOLQUETA" required>
 							</label>
 							<label class="campo">
 								<span class="campo__etiqueta">Nombre</span>
-								<input type="text" name="nombre" placeholder="Manejo de volqueta" required>
+								<input maxlength="80" type="text" name="nombre" placeholder="Manejo de volqueta" required>
 							</label>
 							<label class="campo campo--ancho">
 								<span class="campo__etiqueta">Descripción</span>
-								<input type="text" name="descripcion" placeholder="Curso o autorización requerida">
+								<input maxlength="160" type="text" name="descripcion" placeholder="Curso o autorización requerida">
 								<span class="campo__ayuda">Explique brevemente qué habilita esta aptitud.</span>
 							</label>
 						</div>

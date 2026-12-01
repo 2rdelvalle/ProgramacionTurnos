@@ -41,8 +41,17 @@ import com.mardique.programacion.service.dto.ProgramacionFilaDto;
  */
 @Controller
 public class HorasExtraController {
+ @org.springframework.beans.factory.annotation.Autowired private com.mardique.programacion.service.CierreTurnosService cierreTurnos;
+ @PreAuthorize("hasRole('TALENTO_HUMANO')")
+ @PostMapping("/horas-extra/cerrar-todos")
+ public String cerrarTodos(@RequestParam(required=false) String q,@RequestParam(required=false) LocalDate dia,RedirectAttributes r){
+ try{r.addFlashAttribute("mensaje","Turnos cerrados: "+cierreTurnos.cerrarTodos(q,dia)+".");}
+ catch(IllegalArgumentException|IllegalStateException e){r.addFlashAttribute("error",e.getMessage());}
+ return "redirect:"+destinoDeRetorno(null,dia);
+ }
 
-	private static final String EXPRESION_REGISTRO = "hasAnyRole('COORD_OPERACIONES','COORD_AREA','TALENTO_HUMANO','NOMINA')";
+
+	private static final String EXPRESION_REGISTRO = "hasRole('TALENTO_HUMANO') or (!hasRole('ADMIN') and hasAnyRole('COORD_OPERACIONES','COORD_AREA','NOMINA'))";
 
 	private final ConsultaService consulta;
 
@@ -66,22 +75,23 @@ public class HorasExtraController {
 	public String ejecucion(@RequestParam(required = false) EstadoProgramacion estado,
 			@RequestParam(required = false) String q, @RequestParam(required = false) LocalDate dia,
 			@RequestParam(defaultValue = "0") int pagina, Model modelo) {
-		EstadoProgramacion estadoElegido = pendiente(estado);
-		var filas = consulta.programaciones(estadoElegido, q, dia, pagina);
+		EstadoProgramacion estadoElegido = EstadoProgramacion.EJECUTADA;
+		var filas = consulta.paraConfirmar(q, dia, pagina);
 		List<ProgramacionFilaDto> programaciones = filas.getContent();
 		Map<Long, HoraExtraEjecutada> confirmadas = horas.porProgramacion(
 				programaciones.stream().map(ProgramacionFilaDto::id).toList());
 
+		modelo.addAttribute("ahora",java.time.LocalDateTime.now(java.time.ZoneId.of("America/Bogota")));
 		modelo.addAttribute("programaciones", programaciones);
 		modelo.addAttribute("horas", confirmadas);
 		modelo.addAttribute("estadoSeleccionado", estadoElegido);
 		modelo.addAttribute("estadosConfirmacion",
-				List.of(EstadoProgramacion.NOTIFICADA, EstadoProgramacion.EJECUTADA));
+				List.of(EstadoProgramacion.EJECUTADA));
 		modelo.addAttribute("tiposHora", TipoHoraExtra.values());
 		modelo.addAttribute("tipoPorDefecto", tipoPorDefecto(programaciones, confirmadas));
 		modelo.addAttribute("busqueda", q);
 		modelo.addAttribute("dia", dia);
-		modelo.addAttribute("avisoVacio", avisoVacio(estadoElegido, q, dia, programaciones.isEmpty()));
+		modelo.addAttribute("avisoVacio", "No hay turnos ejecutados pendientes de cierre con estos filtros.");
 		modelo.addAttribute("totalElementos", filas.getTotalElements());
 		modelo.addAttribute("pagina", filas.getNumber());
 		modelo.addAttribute("totalPaginas", Math.max(filas.getTotalPages(), 1));
@@ -154,8 +164,8 @@ public class HorasExtraController {
 			Map<Long, HoraExtraEjecutada> confirmadas) {
 		Map<Long, TipoHoraExtra> porProgramacion = new HashMap<>();
 		for (ProgramacionFilaDto p : programaciones) {
-			if (p.tipo() == TipoProgramacion.INGRESO && !confirmadas.containsKey(p.id())) {
-				porProgramacion.put(p.id(), TipoHoraExtra.turnoDe(p.inicioEfectivo()));
+			if (!confirmadas.containsKey(p.id())) {
+				porProgramacion.put(p.id(), TipoHoraExtra.deProgramacion(p.tipo(), p.inicioEfectivo()));
 			}
 		}
 		return porProgramacion;

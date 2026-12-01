@@ -72,6 +72,8 @@ import com.mardique.programacion.web.FormularioProgramacion;
 public class ProgramacionService {
 
 	private final ProgramacionExtendidoRepository programaciones;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.mardique.programacion.repository.ColaboradorNoDisponibleRepository ausenciasBloque;
 
 	private final ColaboradorRepository colaboradores;
 
@@ -145,6 +147,10 @@ public class ProgramacionService {
 	 */
 	@Transactional
 	public ProgramacionExtendido crear(PropuestaNueva propuesta) {
+		alcance.verificar(propuesta.areaId());
+		if (propuesta.colaboradorId() != null) {
+			colaboradores.bloquearPorId(propuesta.colaboradorId());
+		}
 		return crear(propuesta, null);
 	}
 
@@ -169,6 +175,10 @@ public class ProgramacionService {
 
 		Colaborador colaborador = colaboradores.findById(propuesta.colaboradorId())
 				.orElseThrow(() -> new NoSuchElementException("El colaborador indicado no existe."));
+		if (!colaborador.disponibleEn(propuesta.fecha())
+				|| !colaborador.disponibleEn(propuesta.fin().minusNanos(1).toLocalDate())) {
+			throw new PropuestaIncompletaException(Map.of("colaboradorId", colaborador.getFechaRetiro()!=null ? "El colaborador está RETIRADO desde " + colaborador.getFechaRetiro() + ". No se puede programar." : "El colaborador está inactivo o su vigencia no cubre el turno. Renueve su vigencia antes de programarlo."));
+		}
 
 		// El área se toma de la del colaborador, no de un parámetro libre: si un
 		// coordinador pudiera programar personal de otra área, solo tendría que
@@ -206,13 +216,22 @@ public class ProgramacionService {
 
 		ProgramacionExtendido guardada = programaciones.save(programacion);
 
-		auditoria.registrar(RegistroAuditoria.de(AccionAuditada.CREAR, EntidadAuditada.PROGRAMACION_EXTENDIDO)
-				.entidadId(guardada.getId())
-				.nuevo(valores(guardada))
-				.motivo("Propuesta creada por el coordinador"));
 
 		return guardada;
 	}
+
+	@Transactional
+    public List<ProgramacionExtendido> crearYEnviarLote(List<FormularioProgramacion> fichas) {
+        var creadas = crearLote(fichas);
+        var bloques = new java.util.LinkedHashMap<String,String>();
+        for (var p : creadas) {
+            String clave = p.getArea().getId()+":"+p.getTipo()+":"+p.getInicioProgramado().toLocalDate();
+            p.setBloqueId(bloques.computeIfAbsent(clave,k -> java.util.UUID.randomUUID().toString()));
+            enviar(p.getId());
+        }
+        programaciones.flush();
+        return creadas;
+    }
 
 	/**
 	 * Qué le falta a la propuesta para poder existir, en lo que tiene que ver con la
@@ -291,6 +310,9 @@ public class ProgramacionService {
 	 */
 	@Transactional
 	public List<ProgramacionExtendido> crearLote(List<FormularioProgramacion> extendidos) {
+		if (extendidos != null && extendidos.size() > 100) {
+			throw new LoteIncompletoException(Map.of(0, Map.of("colaboradorId", "El máximo por envío es de 100 propuestas.")));
+		}
 		if (extendidos == null || extendidos.isEmpty()) {
 			throw new LoteIncompletoException(
 					Map.of(0, Map.of("colaboradorId", "Agregue al menos una propuesta.")));
@@ -322,7 +344,14 @@ public class ProgramacionService {
 			throw new LoteIncompletoException(problemas);
 		}
 
-// 4. Evaluación de requisitos, agrupada. Las fichas del mismo área, operación y
+		// Serializar los bloques que compartan personal antes de consultar la disponibilidad.
+		var personas = extendidos.stream().map(FormularioProgramacion::getColaboradorId)
+				.filter(java.util.Objects::nonNull).distinct().toList();
+		if (!personas.isEmpty()) {
+			colaboradores.bloquearParaProgramar(personas);
+		}
+
+        // 4. Evaluación de requisitos, agrupada. Las fichas del mismo área, operación y
 		// fecha se resuelven juntas, porque el cálculo necesita el acumulado de todo
 		// el área: cien fichas de un lote no son cien cálculos.
 		Map<ClaveEvaluacion, Map<Long, EvaluacionCandidato>> evaluaciones = evaluarLote(extendidos);
@@ -559,19 +588,30 @@ public class ProgramacionService {
 	@Transactional(readOnly = true)
 	public FichasPreparadas fichasSeleccionadas(List<Long> colaboradorIds, LocalDate desde, LocalDate hasta,
 												LocalTime horaInicio, LocalTime horaFin, String motivo) {
+		if (colaboradorIds == null || colaboradorIds.isEmpty() || colaboradorIds.stream().anyMatch(java.util.Objects::isNull))
+			throw new IllegalArgumentException("Seleccione al menos una persona válida.");
+		if (desde == null || hasta == null || hasta.isBefore(desde) || horaInicio == null || horaFin == null || horaInicio.equals(horaFin))
+			throw new IllegalArgumentException("Revise el rango de fechas y las horas; inicio y fin deben ser diferentes.");
 		Set<Long> pedidos = new LinkedHashSet<>(colaboradorIds);
+		long diasSolicitados = ChronoUnit.DAYS.between(desde, hasta) + 1;
+		if (diasSolicitados > FichasPreparadas.LIMITE || pedidos.size() * diasSolicitados > FichasPreparadas.LIMITE)
+			throw new IllegalArgumentException("El bloque supera 100 fichas (personas × días). Reduzca la selección o el rango; no se preparó un lote parcial.");
+		var seleccionadas=colaboradores.findAllById(pedidos);
+		if(seleccionadas.size()!=pedidos.size()) throw new IllegalArgumentException("Una persona seleccionada ya no existe. Actualice la selección.");
 		List<FormularioProgramacion> fichas = new ArrayList<>();
 		int personas = 0;
-		for (Colaborador persona : colaboradores.findAllById(pedidos)) {
+		for (Colaborador persona : seleccionadas) {
 			if (persona.getArea() == null) {
 				continue;
 			}
 			alcance.verificar(persona.getArea().getId());
 			if (!persona.isActivo()) {
-				continue;
+				throw new IllegalArgumentException("Una persona seleccionada está inactiva. Actualice la selección.");
 			}
 			personas++;
 			for (LocalDate fecha = desde; !fecha.isAfter(hasta); fecha = fecha.plusDays(1)) {
+				if (!persona.disponibleEn(fecha))
+					throw new IllegalArgumentException("La vigencia de " + persona.getNombreCompleto() + " no cubre todas las fechas seleccionadas.");
 				if (fichas.size() >= FichasPreparadas.LIMITE) {
 					break;
 				}
@@ -618,6 +658,13 @@ public class ProgramacionService {
 	 */
 	@Transactional
 	public ProgramacionExtendido extender(Long programacionId, LocalTime hasta) {
+		return crear(PropuestaNueva.de(prepararExtension(programacionId,hasta)));
+	}
+
+	/** Preparar y cancelar una ficha no persiste ninguna programación. */
+	@Transactional(readOnly=true)
+	public FormularioProgramacion prepararExtension(Long programacionId, LocalTime hasta) {
+		if(hasta==null) throw new IllegalArgumentException("Indique la hora de fin de la extensión.");
 		ProgramacionExtendido original = programaciones.findConRelacionesById(programacionId)
 				.orElseThrow(() -> new NoSuchElementException("La programación no existe."));
 		alcance.verificar(original.getArea().getId());
@@ -641,11 +688,14 @@ public class ProgramacionService {
 
 		String motivo = "Extensión automática del turno del " + original.getInicioEfectivo().toLocalDate()
 				+ (original.getMotivo() == null || original.getMotivo().isBlank() ? "" : ": " + original.getMotivo());
-		PropuestaNueva propuesta = new PropuestaNueva(original.getColaborador().getId(), original.getArea().getId(),
-				original.getTipo(),
-				original.getTipoOperacion() != null ? original.getTipoOperacion().getId() : null,
-				inicio, fin, motivo.length() > 500 ? motivo.substring(0, 497) + "..." : motivo, false, null, null);
-		return crear(propuesta);
+		FormularioProgramacion ficha=new FormularioProgramacion();
+		ficha.setColaboradorId(original.getColaborador().getId());ficha.setAreaId(original.getArea().getId());
+		ficha.setTipo(TipoProgramacion.EXTENDIDO);
+		ficha.setTipoOperacionId(original.getTipoOperacion()==null?null:original.getTipoOperacion().getId());
+		ficha.setFecha(inicio.toLocalDate());ficha.setFechaFin(fin.toLocalDate());
+		ficha.setHoraInicio(inicio.toLocalTime());ficha.setHoraFin(fin.toLocalTime());
+		ficha.setMotivo(motivo.length()>500?motivo.substring(0,497)+"...":motivo);
+		return ficha;
 	}
 
 	/**
@@ -680,6 +730,43 @@ public class ProgramacionService {
 	// Decisión de Talento Humano
 	// ------------------------------------------------------------------
 
+    /** Una decisión es atómica: un fallo revierte el bloque completo. */
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('TALENTO_HUMANO')")
+    @Transactional
+    public int decidirBloque(String bloque, String accion, LocalDateTime inicio, LocalDateTime fin, String motivo) {
+        var filas = programaciones.bloquearBloque(bloque);
+        if (filas.isEmpty()) throw new IllegalArgumentException("El bloque no existe.");
+        if (!java.util.Set.of("aprobar","ajustar","eliminar").contains(accion)) throw new IllegalArgumentException("Acción no válida.");
+        if (!accion.equals("aprobar") && (motivo == null || motivo.trim().length()<5 || motivo.length()>500))
+            throw new IllegalArgumentException("Indique un motivo de 5 a 500 caracteres.");
+        for(var p:filas) {
+            cargarParaDecision(p.getId());
+            if(!accion.equals("eliminar") && !p.getColaborador().disponibleEn((inicio==null?p.getInicioEfectivo():inicio).toLocalDate()))
+                throw new IllegalArgumentException("Hay un colaborador inactivo, retirado o fuera de vigencia en el bloque.");
+        }
+        if(accion.equals("ajustar")) {
+            if(inicio==null || fin==null || !fin.isAfter(inicio) || java.time.Duration.between(inicio,fin).compareTo(java.time.Duration.ofHours(24))>0)
+                throw new IllegalArgumentException("Indique un horario válido de hasta 24 horas.");
+        }
+        if(accion.equals("ajustar")) {
+            var personas=filas.stream().map(p -> p.getColaborador().getId()).toList();
+            colaboradores.bloquearParaProgramar(personas);
+            if(personas.stream().distinct().count()!=personas.size()) throw new IllegalArgumentException("El bloque repite un colaborador. No se puede asignar el mismo horario dos veces.");
+            if(!ausenciasBloque.findSolapadosDe(personas,inicio,fin).isEmpty()) throw new IllegalArgumentException("El horario coincide con una ausencia registrada.");
+            var choques=programaciones.findChoqueDeHorarioEfectivo(personas,inicio,fin,java.util.List.of(EstadoProgramacion.CANCELADA,EstadoProgramacion.RECHAZADA));
+            if(choques.stream().anyMatch(p -> !bloque.equals(p.getBloqueId()))) throw new IllegalArgumentException("El horario coincide con otra programación.");
+        }
+        for(var p:filas) {
+            switch(accion) {
+                case "aprobar" -> aprobar(p.getId(),motivo);
+                case "ajustar" -> ajustar(p.getId(),inicio,fin,motivo,motivo);
+                case "eliminar" -> rechazar(p.getId(),motivo);
+            }
+        }
+        programaciones.flush();
+        return filas.size();
+    }
+
 	/**
 	 * Aprueba la propuesta tal como la propuso el coordinador.
 	 *
@@ -689,6 +776,7 @@ public class ProgramacionService {
 	public ProgramacionExtendido aprobar(Long programacionId, String comentario) {
 		ProgramacionExtendido programacion = cargarParaDecision(programacionId);
 		transiciones.exigir(programacion.getEstado(), EstadoProgramacion.APROBADA);
+        if(!programacion.getColaborador().disponibleEn(programacion.getInicioEfectivo().toLocalDate()))throw new IllegalArgumentException("El colaborador está inactivo, retirado o fuera de vigencia; no se puede aprobar.");
 
 		EstadoProgramacion anterior = programacion.getEstado();
 		programacion.setEstado(EstadoProgramacion.APROBADA);
@@ -725,6 +813,15 @@ public class ProgramacionService {
 
 		ProgramacionExtendido programacion = cargarParaDecision(programacionId);
 		transiciones.exigir(programacion.getEstado(), EstadoProgramacion.AJUSTADA);
+        if (inicio == null || fin == null || !fin.isAfter(inicio) || java.time.Duration.between(inicio, fin).compareTo(java.time.Duration.ofHours(24)) > 0) {
+            throw new IllegalStateException("Indique un horario válido de hasta 24 horas.");
+        }
+        Long persona = programacion.getColaborador().getId();
+        colaboradores.bloquearPorId(persona);
+        if (programaciones.findChoqueDeHorarioEfectivo(List.of(persona), inicio, fin, ESTADOS_EXCLUIDOS_DE_CHOQUE)
+                .stream().anyMatch(otra -> !otra.getId().equals(programacionId))) {
+            throw new IllegalStateException("El horario coincide con otra programación.");
+        }
 
 		EstadoProgramacion anterior = programacion.getEstado();
 		Map<String, Object> antes = valores(programacion);
@@ -738,19 +835,22 @@ public class ProgramacionService {
 		programacion.setComentarioTh(comentario);
 		programaciones.save(programacion);
 
-		auditoria.registrar(RegistroAuditoria.de(AccionAuditada.AJUSTAR, EntidadAuditada.PROGRAMACION_EXTENDIDO)
+		auditoria.registrarEnTransaccionActual(RegistroAuditoria.de(AccionAuditada.AJUSTAR, EntidadAuditada.PROGRAMACION_EXTENDIDO)
 				.entidadId(programacion.getId())
 				.anterior(antes)
 				.nuevo(valores(programacion))
 				.motivo(motivo));
 
-		return programacion;
+		eventos.publishEvent(new com.mardique.programacion.event.TurnoAjustadoEvent(programacion));
+        return programacion;
 	}
 
 	/** Pasa una aprobacion a notificada y deja el SMS en cola, sin enviarlo dentro de la decision. */
 	@Transactional
 	public ProgramacionExtendido notificar(Long programacionId) {
-		ProgramacionExtendido programacion = cargarConAlcance(programacionId);
+		ProgramacionExtendido programacion = programaciones.bloquearConfirmacion(programacionId)
+                .orElseThrow(() -> new NoSuchElementException("La programación indicada no existe."));
+        alcance.verificar(programacion.getArea().getId());
 		if (!EnumSet.of(EstadoProgramacion.APROBADA, EstadoProgramacion.AJUSTADA)
 				.contains(programacion.getEstado())) {
 			throw new TransicionNoValidaException(programacion.getEstado(), EstadoProgramacion.NOTIFICADA,
@@ -778,7 +878,7 @@ public class ProgramacionService {
 	@Transactional
 	public ProgramacionExtendido ejecutar(Long programacionId) {
 		ProgramacionExtendido programacion = cargarConAlcance(programacionId);
-		transiciones.exigir(programacion.getEstado(), EstadoProgramacion.EJECUTADA);
+		if(programacion.getEstado()!=EstadoProgramacion.APROBADA && programacion.getEstado()!=EstadoProgramacion.AJUSTADA) transiciones.exigir(programacion.getEstado(), EstadoProgramacion.EJECUTADA);
 		EstadoProgramacion anterior = programacion.getEstado();
 		programacion.setEstado(EstadoProgramacion.EJECUTADA);
 		programaciones.save(programacion);
@@ -798,6 +898,8 @@ public class ProgramacionService {
 	@Transactional
 	public ProgramacionExtendido cerrar(Long programacionId) {
 		ProgramacionExtendido programacion = cargarConAlcance(programacionId);
+        if(programacion.getFinEfectivo().isAfter(java.time.LocalDateTime.now(java.time.ZoneId.of("America/Bogota"))))
+            throw new IllegalStateException("El turno aún no termina. Puede cerrarlo después de su hora de salida.");
 		transiciones.exigir(programacion.getEstado(), EstadoProgramacion.CERRADA);
 		if (!horasEjecutadas.existsByProgramacionId(programacion.getId())) {
 			throw new IllegalStateException("Confirme las horas ejecutadas antes de cerrar la programación.");
@@ -1044,7 +1146,8 @@ public class ProgramacionService {
 			return null;
 		}
 		return tiposOperacion.findById(tipoOperacionId)
-				.orElseThrow(() -> new NoSuchElementException("El tipo de operación no existe."));
+				.filter(TipoOperacion::isActivo)
+				.orElseThrow(() -> new NoSuchElementException("El tipo de operación no existe o está inactivo."));
 	}
 
 	private static BigDecimal horasEntre(LocalDateTime inicio, LocalDateTime fin) {
@@ -1070,7 +1173,7 @@ public class ProgramacionService {
 		Map<String, Object> valores = new HashMap<>(valores(programacion));
 		valores.put("estado", nuevo.name());
 
-		auditoria.registrar(RegistroAuditoria.de(accion, EntidadAuditada.PROGRAMACION_EXTENDIDO)
+		auditoria.registrarEnTransaccionActual(RegistroAuditoria.de(accion, EntidadAuditada.PROGRAMACION_EXTENDIDO)
 				.entidadId(programacion.getId())
 				.anterior(Map.of("estado", anterior.name()))
 				.nuevo(valores)

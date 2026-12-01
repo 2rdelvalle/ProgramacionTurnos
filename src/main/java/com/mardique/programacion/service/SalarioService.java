@@ -78,7 +78,7 @@ public class SalarioService {
 			throw new IllegalArgumentException("Indique la fecha de vigencia del salario.");
 		}
 
-		Colaborador colaborador = colaboradores.findById(colaboradorId)
+		Colaborador colaborador = colaboradores.bloquearPorId(colaboradorId)
 				.orElseThrow(() -> new IllegalArgumentException("El colaborador no existe."));
 		alcance.verificar(colaborador.getArea().getId());
 
@@ -87,6 +87,18 @@ public class SalarioService {
 			vigente.setSalarioBase(salarioBase);
 			salarios.save(vigente);
 		} else {
+			// Una inserción histórica termina donde terminaba el tramo dividido,
+			// o antes de la siguiente vigencia si se inserta en un hueco.
+			LocalDate vigenciaHasta = vigente != null ? vigente.getVigenciaHasta() : null;
+			Optional<ColaboradorSalario> siguiente = salarios
+					.findFirstByColaboradorIdAndVigenciaDesdeGreaterThanOrderByVigenciaDesdeAsc(
+							colaboradorId, vigenciaDesde);
+			if (siguiente.isPresent()) {
+				LocalDate limite = siguiente.get().getVigenciaDesde().minusDays(1);
+				if (vigenciaHasta == null || limite.isBefore(vigenciaHasta)) {
+					vigenciaHasta = limite;
+				}
+			}
 			if (vigente != null) {
 				vigente.setVigenciaHasta(vigenciaDesde.minusDays(1));
 				salarios.save(vigente);
@@ -95,6 +107,7 @@ public class SalarioService {
 			nuevo.setColaborador(colaborador);
 			nuevo.setSalarioBase(salarioBase);
 			nuevo.setVigenciaDesde(vigenciaDesde);
+			nuevo.setVigenciaHasta(vigenciaHasta);
 			salarios.save(nuevo);
 		}
 
@@ -162,7 +175,7 @@ public class SalarioService {
 		}
 		Map<Long, BigDecimal> resultado = new LinkedHashMap<>();
 		for (Object[] fila : salarios.findVigentesDe(colaboradorIds, fecha)) {
-			resultado.put((Long) fila[0], (BigDecimal) fila[1]);
+			resultado.putIfAbsent((Long) fila[0], (BigDecimal) fila[1]);
 		}
 		auditoria.registrar(RegistroAuditoria
 				.de(AccionAuditada.CONSULTAR_DATO_SENSIBLE, EntidadAuditada.COLABORADOR_SALARIO)

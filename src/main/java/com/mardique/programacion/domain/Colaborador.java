@@ -74,8 +74,29 @@ public class Colaborador extends EntidadConFechaCreacion {
 	@Column(name = "activo", nullable = false)
 	private boolean activo = true;
 
+	@Column(name = "vigente_hasta")
+	private LocalDate vigenteHasta;
+
+	@Column(name = "comentario", length = 500)
+	private String comentario;
+
+	@Column(name="fecha_retiro")
+    private LocalDate fechaRetiro;
+    @Column(name="motivo_retiro",length=500)
+    private String motivoRetiro;
+
+	public boolean disponibleEn(LocalDate fecha) {
+		return activo && fechaRetiro == null && (vigenteHasta == null || !fecha.isAfter(vigenteHasta));
+	}
+
 	/** Nombre completo para mostrar en listados. */
 	public String getNombreCompleto() {
 		return nombres + " " + apellidos;
 	}
+    public String getPuntoResidencia() {
+        String lugar=lugarResidencia==null?"":lugarResidencia.trim();
+        String ubicacion=ubicacionResidencia==null?"":ubicacionResidencia.trim();
+        if(lugar.isEmpty()) return ubicacion.isEmpty()?"Residencia sin registrar":ubicacion;
+        return ubicacion.isEmpty()?lugar:lugar+" - "+ubicacion;
+    }
 }
