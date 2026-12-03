@@ -49,7 +49,7 @@ public class CandidatoProgramacionService {
 	 * Estados que no ocupan agenda. No se puede chocar con una propuesta cancelada o
 	 * rechazada, porque no va a ocurrir.
 	 *
-	 * <p>El borrador sí cuenta: ocupa el horario desde que se propuso, y programar
+	 * <p>El borrador sí cuenta: ocupa el horario desde que se propuso, y programargit
 	 * encima dejaría dos propuestas que se pisan y que alguien tendrá que descubrir a
 	 * mano.
 	 */
