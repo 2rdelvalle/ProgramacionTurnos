@@ -35,38 +35,38 @@ import com.mardique.programacion.repository.ViajePasajeroRepository;
 /**
  * El texto del aviso de asignación y el enlace de WhatsApp: lo que la persona
  * recibe tiene que decir qué se le confió y en qué vehículo se sube, sin
- * pasarse del tope del SMS y sin datos sensibles.
+ * exponer datos sensibles.
  */
 class NotificacionSmsServiceTest {
 
 	@Test
-	@DisplayName("El mensaje lleva horario, motivo, vehículo, conductor, destino y la llamada a la acción")
+	@DisplayName("El mensaje lleva horario, motivo, vehículo, conductor y ruta")
 	void elMensajeDeAsignacionLlevaTodoElDetalle() {
 		ProgramacionExtendido turno = turno("Cierre de basculas nocturnas", EstadoProgramacion.NOTIFICADA);
-		when(pasajeros.findByProgramacionId(any())).thenReturn(Optional.of(conVehiculo()));
+		turno.setFinProgramado(turno.getInicioEfectivo().plusHours(1));
+		var pasajero = conVehiculo();
+		pasajero.getColaborador().setUbicacionResidencia("Residencial");
+		when(pasajeros.findByProgramacionId(any())).thenReturn(Optional.of(pasajero));
 
 		String mensaje = servicio().mensajeAsignacion(turno);
 
-		assertThat(mensaje).contains("Mardique: se te asigno extendido")
-				.contains("Motivo: Cierre de basculas nocturnas")
-				.contains("Vehiculo KDX915").contains("conductor Luis Perez").contains("recogida o destino Barrio Residencial").doesNotContain("destino Terminal")
-				.endsWith("Confirma asistencia.")
-				.as("dos segmentos de 160 como máximo")
-				.hasSizeLessThanOrEqualTo(320);
+		assertThat(mensaje).startsWith("*SOCIEDAD PORTUARIA MARDIQUE*\nTalento Humano | _Turno confirmado_")
+				.contains("• *Turno:* Extendido", "• *Horario:* 01/10 de 06:00 PM a 07:00 PM",
+						"*Motivo:* Cierre de basculas nocturnas", "*Transporte asignado*\n• *Vehículo:* KDX915\n• *Conductor:* Luis Perez")
+				.endsWith("• *Ruta:* Barrio Residencial");
 	}
 
 	@Test
-	@DisplayName("Un motivo larguísimo se recorta, pero el horario y la llamada a la acción no")
-	void elMotivoLargoSeRecortaSinPerderLoEsencial() {
+	@DisplayName("El motivo largo se conserva completo y el horario nocturno muestra ambas fechas")
+	void elMotivoLargoSeConservaCompleto() {
 		String motivoLargo = "Extender el cierre de turnos por mantenimiento mayor de las balsas ".repeat(8);
 		ProgramacionExtendido turno = turno(motivoLargo, EstadoProgramacion.NOTIFICADA);
 		when(pasajeros.findByProgramacionId(any())).thenReturn(Optional.empty());
 
 		String mensaje = servicio().mensajeAsignacion(turno);
 
-		assertThat(mensaje).hasSizeLessThanOrEqualTo(320)
-				.contains("01/10 06:00 PM", "02/10 02:00 AM")
-				.endsWith("Confirma asistencia.");
+		assertThat(mensaje).contains("01/10 06:00 PM a 02/10 02:00 AM", motivoLargo)
+				.doesNotContain("Transporte asignado");
 	}
 
 	@Test

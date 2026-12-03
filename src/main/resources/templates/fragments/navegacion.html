@@ -4,17 +4,16 @@
 <th:block th:fragment="cabecera">
     <meta name="color-scheme" content="only light">
     <meta name="theme-color" content="#f4f7fa">
-    <link rel="expect" href="#vista-lista" blocking="render">
     <style>
         :root { color-scheme: only light; --fondo-navegacion: #f4f7fa; --duracion-navegacion: 160ms; }
         html:root { background-color: var(--fondo-navegacion); }
         .lyt-velo:not(.show), .mdq-overlay:not(.open) { display: none; }
 
-        @view-transition { navigation: auto; }
-        ::view-transition-group(root), ::view-transition-new(root) { animation: none; }
-        ::view-transition-old(root) { display: none; }
-        ::view-transition-new(root) { mix-blend-mode: normal; }
-
+        @media screen and (max-width: 900px) {
+            html, body { max-inline-size: 100%; overflow-x: clip; }
+            .toolbar, .toolbar .acciones { flex-wrap: wrap; }
+            .toolbar > *, .reporte { min-inline-size: 0; }
+        }
         @keyframes entradaContenido {
             from { top: 3px; }
             to { top: 0; }
@@ -25,9 +24,7 @@
                 animation: entradaContenido var(--duracion-navegacion) ease-out;
             }
         }
-        @media (prefers-reduced-motion: reduce) {
-            ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
-        }
+
     </style>
 </th:block>
 </head>

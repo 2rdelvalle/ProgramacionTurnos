@@ -88,16 +88,28 @@ public class AlimentacionController {
 	/**
 	 * Guarda meriendas <strong>y</strong> cenas del día de un solo paso.
 	 *
-	 * <p>La clasificación la hace el servidor según las horas: marcar casilla
-	 * por casilla no cambiaba el resultado, así que el paso mecánico se
-	 * elimina. Al terminar abre el historial con las dos listas listas para
-	 * imprimir; si no hay ninguna candidata pendiente, vuelve al día con el
-	 * aviso.
+	 * La selección individual conserva las marcas de la otra lista al regresar al día.
 	 */
 	@PostMapping("/alimentacion/listas/ambas")
-	public String guardarAmbas(@RequestParam LocalDate dia, RedirectAttributes redireccion) {
+	public String guardarAmbas(@RequestParam LocalDate dia, @RequestParam(required = false) TipoAlimentacion tipo,
+			@RequestParam(defaultValue = "") List<Long> meriendaIds, @RequestParam(defaultValue = "") List<Long> cenaIds,
+			RedirectAttributes redireccion) {
+		String regreso = "redirect:/alimentacion?dia=" + dia;
 		try {
-			var resultado = alimentacion.guardarAmbas(dia);
+			if (tipo != null) {
+				var seleccion = tipo == TipoAlimentacion.MERIENDA ? meriendaIds : cenaIds;
+				if (seleccion.isEmpty()) throw new IllegalArgumentException("Marque al menos una persona de la lista.");
+				var resultado = alimentacion.crearLista(dia, tipo, seleccion);
+				if (resultado.guardadas() == 0) throw new IllegalArgumentException(resumir(resultado.motivos()));
+				redireccion.addFlashAttribute("mensaje", "Lista de " + (tipo == TipoAlimentacion.MERIENDA ? "meriendas" : "cenas")
+						+ " guardada. Personas agregadas: " + resultado.guardadas() + ".");
+				if (!resultado.motivos().isEmpty()) redireccion.addFlashAttribute("error", resumir(resultado.motivos()));
+				if (tipo == TipoAlimentacion.MERIENDA) redireccion.addFlashAttribute("cenaPendientes", cenaIds);
+				else redireccion.addFlashAttribute("meriendaPendientes", meriendaIds);
+				return regreso;
+			}
+			var resultado = meriendaIds.isEmpty() && cenaIds.isEmpty() ? alimentacion.guardarAmbas(dia)
+					: alimentacion.guardarSeleccion(dia, meriendaIds, cenaIds);
 			if (resultado.meriendas() == 0 && resultado.cenas() == 0) {
 				redireccion.addFlashAttribute("error", "No hay personas pendientes para las listas de este día.");
 				return "redirect:/alimentacion?dia=" + dia;
@@ -108,8 +120,10 @@ public class AlimentacionController {
 				mensaje += " Algunas quedaron fuera: " + resumir(resultado.motivos());
 			}
 			redireccion.addFlashAttribute("mensaje", mensaje);
-			return "redirect:/alimentacion/historial";
+			return regreso;
 		} catch (IllegalArgumentException | IllegalStateException excepcion) {
+			redireccion.addFlashAttribute("meriendaPendientes", meriendaIds);
+			redireccion.addFlashAttribute("cenaPendientes", cenaIds);
 			redireccion.addFlashAttribute("error", excepcion.getMessage());
 			return "redirect:/alimentacion?dia=" + dia;
 		}

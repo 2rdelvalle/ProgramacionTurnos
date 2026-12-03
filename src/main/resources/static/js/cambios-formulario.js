@@ -4,11 +4,16 @@
     const modificados = new Set();
     const elegible = form => form && form.method.toLowerCase() === 'post';
     function valores(form) {
-        return JSON.stringify(Array.from(form.elements)
+        return Array.from(form.elements)
             .filter(c => c.name && !c.disabled && !['hidden','submit','button','reset','image'].includes(c.type))
-            .map(c => [c.name, c.type === 'file' ? Array.from(c.files, f => [f.name,f.size,f.lastModified])
+            .map(c => [c.dataset.tambienEnvia, c.name, c.type === 'file' ? Array.from(c.files, f => [f.name,f.size,f.lastModified])
                 : c.multiple && c.options ? Array.from(c.selectedOptions, o => o.value)
-                : ['radio','checkbox'].includes(c.type) ? [c.checked,c.value] : c.value]));
+                : ['radio','checkbox'].includes(c.type) ? [c.checked,c.value] : c.value]);
+    }
+    function tieneCambios(form, envio) {
+        // Una casilla de selección masiva también queda resuelta al asignar esa misma fila.
+        const relevantes = campos => envio?.id ? campos.filter(([otroEnvio]) => otroEnvio !== envio.id) : campos;
+        return JSON.stringify(relevantes(originales.get(form) || [])) !== JSON.stringify(relevantes(valores(form)));
     }
     function registrar(form) {
         if (elegible(form) && !originales.has(form)) originales.set(form, valores(form));
@@ -17,22 +22,36 @@
     document.addEventListener('focusin', e => registrar(e.target.form));
     function revisar(form) {
         if (!elegible(form)) return;
-        if (originales.get(form) === valores(form)) modificados.delete(form);
+        if (!tieneCambios(form)) modificados.delete(form);
         else modificados.add(form);
     }
     for (const evento of ['input','change']) document.addEventListener(evento,e => revisar(e.target.form));
     document.addEventListener('reset', e => setTimeout(() => revisar(e.target),0));
     let salidaAutorizada = false;
     let enviando = null;
+    // Se ejecuta después de las validaciones y confirmaciones de la acción.
     document.addEventListener('submit', e => {
-        enviando = e.target;
-        queueMicrotask(() => { if (e.defaultPrevented) enviando = null; });
-    }, true);
-    const pendientes = () => [...modificados].filter(f => f.isConnected && f !== enviando);
-    window.addEventListener('pageshow', () => { salidaAutorizada = false; enviando = null; });
-    window.addEventListener('beforeunload', e => {
-        if (!salidaAutorizada && pendientes().length) { e.preventDefault(); e.returnValue = ''; }
+        const form = e.target;
+        if (e.defaultPrevented || (form.target && form.target !== '_self')) return;
+        const otro = pendientes(form)[0];
+        if (otro && !salidaAutorizada) {
+            e.preventDefault();
+            const boton = e.submitter;
+            preguntar(() => {
+                if (form.hasAttribute('data-confirm')) form.setAttribute('data-mdq-ok','1');
+                try { form.requestSubmit(boton || undefined); }
+                finally {
+                    form.removeAttribute('data-mdq-ok');
+                    if (enviando !== form) salidaAutorizada = false;
+                }
+            });
+            return;
+        }
+        enviando = form;
+        queueMicrotask(() => { if (e.defaultPrevented) { enviando = null; salidaAutorizada = false; } });
     });
+    const pendientes = (envio = enviando) => [...modificados].filter(f => f.isConnected && f !== envio && tieneCambios(f, envio));
+    window.addEventListener('pageshow', () => { salidaAutorizada = false; enviando = null; });
     document.addEventListener('click', e => {
         const link=e.target.closest('a[href]');
         if (!link || link.download || link.hasAttribute('download') || link.target && link.target !== '_self'
@@ -42,26 +61,26 @@
         const form=pendientes()[0];
         if (!form) return;
         e.preventDefault(); e.stopImmediatePropagation();
-        preguntar(form, () => location.assign(link.href));
+        preguntar(() => location.assign(link.href));
     }, true);
     window.navigation?.addEventListener('navigate', e => {
         if (salidaAutorizada || !e.cancelable || !e.canIntercept || e.hashChange || e.formData || e.downloadRequest != null) return;
         const form = pendientes()[0];
         if (!form) return;
         e.preventDefault();
-        preguntar(form, () => {
+        preguntar(() => {
             if (e.navigationType === 'traverse') window.navigation.traverseTo(e.destination.key);
             else if (e.navigationType === 'reload') location.reload();
             else if (e.navigationType === 'replace') location.replace(e.destination.url);
             else location.assign(e.destination.url);
         });
     });
-    function preguntar(form, salir) {
+    function preguntar(salir) {
         if (document.querySelector('#avisoCambios')) return;
         const dialog=document.createElement('dialog');
         dialog.id='avisoCambios';
         dialog.setAttribute('aria-labelledby','tituloCambios');
-        dialog.innerHTML='<h2 id="tituloCambios">Tienes cambios sin guardar</h2><p>¿Quieres revisar los cambios antes de salir?</p><div><button class="boton" value="guardar">Ir a guardar o enviar</button> <button class="boton boton--contorno" value="seguir">Seguir editando</button> <button class="boton boton--fantasma" value="salir">Salir sin guardar</button></div>';
+        dialog.innerHTML='<header class="cambios-cabecera"><span aria-hidden="true" class="cambios-icono fas fa-pen-to-square"></span><h2 id="tituloCambios">Tienes cambios sin guardar</h2></header><p>Hay datos pendientes en este formulario. Puedes revisarlos antes de salir.</p><div><button class="boton" value="seguir" autofocus>Seguir editando</button> <button class="boton boton--fantasma" value="salir">Salir sin guardar</button></div>';
         document.body.append(dialog);
         dialog.addEventListener('close',()=>dialog.remove());
         dialog.addEventListener('click',ev=>{
@@ -69,12 +88,6 @@
             if (!btn) return;
             dialog.close();
             if(btn.value==='salir'){salidaAutorizada=true; salir();return;}
-            if(btn.value==='guardar'){
-                for(let p=form;p;p=p.parentElement) if(p.tagName==='DETAILS') p.open=true;
-                const action=Array.from(form.elements).find(c=>c.type==='submit' && !c.disabled && c.getClientRects().length);
-                const target=action || Array.from(form.elements).find(c=>c.getClientRects().length);
-                if(target){target.scrollIntoView({block:'center'}); target.focus();}
-            }
         });
         dialog.showModal();
     }

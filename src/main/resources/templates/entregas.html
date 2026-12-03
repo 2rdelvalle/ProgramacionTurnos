@@ -2,7 +2,7 @@
 <html lang="es" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" th:replace="~{fragments/layout :: pagina('Recepción de alimentos', 'entregas', ~{::contenido})}">
 <body>
 <main th:fragment="contenido" class="entrega-pagina">
-<header class="gestion-hero"><span class="gestion-icono"><i class="fas fa-utensils" aria-hidden="true"></i></span><div><span class="gestion-eyebrow">PROGRAMACIÓN DE TURNOS</span><h1>Recepción de alimentos</h1><p>Seleccione la lista del día y registre quién recibió las meriendas o cenas.</p></div></header>
+<header class="gestion-hero"><span class="gestion-icono"><i class="fas fa-utensils" aria-hidden="true"></i></span><div><span class="gestion-eyebrow">PROGRAMACIÓN DE TURNOS</span><h1>Recepción de alimentos</h1><p>Seleccione la lista del día y registre quién recibió las meriendas o cenas.</p><a class="boton gestion-volver" th:href="@{/alimentacion(dia=${dia})}">Volver a meriendas y cenas</a></div></header>
 <div class="alerta alerta--error" th:if="${error}" th:text="${error}">
 </div>
 <div class="alerta" th:if="${mensaje}" th:text="${mensaje}">

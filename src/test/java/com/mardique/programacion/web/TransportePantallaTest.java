@@ -617,6 +617,17 @@ class TransportePantallaTest {
 		return total;
 	}
 
+	@Test
+	void elCatalogoSeAbreDesdeTransporteYRegresaAlDiaConsultado() throws Exception {
+		MockHttpSession sesion = iniciarSesion("talentohumano");
+		String transporte = pantalla(sesion, DIA);
+		String catalogo = pantallaVehiculos(sesion, DIA);
+		assertThat(transporte).contains("href=\"/transporte/vehiculos?dia=" + DIA + "\"")
+				.doesNotContain("href=\"/transporte/vehiculos\" class=\"lateral__enlace");
+		assertThat(catalogo).contains("href=\"/transporte?dia=" + DIA + "\"", "Volver a Transporte")
+				.containsPattern("<a[^>]*href=\"/transporte\"[^>]*class=\"lateral__enlace activo\"");
+	}
+
 	private MockHttpSession iniciarSesion(String usuario) throws Exception {
 		MvcResult resultado = mvc.perform(formLogin().user(usuario).password("basico"))
 				.andExpect(status().is3xxRedirection()).andExpect(authenticated().withUsername(usuario)).andReturn();

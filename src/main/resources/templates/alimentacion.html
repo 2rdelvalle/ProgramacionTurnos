@@ -479,11 +479,14 @@
 		</div>
 		<p class="hero-lema" aria-hidden="true">Tu bienestar también es parte del trabajo</p>
 	</section>
-<div class="acciones-seccion"><a class="boton boton--contorno" th:href="@{/entregas}"><i class="fas fa-utensils" aria-hidden="true"></i> Recepción de alimentos</a></div>
+<div class="acciones-seccion acceso-centrado navegacion-seccion">
+	<a class="boton nav-abrir" th:href="@{/entregas(dia=${dia})}"><i class="fas fa-utensils" aria-hidden="true"></i> Recepción de alimentos</a>
+	<a class="boton nav-abrir" th:href="@{/sistemas/alimentacion(dia=${dia})}" sec:authorize="hasRole('ADMIN')"><i class="fas fa-clock" aria-hidden="true"></i> Configurar horarios</a>
+</div>
 
 	<!-- ======== FILTRO DÍA ======== -->
 	<form class="filtros" th:action="@{/alimentacion}" method="get">
-		<span class="filtros-icono" aria-hidden="true"><i class="fas fa-calendar-days"></i></span>
+		<label class="filtros-icono abrir-calendario" for="filtro-dia" aria-label="Elegir día"><i class="fas fa-calendar-days" aria-hidden="true"></i></label>
 		<div class="campo">
 			<label class="campo__etiqueta" for="filtro-dia">Día</label>
 			<input id="filtro-dia" type="date" name="dia" th:value="${dia}">
@@ -501,7 +504,7 @@
 		forms con sus marcas de casilla. Si no queda ninguna pendiente, el
 		servidor lo avisa y no se crea ninguna lista vacía.
 	-->
-	<form class="filtros filtros--atajo"
+	<form id="listas-del-dia" class="filtros filtros--atajo"
 		  th:unless="${#lists.isEmpty(meriendas) and #lists.isEmpty(cenas)}"
 		  th:action="@{/alimentacion/listas/ambas}" method="post">
 		<input type="hidden" name="dia" th:value="${dia}">
@@ -509,8 +512,7 @@
 		<div class="campo">
 			<span class="campo__etiqueta">Atajo</span>
 			<span class="campo__ayuda">
-				Guarda las dos listas del día con todas las candidatas pendientes
-				y abre el historial para imprimir.
+				Guarde las personas marcadas de ambas listas. Si no marca a nadie, se incluirán todas las pendientes del día.
 			</span>
 		</div>
 		<div class="filtros__fin">
@@ -537,9 +539,7 @@
 			<span class="etiqueta"><i class="far fa-user" aria-hidden="true"></i> <span th:text="${#lists.size(meriendas)} + ' persona(s)'">0 persona(s)</span></span>
 		</div>
 
-		<form id="form-merienda" th:action="@{/alimentacion/listas}" method="post">
-			<input type="hidden" name="dia" th:value="${dia}">
-			<input type="hidden" name="tipo" value="MERIENDA">
+		<div id="form-merienda">
 
 			<div class="masiva-bar" th:unless="${#lists.isEmpty(meriendas)}">
 				<div class="masiva-acciones">
@@ -551,14 +551,12 @@
 							onclick="mdqMarcar('form-merienda', false)">
 						<i class="fas fa-ban"></i> Ninguno
 					</button>
-					<button type="submit" class="boton boton--primario">
+					<button form="listas-del-dia" name="tipo" value="MERIENDA" type="submit" class="boton boton--primario">
 						<i class="fas fa-floppy-disk"></i> Guardar lista de meriendas
 					</button>
 				</div>
 				<p class="masiva-ayuda">
-					Al guardar se abre el reporte listo para imprimir. Las personas
-					que ya están en una lista de meriendas de hoy quedan marcadas y
-					no se pueden volver a elegir.
+					Marque a quienes van a recibir merienda. Al guardar podrá seguir trabajando en este día.
 				</p>
 			</div>
 
@@ -575,7 +573,7 @@
 					<tbody>
 					<tr th:each="programacion : ${meriendas}">
 						<td data-label="Elegir">
-							<input type="checkbox" class="masiva-check" name="ids"
+							<input type="checkbox" class="masiva-check" form="listas-del-dia" name="meriendaIds" th:checked="${meriendaPendientes != null and meriendaPendientes.contains(programacion.id)}"
 								   th:value="${programacion.id}"
 								   title="Marcar para la lista de meriendas"
 								   th:disabled="${enListaMerienda.contains(programacion.colaborador.id)}">
@@ -607,7 +605,7 @@
 					</tbody>
 				</table>
 			</div>
-		</form>
+		</div>
 	</div>
 
 	<!-- ======== CENAS DEL DÍA ======== -->
@@ -622,9 +620,7 @@
 			<span class="etiqueta"><i class="far fa-user" aria-hidden="true"></i> <span th:text="${#lists.size(cenas)} + ' persona(s)'">0 persona(s)</span></span>
 		</div>
 
-		<form id="form-cena" th:action="@{/alimentacion/listas}" method="post">
-			<input type="hidden" name="dia" th:value="${dia}">
-			<input type="hidden" name="tipo" value="CENA">
+		<div id="form-cena">
 
 			<div class="masiva-bar" th:unless="${#lists.isEmpty(cenas)}">
 				<div class="masiva-acciones">
@@ -636,14 +632,12 @@
 							onclick="mdqMarcar('form-cena', false)">
 						<i class="fas fa-ban"></i> Ninguno
 					</button>
-					<button type="submit" class="boton boton--primario">
+					<button form="listas-del-dia" name="tipo" value="CENA" type="submit" class="boton boton--primario">
 						<i class="fas fa-floppy-disk"></i> Guardar lista de cenas
 					</button>
 				</div>
 				<p class="masiva-ayuda">
-					Al guardar se abre el reporte listo para imprimir. Las personas
-					que ya están en una lista de cenas de hoy quedan marcadas y no
-					se pueden volver a elegir.
+					Marque a quienes van a recibir cena. Al guardar podrá seguir trabajando en este día.
 				</p>
 			</div>
 
@@ -660,7 +654,7 @@
 					<tbody>
 					<tr th:each="programacion : ${cenas}">
 						<td data-label="Elegir">
-							<input type="checkbox" class="masiva-check" name="ids"
+							<input type="checkbox" class="masiva-check" form="listas-del-dia" name="cenaIds" th:checked="${cenaPendientes != null and cenaPendientes.contains(programacion.id)}"
 								   th:value="${programacion.id}"
 								   title="Marcar para la lista de cenas"
 								   th:disabled="${enListaCena.contains(programacion.colaborador.id)}">
@@ -692,7 +686,7 @@
 					</tbody>
 				</table>
 			</div>
-		</form>
+		</div>
 	</div>
 
 	<!-- ======== LISTAS GUARDADAS DEL DÍA ======== -->
@@ -765,8 +759,8 @@
 		// Marca o desmarca todas las casillas habilitadas de un bloque: las que
 		// ya están en la lista quedan fuera porque siguen deshabilitadas.
 		function mdqMarcar(formId, estado) {
-			document.querySelectorAll('#' + formId + ' input[name="ids"]:not(:disabled)')
-					.forEach(function (casilla) { casilla.checked = estado; });
+			document.querySelectorAll('#' + formId + ' input.masiva-check:not(:disabled)')
+					.forEach(function (casilla) { casilla.checked = estado; casilla.dispatchEvent(new Event('change', { bubbles: true })); });
 		}
 	</script>
 

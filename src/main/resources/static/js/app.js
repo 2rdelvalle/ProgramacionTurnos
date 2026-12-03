@@ -349,7 +349,7 @@
 			if (!formulario) {
 				return;
 			}
-			formulario.submit();
+			formulario.requestSubmit();
 		}
 	});
 
@@ -656,3 +656,26 @@
 
 // El historial del navegador no debe restaurar formularios de una sesión anterior.
 window.addEventListener("pageshow", function (evento) { if (evento.persisted) window.location.reload(); });
+
+document.addEventListener("change", function (evento) {
+	if (!evento.target.matches("[data-control-vigencia]")) return;
+	const campo = evento.target.form.querySelector("[data-vigencia-nueva]");
+	const renovar = evento.target.type === "checkbox" ? evento.target.checked : evento.target.value === "true";
+	campo.hidden = !renovar;
+	campo.style.display = renovar ? "" : "none";
+	campo.querySelector("input").disabled = !renovar;
+});
+
+// En pantallas táctiles, tocar cualquier parte del campo abre el selector del dispositivo.
+document.addEventListener("click", function (evento) {
+    const campo = evento.target;
+    if (!(campo instanceof HTMLInputElement) || campo.disabled || campo.readOnly ||
+        !["date", "datetime-local", "month", "time", "week"].includes(campo.type) ||
+        !window.matchMedia("(any-pointer: coarse)").matches || typeof campo.showPicker !== "function") return;
+    try {
+        campo.showPicker();
+        evento.preventDefault();
+    } catch {
+        // Algunos navegadores delegan la apertura exclusivamente a la acción nativa.
+    }
+});

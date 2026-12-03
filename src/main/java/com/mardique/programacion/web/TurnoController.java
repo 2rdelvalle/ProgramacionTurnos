@@ -1,5 +1,6 @@
 package com.mardique.programacion.web;
 
+import java.time.LocalDate;
 import java.time.LocalTime;
 
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -39,7 +40,8 @@ public class TurnoController {
 	 * duplicarlos es pedir que un día se cambie en uno y se olvide en el otro.
 	 */
 	@GetMapping("/turnos")
-	public String pantalla(@RequestParam(required = false) Long editar, Model modelo) {
+	public String pantalla(@RequestParam(required = false) Long editar, @RequestParam(required = false) LocalDate dia, Model modelo) {
+		modelo.addAttribute("dia", dia);
 		modelo.addAttribute("turnos", gestion.turnos());
 		modelo.addAttribute("horarios", gestion.horarios());
 		if (editar != null) {
@@ -57,14 +59,14 @@ public class TurnoController {
 			@RequestParam LocalTime horaInicio, @RequestParam LocalTime horaFin,
 			@RequestParam(required = false) LocalTime horaFinLunesMartes,
 			@RequestParam(required = false, defaultValue = "false") boolean permiteDoceHoras,
-			RedirectAttributes redireccion) {
+			@RequestParam(required = false) LocalDate dia, RedirectAttributes redireccion) {
 		try {
 			gestion.crearTurno(codigo, nombre, horaInicio, horaFin, horaFinLunesMartes, permiteDoceHoras);
 			redireccion.addFlashAttribute("mensaje", "Turno creado.");
 		} catch (IllegalArgumentException | IllegalStateException excepcion) {
 			redireccion.addFlashAttribute("error", excepcion.getMessage());
 		}
-		return "redirect:/turnos";
+		return volverAlCatalogo(dia, redireccion);
 	}
 
 	@PostMapping("/turnos/{turnoId}")
@@ -73,7 +75,7 @@ public class TurnoController {
 			@RequestParam(required = false) LocalTime horaFinLunesMartes,
 			@RequestParam(required = false, defaultValue = "false") boolean activo,
 			@RequestParam(required = false, defaultValue = "false") boolean permiteDoceHoras,
-			RedirectAttributes redireccion) {
+			@RequestParam(required = false) LocalDate dia, RedirectAttributes redireccion) {
 		try {
 			gestion.actualizarTurno(turnoId, codigo, nombre, horaInicio, horaFin, horaFinLunesMartes, activo,
 					permiteDoceHoras);
@@ -81,39 +83,43 @@ public class TurnoController {
 		} catch (IllegalArgumentException | IllegalStateException excepcion) {
 			redireccion.addFlashAttribute("error", excepcion.getMessage());
 		}
-		return "redirect:/turnos";
+		return volverAlCatalogo(dia, redireccion);
 	}
 
 	@PostMapping("/turnos/{turnoId}/eliminar")
-	public String eliminarTurno(@PathVariable Long turnoId, RedirectAttributes redireccion) {
+	public String eliminarTurno(@PathVariable Long turnoId, @RequestParam(required = false) LocalDate dia, RedirectAttributes redireccion) {
 		try {
 			redireccion.addFlashAttribute("mensaje", gestion.eliminarTurno(turnoId));
 		} catch (IllegalArgumentException | IllegalStateException excepcion) {
 			redireccion.addFlashAttribute("error", excepcion.getMessage());
 		}
-		return "redirect:/turnos";
+		return volverAlCatalogo(dia, redireccion);
 	}
 
 	@PostMapping("/turnos/horarios")
 	public String agregarHorario(@RequestParam String etiqueta, @RequestParam LocalTime hora,
-			RedirectAttributes redireccion) {
+			@RequestParam(required = false) LocalDate dia, RedirectAttributes redireccion) {
 		try {
 			gestion.agregarHorario(etiqueta, hora);
 			redireccion.addFlashAttribute("mensaje", "Horario agregado a los botones rápidos.");
 		} catch (IllegalArgumentException | IllegalStateException excepcion) {
 			redireccion.addFlashAttribute("error", excepcion.getMessage());
 		}
-		return "redirect:/turnos";
+		return volverAlCatalogo(dia, redireccion);
 	}
 
 	@PostMapping("/turnos/horarios/{horarioId}/eliminar")
-	public String eliminarHorario(@PathVariable Long horarioId, RedirectAttributes redireccion) {
+	public String eliminarHorario(@PathVariable Long horarioId, @RequestParam(required = false) LocalDate dia, RedirectAttributes redireccion) {
 		try {
 			gestion.eliminarHorario(horarioId);
 			redireccion.addFlashAttribute("mensaje", "Horario eliminado.");
 		} catch (IllegalArgumentException | IllegalStateException excepcion) {
 			redireccion.addFlashAttribute("error", excepcion.getMessage());
 		}
+		return volverAlCatalogo(dia, redireccion);
+	}
+	private String volverAlCatalogo(LocalDate dia, RedirectAttributes redireccion) {
+		if (dia != null) redireccion.addAttribute("dia", dia);
 		return "redirect:/turnos";
 	}
 }

@@ -118,14 +118,24 @@ public class CandidatoProgramacionService {
 		List<Colaborador> personal = colaboradores.findByAreaIdAndActivoTrue(areaId).stream().filter(c -> c.disponibleEn(fecha)).toList();
 		var idsPersonal = personal.stream().map(Colaborador::getId).toList();
 		var evaluaciones = evaluarVarios(areaId, tipoOperacionId, fecha, idsPersonal);
-		AgendaDelDia agenda = conTramo ? agenda(idsPersonal, inicio, fin, fecha) : AgendaDelDia.SIN_TRAMO;
+		var tope = parametros.findVigentePorClave("TOPE_HORAS_EXTRA_SEMANA", fecha);
+        Map<Long, BigDecimal> semana = new HashMap<>();
+        BigDecimal propuestas = conTramo ? BigDecimal.valueOf(Duration.between(inicio, fin).toMinutes())
+                .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP) : BigDecimal.ZERO;
+        if (conTramo && tope.isPresent()) {
+            LocalDate lunes = fecha.with(java.time.DayOfWeek.MONDAY);
+            for (Object[] fila : horas.sumarHorasPorColaborador(lunes, lunes.plusDays(6))) {
+                semana.put((Long) fila[0], (BigDecimal) fila[1]);
+            }
+        }
+        AgendaDelDia agenda = conTramo ? agenda(idsPersonal, inicio, fin, fecha) : AgendaDelDia.SIN_TRAMO;
 
 		return personal.stream().map(persona -> {
 			EvaluacionCandidato evaluacion = evaluaciones.get(persona.getId());
 			var deEsa = agenda.de(persona.getId());
 			return new CandidatoProgramacionDto(persona.getId(), persona.getNombreCompleto(),
 					evaluacion.horasAcumuladas(), evaluacion.cumple(), evaluacion.cumpleAptitud(),
-					evaluacion.requiereNivelacion(), deEsa.disponible(), detalle(evaluacion, deEsa));
+					evaluacion.requiereNivelacion(), deEsa.disponible(), detalle(evaluacion, deEsa), conTramo && tope.isPresent() && semana.getOrDefault(persona.getId(), BigDecimal.ZERO).add(propuestas).compareTo(tope.get().getValor()) > 0);
 		}).sorted(emergencia ? ordenDeEmergencia() : ordenPorCompatibilidad()).toList();
 	}
 

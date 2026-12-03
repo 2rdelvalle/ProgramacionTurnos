@@ -491,7 +491,10 @@
 			</div>
 		</div>
 
-		<div class="acciones-seccion"><a class="boton boton--contorno" th:href="@{/programaciones/dia}"><i class="fas fa-calendar-day"></i> Personal de hoy y asignaciones</a></div>
+		<div class="acciones-seccion acceso-centrado navegacion-seccion">
+	<a class="boton nav-abrir" th:href="@{/programaciones/dia(dia=${dia})}"><i class="fas fa-calendar-day" aria-hidden="true"></i> Personal del día</a>
+	<a class="boton nav-abrir" th:href="@{/turnos(dia=${dia})}" sec:authorize="hasAnyRole('TALENTO_HUMANO','ADMIN')"><i class="fas fa-clock" aria-hidden="true"></i> Configurar turnos y horarios</a>
+</div>
 <form class="filtros" th:action="@{/programaciones}" method="get">
 			<div class="campo">
 				<label class="campo__etiqueta" for="filtro-estado">Estado</label>

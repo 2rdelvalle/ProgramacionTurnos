@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: pagina('Administración de Sistemas', 'sistemas', ~{::contenido})}">
+<body>
+<main th:fragment="contenido" class="entrega-pagina">
+	<header class="gestion-hero"><span class="gestion-icono"><i class="fas fa-sliders-h" aria-hidden="true"></i></span><h1>Administración de Sistemas</h1></header>
+	<nav class="sistemas-accesos" aria-label="Herramientas de Sistemas">
+	<a class="boton nav-abrir" th:href="@{/sistemas/usuarios}"><i class="fas fa-user-shield" aria-hidden="true"></i> Usuarios y accesos</a>
+	<a class="boton nav-abrir" th:href="@{/catalogos/organizacion}"><i class="fas fa-sitemap" aria-hidden="true"></i> Áreas y cargos</a>
+	<a class="boton nav-abrir" th:href="@{/sistemas/parametros}"><i class="fas fa-sliders-h" aria-hidden="true"></i> Parámetros laborales</a>
+	<a class="boton nav-abrir" th:href="@{/incidencias}"><i class="fas fa-history" aria-hidden="true"></i> Incidencias</a>
+	</nav>
+</main>
+</body>
+</html>

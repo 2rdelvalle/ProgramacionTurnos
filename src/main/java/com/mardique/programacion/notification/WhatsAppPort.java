@@ -36,9 +36,11 @@ public class WhatsAppPort implements NotificacionSmsPort {
     @Override
     public String enviar(String celular, String mensaje) {
         if (celular == null || !celular.matches("3[0-9]{9}")) throw new IllegalArgumentException("Celular inválido.");
+        String texto = mensaje.startsWith("*SOCIEDAD PORTUARIA MARDIQUE*") ? mensaje
+                : "*Sociedad Portuaria Mardique*\nTalento Humano\n\n" + mensaje;
         var respuesta = client.post().uri("/message/sendText/{instance}", instancia)
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("number", "57" + celular, "text", "*Sociedad Portuaria Mardique*\nTalento Humano\n\n" + mensaje))
+                .body(Map.of("number", "57" + celular, "text", texto))
                 .retrieve().body(Respuesta.class);
         if (respuesta == null || respuesta.key() == null || respuesta.key().id() == null || respuesta.key().id().isBlank())
             throw new IllegalStateException("Evolution no confirmó la aceptación del aviso.");

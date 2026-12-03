@@ -620,8 +620,11 @@
 	</section>
 
 	<!-- ======== FILTRO DÍA ======== -->
+	<div class="acciones-seccion acceso-centrado">
+		<a class="boton nav-abrir" th:href="@{/transporte/vehiculos(dia=${dia})}"><i class="fas fa-truck" aria-hidden="true"></i> Vehículos</a>
+	</div>
 	<form class="filtros" th:action="@{/transporte}" method="get">
-		<i class="fas fa-calendar-days barra-icono" aria-hidden="true"></i>
+		<label class="barra-icono abrir-calendario" for="filtro-dia" aria-label="Elegir día"><i class="fas fa-calendar-days" aria-hidden="true"></i></label>
 		<div class="campo">
 			<label class="campo__etiqueta" for="filtro-dia">Día</label>
 			<input id="filtro-dia" type="date" name="dia" th:value="${dia}">
@@ -924,6 +927,7 @@
 								-->
 								<input type="checkbox" class="masiva-check" name="programacionIds"
 									   th:value="${programacion.id}" form="masiva-form"
+									   th:attr="data-tambien-envia=|fila-${programacion.id}|"
 									   title="Marcar para asignación masiva"
 									   th:disabled="${#lists.isEmpty(viajes)}">
 								<form th:id="'fila-' + programacion.id" th:action="@{/transporte/pasajeros}"

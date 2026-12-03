@@ -130,10 +130,10 @@ class TurnoCatalogoPantallaTest {
 	void elMenuDeTurnosSoloSeOfreceATalentoHumano() throws Exception {
 		assertThat(mvc.perform(get("/programaciones").session(iniciarSesion("talentohumano"))).andExpect(status().isOk())
 				.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
-				.as("TH debe ver el atajo en la barra lateral").contains("href=\"/turnos\"");
+				.as("TH debe ver el atajo en Programaciones").contains("href=\"/turnos?dia=");
 		assertThat(mvc.perform(get("/programaciones").session(iniciarSesion("operaciones"))).andExpect(status().isOk())
 				.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
-				.as("la coordinación no debe verlo").doesNotContain("href=\"/turnos\"");
+				.as("la coordinación no debe verlo").doesNotContain("href=\"/turnos?dia=");
 	}
 
 	// ------------------------------------------------------------------

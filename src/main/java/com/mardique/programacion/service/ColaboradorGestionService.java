@@ -109,7 +109,7 @@ public class ColaboradorGestionService {
 		var cargosDto = cargos.findAll().stream()
 				.filter(c -> c.isActivo() || c.getId().equals(colaborador.getCargo().getId()))
 				.sorted(java.util.Comparator.comparing(Cargo::getNombre))
-				.map(c -> new ColaboradorGestionDto.CargoDto(c.getId(), c.getNombre())).toList();
+				.map(c -> new ColaboradorGestionDto.CargoDto(c.getId(), c.getNombre(), List.copyOf(c.getAreasPermitidas()))).toList();
 		var turnosDto = turnos.findByActivoTrueOrderByNombreAsc().stream()
 				.map(t -> new ColaboradorGestionDto.TurnoDto(t.getId(), t.getNombre())).toList();
 		return new ColaboradorGestionDto(colaborador.getId(), colaborador.getDocumento(), colaborador.getNombres(),
@@ -122,7 +122,7 @@ public class ColaboradorGestionService {
 	@PreAuthorize("hasRole('TALENTO_HUMANO')")
 	@Transactional
 	public void actualizar(Long colaboradorId, @jakarta.validation.Valid FormularioColaborador formulario) {
-		Colaborador colaborador = cargar(colaboradorId);
+		Colaborador colaborador = cargarParaEditar(colaboradorId);
 		colaboradores.findByDocumento(formulario.getDocumento().trim()).ifPresent(otro -> {
 			if (!otro.getId().equals(colaboradorId)) {
 				throw new IllegalArgumentException("El documento ya pertenece a otro colaborador.");
@@ -135,6 +135,9 @@ public class ColaboradorGestionService {
             throw new IllegalArgumentException("El área está inactiva.");
 		Cargo cargo = cargos.findById(formulario.getCargoId())
 				.orElseThrow(() -> new IllegalArgumentException("El cargo no existe."));
+		if (!area.getId().equals(colaborador.getArea().getId()) || !cargo.getId().equals(colaborador.getCargo().getId())) {
+			validarCargo(area, cargo);
+		}
 		Turno turno = formulario.getTurnoId() == null ? null : turnos.findById(formulario.getTurnoId())
 				.orElseThrow(() -> new IllegalArgumentException("El turno no existe."));
 
@@ -163,7 +166,7 @@ public class ColaboradorGestionService {
 		if (vigenteDesde == null || (vigenteHasta != null && vigenteHasta.isBefore(vigenteDesde))) {
 			throw new IllegalArgumentException("La vigencia de la aptitud no es válida.");
 		}
-		Colaborador colaborador = cargar(colaboradorId);
+		Colaborador colaborador = cargarParaEditar(colaboradorId);
 		Habilitacion habilitacion = habilitaciones.findById(habilitacionId)
 				.orElseThrow(() -> new IllegalArgumentException("La aptitud no existe."));
 		ColaboradorHabilitacion asignacion = aptitudes
@@ -249,7 +252,7 @@ public class ColaboradorGestionService {
 	@PreAuthorize("hasRole('TALENTO_HUMANO')")
 	@Transactional
 	public void eliminarAptitud(Long colaboradorId, Long asignacionId) {
-		Colaborador colaborador = cargar(colaboradorId);
+		Colaborador colaborador = cargarParaEditar(colaboradorId);
 		ColaboradorHabilitacion asignacion = aptitudes.findById(asignacionId)
 				.orElseThrow(() -> new IllegalArgumentException("La aptitud no existe."));
 		if (!asignacion.getColaborador().getId().equals(colaborador.getId())) {
@@ -296,7 +299,7 @@ public class ColaboradorGestionService {
 		if (desde == null || hasta == null || !hasta.isAfter(desde)) {
 			throw new IllegalArgumentException("El rango de fechas de la novedad no es válido.");
 		}
-		Colaborador colaborador = cargar(colaboradorId);
+		Colaborador colaborador = cargarParaEditar(colaboradorId);
 		if (novedadId == null) {
 			throw new IllegalArgumentException("Elija la novedad del catálogo.");
 		}
@@ -318,7 +321,7 @@ public class ColaboradorGestionService {
 	@PreAuthorize("hasRole('TALENTO_HUMANO')")
 	@Transactional
 	public void eliminarNovedad(Long colaboradorId, Long registroId) {
-		Colaborador colaborador = cargar(colaboradorId);
+		Colaborador colaborador = cargarParaEditar(colaboradorId);
 		ColaboradorNoDisponible registro = noDisponibles.findById(registroId)
 				.orElseThrow(() -> new IllegalArgumentException("La novedad no existe."));
 		if (!registro.getColaborador().getId().equals(colaborador.getId())) {
@@ -337,7 +340,7 @@ public class ColaboradorGestionService {
 				areas.findByActivaTrueOrderByNombreAsc().stream()
 						.map(a -> new ColaboradorGestionDto.AreaDto(a.getId(), a.getNombre())).toList(),
 				cargos.findByActivoTrueOrderByNombreAsc().stream()
-						.map(c -> new ColaboradorGestionDto.CargoDto(c.getId(), c.getNombre())).toList(),
+						.map(c -> new ColaboradorGestionDto.CargoDto(c.getId(), c.getNombre(), List.copyOf(c.getAreasPermitidas()))).toList(),
 				turnos.findByActivoTrueOrderByNombreAsc().stream()
 						.map(t -> new ColaboradorGestionDto.TurnoDto(t.getId(), t.getNombre())).toList(),
 				List.of(), List.of());
@@ -362,6 +365,7 @@ public class ColaboradorGestionService {
         if (!area.isActiva()) throw new IllegalArgumentException("El área está inactiva.");
 		Cargo cargo = cargos.findById(formulario.getCargoId())
 				.orElseThrow(() -> new IllegalArgumentException("El cargo no existe."));
+		validarCargo(area, cargo);
 		Turno turno = formulario.getTurnoId() == null ? null
 				: turnos.findById(formulario.getTurnoId())
 						.orElseThrow(() -> new IllegalArgumentException("El turno no existe."));
@@ -383,7 +387,7 @@ public class ColaboradorGestionService {
             colaborador.setComentario(motivo);
         }
         colaborador.setActivo(formulario.isActivo());
-		colaborador.setVigenteHasta(formulario.getVigenteHasta());
+		colaborador.setVigenteHasta(formulario.isActivo() ? formulario.getVigenteHasta() : null);
         colaborador.setComentario(vacioANulo(formulario.getComentario()));
         if (!formulario.isActivo()) colaborador.setComentario(TextoSeguro.motivo(formulario.getMotivoEstado()));
         Colaborador guardado = colaboradores.save(colaborador);
@@ -417,20 +421,37 @@ public class ColaboradorGestionService {
 	/** Da de alta un cargo nuevo. */
 	@PreAuthorize("hasRole('TALENTO_HUMANO')")
 	@Transactional
-	public void crearCargo(String nombre) {
+	public void crearCargo(String nombre, Long areaId) {
 		if (nombre == null || nombre.isBlank()) {
 			throw new IllegalArgumentException("Indique el nombre del cargo.");
 		}
 		String nombreLimpio = nombre.trim();
         if (nombreLimpio.length()>120 || !nombreLimpio.matches("[\\p{L}0-9 ()/.-]+")) throw new IllegalArgumentException("El cargo admite hasta 120 caracteres de texto.");
-		if (cargos.findByNombre(nombreLimpio).isPresent()) {
-			throw new IllegalStateException("El cargo ya existe.");
-		}
-		Cargo cargo = new Cargo();
-		cargo.setNombre(nombreLimpio);
+		Area area = areas.findById(areaId).orElseThrow(() -> new IllegalArgumentException("Seleccione un área válida."));
+		alcance.verificar(areaId);
+		if (!area.isActiva()) throw new IllegalArgumentException("El área está inactiva.");
+		Cargo cargo = cargos.findByNombreIgnoreCase(nombreLimpio).orElseGet(Cargo::new);
+		if (!cargo.isActivo()) throw new IllegalStateException("El cargo está inactivo.");
+		if (!cargo.getAreasPermitidas().add(areaId)) throw new IllegalStateException("El área ya tiene este cargo.");
+		boolean nuevo = cargo.getId() == null;
+		if (nuevo) cargo.setNombre(nombreLimpio);
 		Cargo guardado = cargos.save(cargo);
-		auditoria.registrar(RegistroAuditoria.de(AccionAuditada.CREAR, EntidadAuditada.CARGO)
-				.entidadId(guardado.getId()).motivo("Cargo creado"));
+		auditoria.registrar(RegistroAuditoria.de(nuevo ? AccionAuditada.CREAR : AccionAuditada.EDITAR, EntidadAuditada.CARGO)
+				.entidadId(guardado.getId()).motivo("Cargo asociado a " + area.getNombre()));
+	}
+
+	private void validarCargo(Area area, Cargo cargo) {
+		if (!cargo.getAreasPermitidas().contains(area.getId())) {
+			throw new IllegalArgumentException("Seleccione un cargo asociado al área.");
+		}
+	}
+
+	private Colaborador cargarParaEditar(Long id) {
+		Colaborador persona = colaboradores.bloquearPorId(id)
+				.orElseThrow(() -> new IllegalArgumentException("El colaborador no existe."));
+		alcance.verificar(persona.getArea().getId());
+		persona.verificarPerfilEditable();
+		return persona;
 	}
 
 	private Colaborador cargar(Long colaboradorId) {

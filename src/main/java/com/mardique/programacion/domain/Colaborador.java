@@ -85,6 +85,12 @@ public class Colaborador extends EntidadConFechaCreacion {
     @Column(name="motivo_retiro",length=500)
     private String motivoRetiro;
 
+	public void verificarPerfilEditable() {
+		if (!activo || fechaRetiro != null) {
+			throw new IllegalArgumentException("Solo puede modificar el perfil de un colaborador activo.");
+		}
+	}
+
 	public boolean disponibleEn(LocalDate fecha) {
 		return activo && fechaRetiro == null && (vigenteHasta == null || !fecha.isAfter(vigenteHasta));
 	}

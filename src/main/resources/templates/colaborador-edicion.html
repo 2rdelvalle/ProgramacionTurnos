@@ -647,7 +647,7 @@
 	</section>
 
 	<!-- ======== INFORMACIÓN ======== -->
-	<div class="tarjeta tarjeta--persona">
+	<div th:if="${estadoPersonal.activo and estadoPersonal.fecha_retiro == null}" class="tarjeta tarjeta--persona">
 		<div class="tarjeta__cabecera">
 			<span class="sec-icono sec-icono--verde" aria-hidden="true"><i class="fas fa-address-card"></i></span>
 			<div class="tarjeta__titulo-grupo">
@@ -740,8 +740,9 @@
 							</label>
 							<label class="campo">
 								<span class="campo__etiqueta">Cargo</span>
-								<select th:field="*{cargoId}" required>
-									<option th:each="cargo : ${gestion.cargos}" th:value="${cargo.id}" th:text="${cargo.nombre}">Cargo</option>
+								<select th:field="*{cargoId}" data-cargos-por-area required>
+									<option value="">Seleccione un cargo</option>
+									<option th:each="cargo : ${gestion.cargos}" th:attr="data-areas=${#strings.listJoin(cargo.areas, ',')}" th:value="${cargo.id}" th:text="${cargo.nombre}">Cargo</option>
 								</select>
 							</label>
 							<label class="campo">
@@ -774,13 +775,13 @@
 	</div>
 
 	<section class="tarjeta entrega-pagina" id="vigencia">
-        <header class="tarjeta__cabecera"><span class="gestion-icono"><i class="fas fa-user-clock" aria-hidden="true"></i></span><div><h2>Acción y vigencia del colaborador</h2><p class="tenue">Active, renueve o inactive este perfil dejando el motivo.</p></div></header>
+        <header class="tarjeta__cabecera"><span class="gestion-icono"><i class="fas fa-user-clock" aria-hidden="true"></i></span><div><h2>Estado del colaborador</h2><p class="tenue" th:if="${estadoPersonal.fecha_retiro == null}">Active, renueve o inactive este perfil dejando el motivo.</p></div></header>
         <div class="tarjeta__cuerpo">
-          <div class="gestion-resumen"><span>Estado registrado: <strong th:text="${estadoPersonal.fecha_retiro != null ? 'Retirado' : (estadoPersonal.activo ? 'Activo' : 'Inactivo')}"></strong></span><span>Vigencia hasta: <strong th:text="${estadoPersonal.vigente_hasta ?: 'Sin fecha límite'}"></strong></span></div>
-          <p class="gestion-ayuda" th:if="${estadoPersonal.comentario}" th:text="${estadoPersonal.comentario}"></p>
+          <div class="gestion-resumen"><span>Estado registrado: <strong th:text="${estadoPersonal.fecha_retiro != null ? 'Retirado' : (estadoPersonal.activo ? 'Activo' : 'Inactivo')}"></strong></span><span th:if="${estadoPersonal.activo and estadoPersonal.fecha_retiro == null}">Vigencia hasta: <strong th:text="${estadoPersonal.vigente_hasta ?: 'Sin fecha límite'}"></strong></span></div>
+          <p class="gestion-ayuda" th:if="${estadoPersonal.fecha_retiro == null and estadoPersonal.comentario != null}" th:text="${estadoPersonal.comentario}"></p>
           <form th:if="${estadoPersonal.fecha_retiro == null}" class="gestion-form" th:action="@{/colaboradores/{id}/estado(id=${gestion.id})}" method="post">
-            <label class="campo">Acción<select name="activo" required><option value="">Seleccione una acción</option><option value="true">Activar / renovar vigencia</option><option value="false">Inactivar colaborador</option></select></label>
-            <label class="campo">Vigencia hasta<input type="date" name="hasta" th:value="${estadoPersonal.vigente_hasta}"><small>Opcional. En blanco, sin fecha límite. Para renovar, use hoy o una fecha futura.</small></label>
+            <label class="campo">Acción<select name="activo" data-control-vigencia required><option value="">Seleccione una acción</option><option value="true">Activar / renovar vigencia</option><option value="false">Inactivar colaborador</option></select></label>
+            <label class="campo" data-vigencia-nueva style="display:none" hidden>Vigencia hasta<input disabled type="date" name="hasta" th:value="${estadoPersonal.activo ? estadoPersonal.vigente_hasta : null}"><small>Opcional. En blanco, sin fecha límite. Para renovar, use hoy o una fecha futura.</small></label>
             <label class="campo gestion-ancho">Motivo / comentario<textarea name="motivo" required minlength="5" maxlength="500" rows="3" placeholder="Explique por qué realiza este cambio"></textarea><small>Obligatorio, entre 5 y 500 caracteres. Quedará en Incidencias.</small></label>
             <button class="boton boton--primario" type="submit"><i class="fas fa-save" aria-hidden="true"></i> Guardar acción y vigencia</button>
           </form>
@@ -810,7 +811,7 @@
 		</summary>
 
 		<div class="tarjeta__cuerpo">
-			<form th:action="@{/colaboradores/{id}/salario(id=${gestion.id})}" method="post">
+			<form th:if="${estadoPersonal.activo and estadoPersonal.fecha_retiro == null}" th:action="@{/colaboradores/{id}/salario(id=${gestion.id})}" method="post">
 				<div class="bloque-form">
 					<div class="bloque-form__cabecera">
 						<div class="bloque-form__icono"><i class="fas fa-money-bill-wave"></i></div>
@@ -830,9 +831,10 @@
 						<div class="rejilla-2">
 							<label class="campo">
 								<span class="campo__etiqueta">Salario base</span>
-								<input type="number" name="salarioBase" min="0" step="0.01" required
-									   th:value="${salarioActual != null ? salarioActual.salarioBase : ''}"
-									   placeholder="Valor mensual">
+								<input type="text" name="salarioFormateado" inputmode="decimal" maxlength="18" required
+									   th:value="${salarioActual != null ? #numbers.formatDecimal(salarioActual.salarioBase, 1, 'POINT', 2, 'COMMA') : ''}"
+									   aria-describedby="ayuda-salario" placeholder="Ej. 3.000.000,00">
+								<small id="ayuda-salario">Escriba el valor en pesos. Si incluye centavos, use la coma.</small>
 							</label>
 							<label class="campo">
 								<span class="campo__etiqueta">Vigente desde</span>
@@ -875,7 +877,7 @@
 
 		<div class="tarjeta__cuerpo">
 
-			<form th:action="@{/colaboradores/{id}/aptitudes(id=${gestion.id})}" method="post">
+			<form th:if="${estadoPersonal.activo and estadoPersonal.fecha_retiro == null}" th:action="@{/colaboradores/{id}/aptitudes(id=${gestion.id})}" method="post">
 				<div class="bloque-form">
 					<div class="bloque-form__cabecera">
 						<div class="bloque-form__icono"><i class="fas fa-plus"></i></div>
@@ -930,7 +932,7 @@
 						<td data-label="Desde" th:text="${aptitud.vigenteDesde}">2026-01-01</td>
 						<td data-label="Hasta" th:text="${aptitud.vigenteHasta ?: 'Sin vencimiento'}">Sin vencimiento</td>
 						<td class="celda-accion" data-label="Acción">
-							<form th:action="@{/colaboradores/{id}/aptitudes/{asignacionId}/retirar(id=${gestion.id}, asignacionId=${aptitud.id})}"
+							<form th:if="${estadoPersonal.activo and estadoPersonal.fecha_retiro == null}" th:action="@{/colaboradores/{id}/aptitudes/{asignacionId}/retirar(id=${gestion.id}, asignacionId=${aptitud.id})}"
 								  method="post" class="form-linea">
 								<button type="submit" class="boton boton--peligro boton--chico">
 									<i class="fas fa-trash-can"></i> Retirar
@@ -971,7 +973,7 @@
 
 		<div class="tarjeta__cuerpo">
 
-			<form class="form-novedad" th:action="@{/colaboradores/{id}/novedades(id=${gestion.id})}" method="post">
+			<form th:if="${estadoPersonal.activo and estadoPersonal.fecha_retiro == null}" class="form-novedad" th:action="@{/colaboradores/{id}/novedades(id=${gestion.id})}" method="post">
 				<div class="bloque-form">
 					<div class="bloque-form__cabecera">
 						<div class="bloque-form__icono"><i class="fas fa-calendar-minus"></i></div>
@@ -1041,7 +1043,7 @@
 						<td data-label="Desde" th:text="${#temporals.format(registro.desde, 'dd/MM/yyyy hh:mm a')}">fecha</td>
 						<td data-label="Hasta" th:text="${#temporals.format(registro.hasta, 'dd/MM/yyyy hh:mm a')}">fecha</td>
 						<td class="celda-accion" data-label="Acción">
-							<form th:action="@{/colaboradores/{id}/novedades/{registroId}/eliminar(id=${gestion.id}, registroId=${registro.id})}"
+							<form th:if="${estadoPersonal.activo and estadoPersonal.fecha_retiro == null}" th:action="@{/colaboradores/{id}/novedades/{registroId}/eliminar(id=${gestion.id}, registroId=${registro.id})}"
 								  method="post" class="form-linea">
 								<button type="submit" class="boton boton--peligro boton--chico">
 									<i class="fas fa-trash-can"></i> Eliminar
@@ -1063,6 +1065,8 @@
 		</div>
 	</details>
 
+	<script defer th:src="@{/js/cargos-por-area.js}"></script>
+	<script defer th:src="@{/js/salario.js}"></script>
 </div>
 </body>
 

@@ -1,5 +1,10 @@
 package com.mardique.programacion.domain;
 
+import java.util.HashSet;
+import java.util.Set;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -31,4 +36,9 @@ public class Cargo {
 
 	@Column(name = "activo", nullable = false)
 	private boolean activo = true;
+
+	@ElementCollection
+	@CollectionTable(name = "cargo_area", joinColumns = @JoinColumn(name = "cargo_id"))
+	@Column(name = "area_id")
+	private Set<Long> areasPermitidas = new HashSet<>();
 }

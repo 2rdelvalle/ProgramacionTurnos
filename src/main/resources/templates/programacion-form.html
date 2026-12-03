@@ -636,53 +636,6 @@
 			font-size: .8125rem;
 		}
 
-		/* ---- Tipo de extendido: fichas de selección ---- */
-		.prop-form .campo .selector-pills,
-		.prop-form .selector-pills {
-			display: grid;
-			grid-auto-flow: column;
-			grid-auto-columns: minmax(0, 1fr);
-			gap: .5rem;
-			width: 100%;
-			padding: 0;
-			border: 0;
-			background: none;
-			box-shadow: none;
-		}
-		.prop-form .selector-pills__pill { position: relative; display: block; margin: 0; cursor: pointer; }
-		.prop-form .selector-pills__pill input {
-			position: absolute;
-			inset: 0;
-			opacity: 0;
-			width: 100%;
-			height: 100%;
-			margin: 0;
-			cursor: pointer;
-		}
-		.prop-form .selector-pills__pill > span {
-			display: block;
-			padding: .625rem .25rem;
-			border: 1px solid #d5e0ed;
-			border-radius: 10px;
-			background: #fff;
-			color: var(--a-tenue);
-			font-size: .6875rem;
-			font-weight: 800;
-			letter-spacing: .06em;
-			text-align: center;
-			text-transform: uppercase;
-			box-shadow: none;
-			transition: background .15s ease, border-color .15s ease, color .15s ease;
-		}
-		.prop-form .selector-pills__pill:hover > span { border-color: #b9c9dc; color: var(--a-navy); }
-		.prop-form .selector-pills__pill input:checked + span {
-			border-color: var(--a-azul);
-			background: var(--a-azul);
-			color: #fff;
-			box-shadow: 0 3px 10px rgba(23, 68, 117, .22);
-		}
-		.prop-form .selector-pills__pill input:focus-visible + span { outline: 2px solid var(--a-azul); outline-offset: 2px; }
-
 		/* ---- Horas ---- */
 		.prop-form .rango-horas {
 			display: grid;
@@ -1049,7 +1002,7 @@
 			.prop-form .ficha > .bloque-form__cabecera .boton { width: 100%; justify-content: center; }
 			.prop-form .ficha > .bloque-form__cuerpo { padding: 1rem; }
 			.prop-form .panel { padding: 1rem; }
-			.prop-form .selector-pills { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
 			.prop-form .rango-horas { grid-template-columns: 1fr; }
 			.prop-form .rango-horas__flecha { display: none; }
 			.prop-form .agregar { flex-direction: column; align-items: stretch; }
@@ -1247,8 +1200,8 @@
 							<!-- Tipo: grupo de pills en vez de <select> -->
 							<div class="campo">
 								<span class="campo__etiqueta">Tipo de extendido</span>
-								<div class="selector-pills selector-pills--ancho">
-									<label class="selector-pills__pill" th:each="uno : ${tiposProgramacion}">
+								<div class="tipos-turno">
+									<label class="tipo-turno" th:each="uno : ${tiposProgramacion}">
 										<input type="radio"
 											   th:field="*{extendidos[__${it.index}__].tipo}"
 											   th:value="${uno}">
@@ -1313,9 +1266,9 @@
 										   th:errorclass="campo--error" required>
 									<span class="chips-horas" th:if="${!#lists.isEmpty(horariosRapidos)}"
 										  title="Horas guardadas en Turnos y horarios">
-										<button type="button" class="chip-hora" th:each="rapido : ${horariosRapidos}"
+										<span class="horas-periodo" th:each="grupo : ${horariosPorPeriodo}"><strong th:text="${grupo.key}"></strong><span class="horas-opciones"><button type="button" class="chip-hora" th:each="rapido : ${grupo.value}"
 												th:attr="data-hora=${#temporals.format(rapido.hora, 'HH:mm')}"
-												th:title="${rapido.etiqueta}" th:text="${#temporals.format(rapido.hora, 'hh:mm a')}">15:40</button>
+												th:title="${rapido.etiqueta}" th:text="${#temporals.format(rapido.hora, 'hh:mm')}">15:40</button></span></span>
 										<a sec:authorize="hasAnyRole('TALENTO_HUMANO','ADMIN')" class="chip-hora chip-hora--mas" th:href="@{/turnos}" target="_blank"
 										   rel="noopener" title="Agregar o quitar horas rápidas">+ Agregar</a>
 									</span>
@@ -1330,9 +1283,9 @@
 										   th:errorclass="campo--error" required>
 									<span class="chips-horas" th:if="${!#lists.isEmpty(horariosRapidos)}"
 										  title="Horas guardadas en Turnos y horarios">
-										<button type="button" class="chip-hora" th:each="rapido : ${horariosRapidos}"
+										<span class="horas-periodo" th:each="grupo : ${horariosPorPeriodo}"><strong th:text="${grupo.key}"></strong><span class="horas-opciones"><button type="button" class="chip-hora" th:each="rapido : ${grupo.value}"
 												th:attr="data-hora=${#temporals.format(rapido.hora, 'HH:mm')}"
-												th:title="${rapido.etiqueta}" th:text="${#temporals.format(rapido.hora, 'hh:mm a')}">23:56</button>
+												th:title="${rapido.etiqueta}" th:text="${#temporals.format(rapido.hora, 'hh:mm')}">23:56</button></span></span>
 										<a sec:authorize="hasAnyRole('TALENTO_HUMANO','ADMIN')" class="chip-hora chip-hora--mas" th:href="@{/turnos}" target="_blank"
 										   rel="noopener" title="Agregar o quitar horas rápidas">+ Agregar</a>
 									</span>
@@ -1401,16 +1354,16 @@
 							<div class="bloque-form__icono"><i class="fas fa-triangle-exclamation"></i></div>
 							<div>
 								<h3>Motivo de la excepción</h3>
-								<p>Se habilita al seleccionar una persona que requiere nivelación o no cumple la aptitud. En ese caso, el motivo es obligatorio.</p>
+								<p>Indique el motivo si la persona requiere nivelación, le falta una aptitud o supera el tope semanal. Si supera el tope, también debe ajustar el horario.</p>
 							</div>
 						</div>
 						<div class="bloque-form__cuerpo">
 							<label class="campo">
 								<span class="campo__etiqueta">Por qué se elige a esta persona</span>
 								<textarea maxlength="500" th:field="*{extendidos[__${it.index}__].motivoExcepcionCandidato}"
-										  rows="2" disabled th:errorclass="campo--error"
+										  rows="2" th:disabled="${!#fields.hasErrors('extendidos[' + it.index + '].motivoExcepcionCandidato')}" th:errorclass="campo--error"
 										  placeholder="No cumple la aptitud de la operación, o requiere nivelación"></textarea>
-								<span class="campo__error"
+								<span class="campo__error" data-error-excepcion
 									  th:if="${#fields.hasErrors('extendidos[' + __${it.index}__ + '].motivoExcepcionCandidato')}"
 									  th:errors="*{extendidos[__${it.index}__].motivoExcepcionCandidato}">Error</span>
 							</label>
@@ -1448,7 +1401,8 @@
 
 	</form>
 
-	<script th:src="@{/js/lote.js(v=20261123g)}" defer></script>
+	<script th:src="@{/js/fecha-fin-semana.js}" defer></script>
+<script th:src="@{/js/lote.js(v=20261201)}" defer></script>
 	<script th:src="@{/js/chips-horas.js}" defer></script>
 
 	<!--

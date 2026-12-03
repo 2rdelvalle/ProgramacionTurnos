@@ -309,49 +309,6 @@
 		.masiva .parametros .campo--ancho { grid-column: 1 / -1; }
 		.masiva .parametros .campo { margin-bottom: 0; }
 
-		/* ---- Tipo de programación (pills) ---- */
-		.masiva .selector-pills {
-			display: flex;
-			flex-wrap: wrap;
-			gap: .5rem;
-			padding: 0;
-			border: 0;
-			background: none;
-			box-shadow: none;
-		}
-		.masiva .selector-pills__pill { position: relative; display: block; margin: 0; cursor: pointer; flex: 1 1 7rem; }
-		.masiva .selector-pills__pill input {
-			position: absolute;
-			inset: 0;
-			opacity: 0;
-			width: 100%;
-			height: 100%;
-			margin: 0;
-			cursor: pointer;
-		}
-		.masiva .selector-pills__pill > span {
-			display: block;
-			padding: .625rem .5rem;
-			border: 1px solid #d5e0ed;
-			border-radius: 10px;
-			background: #fff;
-			color: var(--a-tenue);
-			font-size: .6875rem;
-			font-weight: 800;
-			letter-spacing: .06em;
-			text-align: center;
-			text-transform: uppercase;
-			transition: background .15s ease, border-color .15s ease, color .15s ease;
-		}
-		.masiva .selector-pills__pill:hover > span { border-color: #b9c9dc; color: var(--a-navy); }
-		.masiva .selector-pills__pill input:checked + span {
-			border-color: var(--a-azul);
-			background: var(--a-azul);
-			color: #fff;
-			box-shadow: 0 3px 10px rgba(23, 68, 117, .22);
-		}
-		.masiva .selector-pills__pill input:focus-visible + span { outline: 2px solid var(--a-azul); outline-offset: 2px; }
-
 		.masiva .nota-lote {
 			margin: 1rem 0 0;
 			font-size: .8125rem;
@@ -604,8 +561,8 @@
 					</label>
 					<div class="campo campo--ancho">
 						<span class="campo__etiqueta">Tipo de programación</span>
-						<div class="selector-pills">
-							<label class="selector-pills__pill" th:each="uno : ${tiposProgramacion}">
+						<div class="tipos-turno">
+							<label class="tipo-turno" th:each="uno : ${tiposProgramacion}">
 								<input type="radio" name="tipo" th:value="${uno}"
 									   th:checked="${uno.name() == 'EXTENDIDO'}">
 								<span th:text="${uno}">TIPO</span>
@@ -697,6 +654,7 @@
 			</div>
 		</div>
 	</form>
+<script th:src="@{/js/fecha-fin-semana.js}" defer></script>
 <script th:src="@{/js/seleccion-masiva.js}" defer></script>
 
 </div>

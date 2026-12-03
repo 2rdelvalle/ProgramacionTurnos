@@ -399,7 +399,7 @@
 		<div class="tarjeta__cuerpo">
 			<form th:action="@{/colaboradores}" th:object="${formulario}" method="post"><div class="alerta alerta--error" th:if="${#fields.hasAnyErrors()}"><p th:each="err : ${#fields.allErrors()}" th:text="${err}"></p></div>
 
-				<label class="campo">Motivo del cambio de estado <textarea th:field="*{motivoEstado}" maxlength="500" placeholder="Obligatorio para activar o inactivar"></textarea></label><div class="rejilla-2"><label class="campo">Vigencia temporal hasta (opcional)<input type="date" th:field="*{vigenteHasta}"></label><label class="campo">Comentario <textarea th:field="*{comentario}" maxlength="500"></textarea></label></div><div class="bloque-form">
+				<label class="campo">Motivo del cambio de estado <textarea th:field="*{motivoEstado}" maxlength="500" placeholder="Obligatorio para activar o inactivar"></textarea></label><div class="rejilla-2"><label class="campo" data-vigencia-nueva th:hidden="*{!activo}" th:style="*{activo ? null : 'display:none'}">Vigencia temporal hasta (opcional)<input type="date" th:disabled="*{!activo}" th:field="*{vigenteHasta}"></label><label class="campo">Comentario <textarea th:field="*{comentario}" maxlength="500"></textarea></label></div><div class="bloque-form">
 					<div class="bloque-form__cabecera">
 						<div class="bloque-form__icono"><i class="fas fa-user"></i></div>
 						<div>
@@ -476,8 +476,9 @@
 							</label>
 							<label class="campo">
 								<span class="campo__etiqueta">Cargo</span>
-								<select th:field="*{cargoId}" required>
-									<option th:each="cargo : ${gestion.cargos}" th:value="${cargo.id}" th:text="${cargo.nombre}">Cargo</option>
+								<select th:field="*{cargoId}" data-cargos-por-area required>
+									<option value="">Seleccione un cargo</option>
+									<option th:each="cargo : ${gestion.cargos}" th:attr="data-areas=${#strings.listJoin(cargo.areas, ',')}" th:value="${cargo.id}" th:text="${cargo.nombre}">Cargo</option>
 								</select>
 							</label>
 							<label class="campo">
@@ -490,7 +491,7 @@
 						</div>
 
 						<label class="check">
-							<input type="checkbox" th:field="*{activo}">
+							<input type="checkbox" data-control-vigencia th:field="*{activo}">
 							<span>Colaborador activo para programación</span>
 						</label>
 					</div>
@@ -522,12 +523,17 @@
 			<span class="sec-icono sec-icono--cian" aria-hidden="true"><i class="fas fa-briefcase"></i></span>
 			<div class="tarjeta__titulo-grupo">
 				<h2>Crear un cargo nuevo</h2>
-				<p>Si el cargo que necesita no está en la lista, créelo aquí.</p>
+				<p>Seleccione el área y escriba el nombre del cargo. Puede asociar un cargo existente a otra área.</p>
 			</div>
 		</div>
 
 		<div class="tarjeta__cuerpo">
 			<form th:action="@{/colaboradores/cargos}" method="post" class="rejilla-2">
+				<label class="campo"><span class="campo__etiqueta">Área del cargo</span>
+					<select name="areaId" required><option value="">Seleccione el área</option>
+						<option th:each="area : ${gestion.areas}" th:value="${area.id}" th:text="${area.nombre}"></option>
+					</select>
+				</label>
 				<label class="campo">
 					<span class="campo__etiqueta">Nombre del cargo</span>
 					<input maxlength="80" type="text" name="nombre" placeholder="Operador de cargador frontal" required>
@@ -541,6 +547,7 @@
 		</div>
 	</div>
 
+	<script defer th:src="@{/js/cargos-por-area.js}"></script>
 </div>
 </body>
 </html>

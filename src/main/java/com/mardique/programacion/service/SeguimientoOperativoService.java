@@ -131,7 +131,7 @@ public class SeguimientoOperativoService {
         Long area = ((Number)c.get("area_id")).longValue(); alcance.verificar(area);
         if(c.get("fecha_retiro")!=null) throw new IllegalArgumentException("El colaborador está retirado. Su historial se conserva; no se puede renovar como una vigencia temporal.");
         Map<String,Object> f = new HashMap<>(); f.put("id",id); f.put("activo",activo);
-        f.put("hasta",hasta); f.put("motivo",motivo);
+        f.put("hasta",activo ? hasta : null); f.put("motivo",motivo);
         db.update("UPDATE colaborador SET activo=:activo,vigente_hasta=:hasta,comentario=:motivo WHERE id=:id",f);
         evento(area,"colaborador",id,activo ? "ACTIVACIÓN / RENOVACIÓN" : "INACTIVACIÓN",motivo);
     }
@@ -159,7 +159,7 @@ public class SeguimientoOperativoService {
         Long area=((Number)c.get("area_id")).longValue();alcance.verificar(area);
         if(c.get("fecha_retiro")!=null)throw new IllegalArgumentException("El retiro ya fue registrado.");
         if(c.get("fecha_ingreso")!=null && fecha.isBefore(((java.sql.Date)c.get("fecha_ingreso")).toLocalDate()))throw new IllegalArgumentException("El retiro no puede ser anterior al ingreso.");
-        db.update("UPDATE colaborador SET activo=false,fecha_retiro=:fecha,motivo_retiro=:motivo,comentario=:motivo WHERE id=:id",Map.of("id",id,"fecha",fecha,"motivo",motivo));
+        db.update("UPDATE colaborador SET activo=false,vigente_hasta=NULL,fecha_retiro=:fecha,motivo_retiro=:motivo,comentario=:motivo WHERE id=:id",Map.of("id",id,"fecha",fecha,"motivo",motivo));
         evento(area,"colaborador",id,"RETIRO · "+fecha,motivo);
     }
     @PreAuthorize("hasRole('ADMIN')")

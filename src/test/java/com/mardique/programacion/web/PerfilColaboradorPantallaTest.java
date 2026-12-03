@@ -255,11 +255,9 @@ class PerfilColaboradorPantallaTest {
 		assertThat(sms.getTipo()).isEqualTo(TipoSms.ASIGNACION);
 		assertThat(sms.getEstado()).isEqualTo(EstadoSms.PENDIENTE);
 		assertThat(sms.getCelularDestino()).isEqualTo("3001234567");
-		assertThat(sms.getMensaje()).contains("Mardique: se te asigno")
-				.contains("Motivo: Cierre de basculas nocturnas").contains("KDX915")
-				.contains("Luis Perez").contains("Confirma asistencia")
-				.as("el mensaje nunca pasa del tope de dos segmentos")
-				.hasSizeLessThanOrEqualTo(320);
+		assertThat(sms.getMensaje()).contains("_Turno confirmado_", "*Turno:* Extendido", "*Horario:*")
+				.contains("*Motivo:* Cierre de basculas nocturnas", "*Vehículo:* KDX915",
+						"*Conductor:* Luis Perez", "*Ruta:* Barrio Los Calamares");
 	}
 
 	@Test
@@ -285,7 +283,7 @@ class PerfilColaboradorPantallaTest {
 
 		String bandeja = mvc.perform(get("/notificaciones/sms").session(sesionDe("talentohumano")))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-		assertThat(bandeja).contains("KDX915").contains("Confirma asistencia").contains("PENDIENTE");
+		assertThat(bandeja).contains("KDX915").contains("Transporte asignado").contains("PENDIENTE");
 
 		String fallidos = mvc.perform(get("/notificaciones/sms").param("estado", "FALLIDO")
 				.session(sesionDe("talentohumano"))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();

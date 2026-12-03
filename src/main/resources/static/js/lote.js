@@ -272,9 +272,9 @@
 		var necesitaExcepcion = elegida && elegida.dataset.excepcion === "1";
 		var motivo = bloque.querySelector("textarea");
 		var escrito = motivo && motivo.value.trim() !== "";
-		var conError = bloque.querySelector(".campo__error") !== null;
+		var conError = !!bloque.querySelector("[data-error-excepcion]");
 		ocultar(bloque, false);
-        if(motivo){motivo.disabled=!necesitaExcepcion;motivo.required=!!necesitaExcepcion;if(!necesitaExcepcion)motivo.value="";}
+        if(motivo){motivo.disabled=!(necesitaExcepcion || conError);motivo.required=!motivo.disabled;if(motivo.disabled && elegida && elegida.dataset.excepcion==="0")motivo.value="";}
 	}
 
 	function mostrarDetalleCandidato(ficha) {
@@ -380,6 +380,9 @@
 				var promedio=candidatos.reduce(function(s,c){return s+Number(c.horasEjecutadas || 0);},0)/Math.max(1,candidatos.length);
                 candidatos.forEach(function (candidato) {
 					var marcas = [];
+                    var tipo = ficha.querySelector('input[name$=".tipo"]:checked');
+                    var semanal = candidato.superaTopeSemanal && tipo && tipo.value !== "INGRESO";
+                    if (semanal) marcas.push("Supera el tope semanal. Ajuste el horario para enviar.");
 					if (candidato.requiereNivelacion) {
 						marcas.push("REQUIERE NIVELACIÓN");
 					}
@@ -397,7 +400,7 @@
 					opcion.dataset.detalle = candidato.horasEjecutadas + " h acumuladas · "
 						+ (marcas.length ? marcas.join(" · ") : "Cumple aptitudes y está disponible.");
 					opcion.dataset.excepcion =
-						(candidato.requiereNivelacion || !candidato.cumpleAptitud) ? "1" : "0";
+						(semanal || candidato.requiereNivelacion || !candidato.cumpleAptitud) ? "1" : "0";
 					/*
 					 * Nadie queda deshabilitado. Antes se bloqueaba a quien no
 					 * cumplía los requisitos y no había forma de marcar la excepción:
@@ -680,7 +683,7 @@
 			cargarCandidatos(ficha);
 			return;
 		}
-		if (evento.target.matches("select, input[type=date], input[type=time]")) {
+		if (evento.target.matches("select, input[type=date], input[type=time]") || evento.target.matches("input[type=radio]")) {
 			cargarCandidatos(ficha);
 		}
 	});

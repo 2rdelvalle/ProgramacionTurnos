@@ -189,10 +189,10 @@ public class ConsultaController {
 
 	@PreAuthorize("hasRole('TALENTO_HUMANO')")
 	@PostMapping("/colaboradores/cargos")
-	public String crearCargo(@RequestParam String nombre, RedirectAttributes redireccion) {
+	public String crearCargo(@RequestParam String nombre, @RequestParam Long areaId, RedirectAttributes redireccion) {
 		try {
-			gestionColaboradores.crearCargo(nombre);
-			redireccion.addFlashAttribute("mensaje", "Cargo creado correctamente.");
+			gestionColaboradores.crearCargo(nombre, areaId);
+			redireccion.addFlashAttribute("mensaje", "Cargo disponible en el área seleccionada.");
 		} catch (IllegalArgumentException | IllegalStateException excepcion) {
 			redireccion.addFlashAttribute("error", excepcion.getMessage());
 		}
@@ -256,10 +256,25 @@ try {
 
 	@PreAuthorize("hasRole('TALENTO_HUMANO')")
 	@PostMapping("/colaboradores/{id}/salario")
-	public String guardarSalario(@PathVariable Long id, @RequestParam BigDecimal salarioBase,
+	public String guardarSalario(@PathVariable Long id, @RequestParam(required = false) String salarioBase,
+			@RequestParam(required = false) String salarioFormateado,
 			@RequestParam LocalDate vigenciaDesde, RedirectAttributes redireccion) {
-		salarios.guardar(id, salarioBase, vigenciaDesde);
-		redireccion.addFlashAttribute("mensaje", "Salario actualizado correctamente.");
+		try {
+			String importe = salarioBase;
+			if (salarioFormateado != null) {
+				if (salarioFormateado.length() > 18 || !salarioFormateado.matches("(?:[0-9]{1,12}|[0-9]{1,3}(?:\\.[0-9]{3}){1,3})(?:,[0-9]{1,2})?")) {
+					throw new IllegalArgumentException("Revise el salario. Ejemplo: 3.000.000,50.");
+				}
+				importe = salarioFormateado.replace(".", "").replace(',', '.');
+			}
+			if (importe == null || importe.length() > 15 || !importe.matches("[0-9]{1,12}(?:\\.[0-9]{1,2})?")) {
+				throw new IllegalArgumentException("El salario admite hasta 12 cifras en pesos y dos centavos decimales.");
+			}
+			salarios.guardar(id, new BigDecimal(importe), vigenciaDesde);
+			redireccion.addFlashAttribute("mensaje", "Salario actualizado correctamente.");
+		} catch (IllegalArgumentException | IllegalStateException ex) {
+			redireccion.addFlashAttribute("error", ex.getMessage());
+		}
 		return "redirect:/colaboradores/" + id + "/editar";
 	}
 

@@ -158,7 +158,7 @@
 		}
 		.ajuste .panel-identidad__meta {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(8rem, auto));
+			grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), auto));
 			gap: 1rem 1.25rem;
 			margin: 0;
 			padding-left: 1.25rem;
@@ -703,9 +703,9 @@
 								<input type="datetime-local" th:field="*{inicio}" th:errorclass="campo--error">
 								<span class="chips-horas" th:if="${!#lists.isEmpty(horariosRapidos)}"
 									  title="Horas guardadas en Turnos y horarios">
-								<button type="button" class="chip-hora" th:each="rapido : ${horariosRapidos}"
+								<span class="horas-periodo" th:each="grupo : ${horariosPorPeriodo}"><strong th:text="${grupo.key}"></strong><span class="horas-opciones"><button type="button" class="chip-hora" th:each="rapido : ${grupo.value}"
 										th:attr="data-hora=${#temporals.format(rapido.hora, 'HH:mm')}"
-										th:title="${rapido.etiqueta}" th:text="${#temporals.format(rapido.hora, 'hh:mm a')}">15:40</button>
+										th:title="${rapido.etiqueta}" th:text="${#temporals.format(rapido.hora, 'hh:mm')}">15:40</button></span></span>
 								<a sec:authorize="hasAnyRole('TALENTO_HUMANO','ADMIN')" class="chip-hora chip-hora--mas" th:href="@{/turnos}" target="_blank"
 								   rel="noopener" title="Agregar o quitar horas rápidas">+ Agregar</a>
 							</span>
@@ -718,9 +718,9 @@
 								<input type="datetime-local" th:field="*{fin}" th:errorclass="campo--error">
 								<span class="chips-horas" th:if="${!#lists.isEmpty(horariosRapidos)}"
 									  title="Horas guardadas en Turnos y horarios">
-								<button type="button" class="chip-hora" th:each="rapido : ${horariosRapidos}"
+								<span class="horas-periodo" th:each="grupo : ${horariosPorPeriodo}"><strong th:text="${grupo.key}"></strong><span class="horas-opciones"><button type="button" class="chip-hora" th:each="rapido : ${grupo.value}"
 										th:attr="data-hora=${#temporals.format(rapido.hora, 'HH:mm')}"
-										th:title="${rapido.etiqueta}" th:text="${#temporals.format(rapido.hora, 'hh:mm a')}">23:56</button>
+										th:title="${rapido.etiqueta}" th:text="${#temporals.format(rapido.hora, 'hh:mm')}">23:56</button></span></span>
 								<a sec:authorize="hasAnyRole('TALENTO_HUMANO','ADMIN')" class="chip-hora chip-hora--mas" th:href="@{/turnos}" target="_blank"
 								   rel="noopener" title="Agregar o quitar horas rápidas">+ Agregar</a>
 							</span>

@@ -25,6 +25,33 @@ class EstadosLaboralesTest {
  @Autowired CandidatoProgramacionService candidatos; @Autowired ActualUsuario usuario;
  @Autowired ColaboradorRepository personas; @Autowired ColaboradorNoDisponibleRepository ausencias;
  @Autowired NovedadRepository novedades; @Autowired ColaboradorGestionService gestion;
+ @Test @WithUserDetails("talentohumano")
+ void restringeElCargoAlAreaSeleccionada() throws Exception {
+  Long sistemas = db.queryForObject("select id from area where codigo='SIS'", Long.class);
+  Long otra = db.queryForObject("select min(id) from area where activa and id<>?", Long.class, sistemas);
+  gestion.crearCargo("Analista de pruebas del área", sistemas);
+  Long cargo = db.queryForObject("select id from cargo where nombre=?", Long.class, "Analista de pruebas del área");
+  FormularioColaborador form = new FormularioColaborador();
+  form.setAreaId(otra); form.setCargoId(cargo); form.setDocumento("PRUEBACARGO");
+  form.setNombres("Persona"); form.setApellidos("Prueba");
+  assertThatThrownBy(() -> gestion.crearColaborador(form)).hasMessageContaining("cargo asociado");
+  mvc.perform(get("/colaboradores/nuevo")).andExpect(status().isOk())
+      .andExpect(content().string(org.hamcrest.Matchers.containsString("data-cargos-por-area")));
+ }
+ @Test @WithUserDetails("talentohumano") void inactivarOcultaVigenciaYBloqueaEdicionHastaReactivar() throws Exception {
+  Long id=db.queryForObject("SELECT id FROM colaborador WHERE activo AND fecha_retiro IS NULL ORDER BY id LIMIT 1",Long.class);
+  LocalDate futura=LocalDate.now().plusYears(1);
+  seguimiento.estadoColaborador(id,false,futura,"Inactivación temporal");
+  assertThat(seguimiento.estadoPersonal(id).get("vigente_hasta")).isNull();
+  db.update("UPDATE colaborador SET vigente_hasta=? WHERE id=?",futura,id);
+  var auth=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+  var html=mvc.perform(get("/colaboradores/{id}/editar",id)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+  org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(auth);
+  assertThat(html).doesNotContain("Vigencia hasta:").contains("Inactivo");
+  assertThatThrownBy(()->gestion.actualizarTurno(id,null)).isInstanceOf(IllegalArgumentException.class);
+  seguimiento.estadoColaborador(id,true,futura,"Reactivación autorizada");
+  assertThat(seguimiento.estadoPersonal(id).get("vigente_hasta")).isEqualTo(java.sql.Date.valueOf(futura));
+ }
  @Test @WithUserDetails("basculas") void coordinadorVeNovedadConFechasSinObservacionesPrivadas()throws Exception {
   Long area=usuario.principal().areaIds().iterator().next();
   var p=personas.findByAreaIdAndActivoTrue(area).getFirst();

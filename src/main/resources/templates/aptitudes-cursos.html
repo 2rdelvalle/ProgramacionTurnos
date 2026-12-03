@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es" th:replace="~{fragments/layout :: pagina('Aptitudes y cursos', 'aptitudes', ~{::contenido})}">
+<html lang="es" th:replace="~{fragments/layout :: pagina('Aptitudes y cursos', 'operaciones', ~{::contenido})}">
 <body>
 <div th:fragment="contenido" class="op-cat">
 
@@ -484,6 +484,10 @@
 			</p>
 		</div>
 	</section>
+<div class="acciones-seccion acceso-centrado navegacion-seccion">
+	<a class="boton nav-volver" th:href="@{/operaciones}"><i class="fas fa-arrow-left" aria-hidden="true"></i> Volver a Operaciones</a>
+</div>
+
 
 	<!-- ======== ALTA APTITUD ======== -->
 	<details class="tarjeta tarjeta--alta detalle">

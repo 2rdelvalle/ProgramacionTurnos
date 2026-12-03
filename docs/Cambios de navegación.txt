@@ -1,0 +1,25 @@
+NAVEGACIÓN DEL APLICATIVO DE TURNOS
+Sociedad Portuaria Mardique · 2 de diciembre de 2026
+
+Cómo encontrar cada pantalla
+
+Administración de Sistemas
+Entre desde la barra lateral. En esta pantalla puede abrir Usuarios y accesos, Áreas y cargos, Parámetros laborales e Incidencias. Cada una tiene un botón «Volver a Administración de Sistemas». Esta entrada está disponible para el rol de Sistemas.
+
+Programaciones
+«Personal de hoy» abre el día actual desde la barra lateral. Dentro de Programaciones, «Personal del día» abre las personas y servicios de la fecha consultada. «Configurar turnos y horarios» abre el catálogo para Talento Humano y Sistemas. Desde ambas pantallas se puede volver a Programaciones. «Proponer extendido» y «Por aprobar» conservan sus accesos directos para los perfiles autorizados.
+
+Operaciones
+Abra «Aptitudes y cursos» para consultar el catálogo. Pulse «Volver a Operaciones» para regresar. Pueden entrar Coordinación de Operaciones, Talento Humano y Sistemas.
+
+Meriendas y cenas
+«Recepción de alimentos» abre la recepción del día. Sistemas también ve «Configurar horarios» para cambiar las horas que dan derecho a merienda o cena. Ambos recorridos permiten regresar a la fecha consultada.
+
+Transporte
+Abra «Vehículos» para consultar el catálogo. «Volver a Transporte» recupera el día seleccionado.
+
+Cómo reconocer los botones
+Los accesos agrupados tienen fondo azul oscuro y texto blanco. Los botones de regreso tienen fondo claro, texto azul y el nombre de la pantalla de destino. La barra lateral señala la sección a la que pertenece la pantalla abierta.
+
+Verificación local de la entrega
+Se comprobaron los accesos con Sistemas, Talento Humano, Coordinación de Operaciones y Coordinación de Área. Pasaron las 54 pruebas Java seleccionadas para estos módulos y permisos y las 31 pruebas JavaScript. En Chrome, con un perfil de Sistemas, se recorrieron 10 rutas de ida y vuelta en anchos de 360 y 1440 píxeles. En cada regreso se comprobó el destino, la fecha cuando correspondía y el contraste del texto del botón.

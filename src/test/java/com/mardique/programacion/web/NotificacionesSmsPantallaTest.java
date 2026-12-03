@@ -254,7 +254,7 @@ class NotificacionesSmsPantallaTest {
 		NotificacionSms aviso = cola.get(0);
 		assertThat(aviso.getTipo()).as("con ruta asignada el aviso es el de asignación")
 				.isEqualTo(TipoSms.ASIGNACION);
-		assertThat(aviso.getMensaje()).contains("JHT310").contains("Confirma asistencia")
+		assertThat(aviso.getMensaje()).contains("*Vehículo:* JHT310", "_Turno confirmado_", "*Horario:*")
 				.contains("Turno para probar la bandeja de SMS");
 		assertThat(aviso.getEstado()).isEqualTo(EstadoSms.PENDIENTE);
 	}

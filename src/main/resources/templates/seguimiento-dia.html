@@ -3,6 +3,10 @@
 <body>
 <main th:fragment="contenido" class="entrega-pagina">
 <header class="gestion-hero"><span class="gestion-icono"><i class="fas fa-calendar-day" aria-hidden="true"></i></span><div><span class="gestion-eyebrow">PROGRAMACIÓN DE TURNOS</span><h1>Personal programado del día</h1><p>Personal asignado y estado de sus servicios para el día consultado.</p></div></header>
+<div class="acciones-seccion acceso-centrado navegacion-seccion">
+	<a class="boton nav-volver" th:href="@{/programaciones(dia=${dia})}"><i class="fas fa-arrow-left" aria-hidden="true"></i> Volver a Programaciones</a>
+</div>
+
 <div class="alerta alerta--error" th:if="${error}" th:text="${error}">
 </div>
 <div class="alerta" th:if="${mensaje}" th:text="${mensaje}">

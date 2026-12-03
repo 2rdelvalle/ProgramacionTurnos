@@ -162,7 +162,7 @@ class EntregaOperativaTest {
             .param("motivo","Terminación temporal registrada desde su perfil"))
             .andExpect(redirectedUrl("/colaboradores/"+id+"/editar")).andExpect(flash().attributeExists("mensaje"));
         mvc.perform(get("/colaboradores/"+id+"/editar")).andExpect(status().isOk())
-            .andExpect(content().string(org.hamcrest.Matchers.containsString("Acción y vigencia del colaborador")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("Estado del colaborador")))
             .andExpect(model().attributeExists("estadoPersonal"));
         mvc.perform(get("/colaboradores").param("q",persona.get("documento").toString())).andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("/colaboradores/"+id+"/editar")))

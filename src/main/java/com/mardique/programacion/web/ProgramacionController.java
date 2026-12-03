@@ -517,7 +517,7 @@ public class ProgramacionController {
 
 		modelo.addAttribute("programacion", propuesta);
 		modelo.addAttribute("formulario", formulario);
-		modelo.addAttribute("horariosRapidos", horariosOrdenados());
+		cargarHorariosRapidos(modelo);
 		return "programacion-ajuste";
 	}
 
@@ -716,7 +716,7 @@ public class ProgramacionController {
 		// Los botones de hora del formulario. Se leen del repositorio y no de
 		// TurnoGestionService: ese servicio exige rol de Talento Humano y este
 		// formulario es del coordinador.
-		modelo.addAttribute("horariosRapidos", horariosOrdenados());
+		cargarHorariosRapidos(modelo);
 		// Horario de cada persona (entrada, salida y fin especial de lunes y
 		// martes) para que el formulario rellene las horas solo al elegir
 		// persona y fecha, y para el aviso de duración.
@@ -738,10 +738,16 @@ public class ProgramacionController {
 	 * pasar por JPA) ese orden no coincide con el que ve el usuario. Se vuelve
 	 * a ordenar por la hora de la entidad, que es la que se pinta.
 	 */
-	private List<HorarioFrecuente> horariosOrdenados() {
-		return horariosRapidos.findByActivoTrueOrderByHoraAsc().stream()
-				.sorted(Comparator.comparing(HorarioFrecuente::getHora))
-				.toList();
+	private void cargarHorariosRapidos(Model modelo) {
+		var porMinuto = new java.util.TreeMap<LocalTime, HorarioFrecuente>();
+		horariosRapidos.findByActivoTrueOrderByHoraAsc().stream()
+				.sorted(Comparator.comparing(HorarioFrecuente::getId))
+				.forEach(h -> porMinuto.putIfAbsent(h.getHora().withSecond(0).withNano(0), h));
+		Map<String, List<HorarioFrecuente>> periodos = new LinkedHashMap<>();
+		porMinuto.forEach((hora, opcion) -> periodos.computeIfAbsent(hora.getHour() < 12 ? "AM" : "PM",
+				k -> new ArrayList<>()).add(opcion));
+		modelo.addAttribute("horariosRapidos", List.copyOf(porMinuto.values()));
+		modelo.addAttribute("horariosPorPeriodo", periodos);
 	}
 
 	/**

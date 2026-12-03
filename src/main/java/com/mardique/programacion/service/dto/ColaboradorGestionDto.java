@@ -16,7 +16,7 @@ public record ColaboradorGestionDto(Long id, String documento, String nombres, S
 	public record AreaDto(Long id, String nombre) {
 	}
 
-	public record CargoDto(Long id, String nombre) {
+	public record CargoDto(Long id, String nombre, List<Long> areas) {
 	}
 
 	public record TurnoDto(Long id, String nombre) {

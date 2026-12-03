@@ -20,5 +20,5 @@ import java.math.BigDecimal;
  */
 public record CandidatoProgramacionDto(Long id, String nombreCompleto, BigDecimal horasEjecutadas,
 		boolean compatible, boolean cumpleAptitud, boolean requiereNivelacion, boolean disponible,
-		String detalle) {
+		String detalle, boolean superaTopeSemanal) {
 }

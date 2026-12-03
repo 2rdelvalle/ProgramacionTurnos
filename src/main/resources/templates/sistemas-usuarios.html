@@ -1,7 +1,11 @@
 <!DOCTYPE html>
-<html lang="es" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: pagina('Usuarios y accesos', 'usuarios', ~{::contenido})}">
+<html lang="es" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: pagina('Usuarios y accesos', 'sistemas', ~{::contenido})}">
 <body><main th:fragment="contenido" class="entrega-pagina usuarios-accesos">
 <header class="gestion-hero"><span class="gestion-icono"><i class="fas fa-user-shield" aria-hidden="true"></i></span><div><span class="gestion-eyebrow">SISTEMAS · ADMINISTRACIÓN</span><h1>Usuarios y accesos</h1><p>Administre cuentas, contraseñas, roles y áreas autorizadas.</p></div></header>
+<div class="acciones-seccion acceso-centrado navegacion-seccion">
+	<a class="boton nav-volver" th:href="@{/sistemas}"><i class="fas fa-arrow-left" aria-hidden="true"></i> Volver a Administración de Sistemas</a>
+</div>
+
 <div class="alerta alerta--error" th:if="${error}" th:text="${error}"></div>
 <section class="gestion-selector"><form method="get" class="filtros"><label class="campo">Usuario a gestionar<select name="id"><option value="">Crear nuevo usuario</option><option th:each="u : ${usuarios}" th:value="${u.id}" th:selected="${u.id == idSeleccionado}" th:text="${u.username + ' · ' + u.nombre_completo + (u.activo ? '' : ' · Inactivo')}"></option></select></label><button class="boton boton--primario">Abrir cuenta</button><a class="boton boton--fantasma" th:href="@{/sistemas/usuarios}">Nueva cuenta</a></form></section>
 <details class="tarjeta gestion-desplegable"><summary class="tarjeta__cabecera"><span class="gestion-icono"><i class="fas fa-user-cog"></i></span><div><h2 th:text="${idSeleccionado == null ? 'Crear usuario' : 'Cambiar perfil y accesos'}"></h2><p>Cuenta, permisos y áreas asignadas</p></div><i class="fas fa-chevron-down"></i></summary><div class="tarjeta__cuerpo">

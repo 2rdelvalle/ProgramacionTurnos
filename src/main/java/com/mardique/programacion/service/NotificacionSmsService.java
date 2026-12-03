@@ -35,7 +35,8 @@ import com.mardique.programacion.repository.ViajePasajeroRepository;
 @Service
 public class NotificacionSmsService {
 
-	private static final DateTimeFormatter FORMATO = DateTimeFormatter.ofPattern("dd/MM hh:mm a", java.util.Locale.US);
+	private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM");
+	private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("hh:mm a", Locale.US);
 
 	/**
 	 * Reintento máximo por mensaje. Sin este tope, un número inválido reintentaba
@@ -43,8 +44,6 @@ public class NotificacionSmsService {
 	 */
 	static final int MAX_INTENTOS = 5;
 
-	/** Tope del SMS: dos segmentos de 160 caracteres. */
-	static final int LIMITE_MENSAJE = 320;
 
 	/**
 	 * Estados desde los que tiene sentido avisar la asignación: lo que ya está
@@ -137,54 +136,40 @@ public class NotificacionSmsService {
         return crear(programacion, TipoSms.ASIGNACION, smsAsignacion(programacion, pasajero));
 	}
 
-	/**
-	 * El texto del aviso de asignación, compartido por la cola de SMS y por el
-	 * enlace de WhatsApp del perfil: ambos canales dicen exactamente lo mismo.
-	 *
-	 * <p>El motivo es lo único de largo impredecible, así que es lo primero que
-	 * se recorta si el mensaje pasa del tope; el horario, el vehículo y la
-	 * llamada a la acción nunca se cortan.
-	 *
-	 * @param programacion turno a describir.
-	 * @return el mensaje, siempre dentro del tope de {@link #LIMITE_MENSAJE}.
-	 */
+	/** Comparte el mismo aviso entre la cola y el enlace de WhatsApp del perfil. */
 	public String mensajeAsignacion(ProgramacionExtendido programacion) {
 		return mensajeAsignacion(programacion, pasajeros.findByProgramacionId(programacion.getId()).orElse(null));
 	}
 
-	/**
-	 * El mismo mensaje con el vehículo ya cargado: el perfil lo usa para no
-	 * repetir una consulta por turno al armar el historial completo.
-	 *
-	 * @param programacion turno a describir.
-	 * @param pasajero     vínculo con el viaje (y su vehículo), o {@code null}
-	 *                    si la programación no tiene vehículo asignado.
-	 * @return el mensaje, siempre dentro del tope.
-	 */
 	public String mensajeAsignacion(ProgramacionExtendido programacion, ViajePasajero pasajero) {
-		String texto = construirAsignacion(programacion, programacion.getMotivo(), pasajero);
-		if (texto.length() <= LIMITE_MENSAJE) {
-			return texto;
-		}
-		String recortado = construirAsignacion(programacion, "", pasajero);
-		int disponible = LIMITE_MENSAJE - recortado.length() - 1;
-		String motivo = disponible > 0
-				? programacion.getMotivo().substring(0, Math.min(programacion.getMotivo().length(), disponible)) + "…"
-				: "";
-		texto = construirAsignacion(programacion, motivo, pasajero);
-		return texto.length() <= LIMITE_MENSAJE ? texto : texto.substring(0, LIMITE_MENSAJE - 1) + "…";
+		return smsAsignacion(programacion, pasajero);
 	}
 
 	static String smsAsignacion(ProgramacionExtendido turno, ViajePasajero pasajero) {
-        String aviso = comunicado(turno, "Turno confirmado", turno.getMotivo());
-        if (pasajero == null) return aviso;
-        var vehiculo = pasajero.getViaje().getVehiculo();
-        aviso += "\n*Vehículo:* " + vehiculo.getPlaca();
-        if (vehiculo.getConductor() != null) aviso += "\n*Conductor:* " + vehiculo.getConductor();
-        if (pasajero.getColaborador() != null && pasajero.getColaborador().getPuntoResidencia() != null)
-            aviso += "\n*Recogida o destino:* " + pasajero.getColaborador().getPuntoResidencia();
-        return aviso;
-    }
+		String aviso = comunicado(turno, "Turno confirmado", turno.getMotivo());
+		if (pasajero == null) return aviso;
+		var vehiculo = pasajero.getViaje().getVehiculo();
+		var texto = new StringBuilder(aviso).append("\n\n*Transporte asignado*")
+				.append("\n• *Vehículo:* ").append(vehiculo.getPlaca());
+		if (vehiculo.getConductor() != null && !vehiculo.getConductor().isBlank()) {
+			texto.append("\n• *Conductor:* ").append(vehiculo.getConductor().strip());
+		}
+		var persona = pasajero.getColaborador();
+		if (persona != null) {
+			String lugar = persona.getLugarResidencia();
+			String ubicacion = persona.getUbicacionResidencia();
+			String punto = persona.getPuntoResidencia();
+			if (lugar != null && ubicacion != null && barrio(lugar).equalsIgnoreCase(barrio(ubicacion))) {
+				punto = lugar.strip().length() >= ubicacion.strip().length() ? lugar.strip() : ubicacion.strip();
+			}
+			texto.append("\n• *Ruta:* ").append(punto);
+		}
+		return texto.toString();
+	}
+
+	private static String barrio(String valor) {
+		return valor.strip().replaceFirst("(?iu)^barrio\\s+", "").replaceAll("\\s+", " ");
+	}
 
     private static String comunicado(ProgramacionExtendido turno, String asunto, String motivo) {
         String tipo = switch (turno.getTipo()) {
@@ -194,32 +179,16 @@ public class NotificacionSmsService {
             case DOMINGO -> "Domingo";
             case FESTIVO -> "Festivo";
         };
-        String aviso = "*" + asunto + "*\n\n" + turno.getColaborador().getNombreCompleto()
-                + "\n*Tipo:* " + tipo
-                + "\n*Entrada:* " + turno.getInicioEfectivo().format(FORMATO)
-                + "\n*Salida:* " + turno.getFinEfectivo().format(FORMATO);
-        return motivo == null || motivo.isBlank() ? aviso : aviso + "\n*Motivo:* " + motivo;
+        var inicio = turno.getInicioEfectivo();
+        var fin = turno.getFinEfectivo();
+        String horario = inicio.toLocalDate().equals(fin.toLocalDate())
+                ? inicio.format(FECHA) + " de " + inicio.format(HORA) + " a " + fin.format(HORA)
+                : inicio.format(FECHA) + " " + inicio.format(HORA) + " a " + fin.format(FECHA) + " " + fin.format(HORA);
+        String aviso = "*SOCIEDAD PORTUARIA MARDIQUE*\nTalento Humano | _" + asunto + "_\n\n*"
+                + turno.getColaborador().getNombreCompleto().strip().toUpperCase(Locale.ROOT)
+                + "*\n• *Turno:* " + tipo + "\n• *Horario:* " + horario;
+        return motivo == null || motivo.isBlank() ? aviso : aviso + "\n• *Motivo:* " + motivo;
     }
-
-    private static String construirAsignacion(ProgramacionExtendido programacion, String motivo,
-			ViajePasajero pasajero) {
-		StringBuilder texto = new StringBuilder("Mardique: se te asigno ")
-				.append(programacion.getTipo().name().toLowerCase(Locale.ROOT)).append(' ')
-				.append(programacion.getInicioEfectivo().format(FORMATO)).append(" a ")
-				.append(programacion.getFinEfectivo().format(FORMATO)).append(". Motivo: ").append(motivo)
-				.append('.');
-		if (pasajero != null) {
-			texto.append(" Vehiculo ").append(pasajero.getViaje().getVehiculo().getPlaca());
-			if (pasajero.getViaje().getVehiculo().getConductor() != null) {
-				texto.append(" (conductor ").append(pasajero.getViaje().getVehiculo().getConductor()).append(')');
-			}
-			if (pasajero.getColaborador() != null) {
-				texto.append(", recogida o destino ").append(pasajero.getColaborador().getPuntoResidencia());
-			}
-			texto.append('.');
-		}
-		return texto.append(" Confirma asistencia.").toString();
-	}
 
 	/**
 	 * Enlace de WhatsApp con el mensaje ya armado: la vía gratuita de avisar a

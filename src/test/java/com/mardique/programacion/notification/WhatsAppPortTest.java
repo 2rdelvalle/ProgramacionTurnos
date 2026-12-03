@@ -23,11 +23,15 @@ class WhatsAppPortTest {
         server.start();
         try {
             var client = new WhatsAppPort("http://127.0.0.1:"+server.getAddress().getPort(),"local","mardique");
-            String motivo = "Mantenimiento ".repeat(40);
+            String cabecera = "*SOCIEDAD PORTUARIA MARDIQUE*";
+            String motivo = cabecera + "\nTalento Humano | _Turno confirmado_\n" + "Mantenimiento ".repeat(40);
             assertEquals("prueba", client.enviar("3000000001",motivo));
+            assertEquals(request.get().indexOf(cabecera), request.get().lastIndexOf(cabecera));
+            assertTrue(request.get().contains(cabecera));
+            assertFalse(request.get().contains("*Sociedad Portuaria Mardique*"));
             assertTrue(request.get().startsWith("local "));
             assertTrue(request.get().contains("573000000001"));
-            assertTrue(request.get().contains(motivo));
+            assertTrue(request.get().contains("Mantenimiento ".repeat(40)));
         } finally {server.stop(0);}
     }
 }

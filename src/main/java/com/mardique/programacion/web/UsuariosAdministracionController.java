@@ -13,6 +13,11 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @Controller @RequiredArgsConstructor @PreAuthorize("hasRole('ADMIN')")
 public class UsuariosAdministracionController {
     private final UsuariosAdministracionService servicio;
+    @GetMapping("/sistemas")
+    public String administracion() {
+        return "sistemas";
+    }
+
     @GetMapping("/sistemas/usuarios")
     public String pantalla(@RequestParam(required=false) Long id,@RequestParam(required=false) String errorFoto,Model m) {
         if("tamano".equals(errorFoto))m.addAttribute("error","La foto supera el tamaño permitido. Seleccione una imagen PNG o JPG de máximo 10 MB.");

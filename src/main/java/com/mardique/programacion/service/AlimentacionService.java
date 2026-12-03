@@ -306,6 +306,12 @@ public class AlimentacionService {
 			}
 			(tipo == TipoAlimentacion.MERIENDA ? merienda : cena).add(p.getId());
 		}
+		return guardarSeleccion(dia, merienda, cena);
+	}
+
+	@PreAuthorize("hasAnyRole('TALENTO_HUMANO','ADMIN')")
+	@Transactional
+	public ResultadoAmbas guardarSeleccion(LocalDate dia, List<Long> merienda, List<Long> cena) {
 		ResultadoCreacion m = merienda.isEmpty() ? new ResultadoCreacion(null, 0, List.of())
 				: crearLista(dia, TipoAlimentacion.MERIENDA, merienda);
 		ResultadoCreacion c = cena.isEmpty() ? new ResultadoCreacion(null, 0, List.of())

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es" xmlns:th="http://www.thymeleaf.org"
-	  th:replace="~{fragments/layout :: pagina('Turnos y horarios', 'turnos', ~{::contenido})}">
+	  th:replace="~{fragments/layout :: pagina('Turnos y horarios', 'programaciones', ~{::contenido})}">
 <body>
 <div th:fragment="contenido" class="op-cat">
 
@@ -585,6 +585,10 @@
 			</p>
 		</div>
 	</section>
+<div class="acciones-seccion acceso-centrado navegacion-seccion">
+	<a class="boton nav-volver" th:href="@{/programaciones(dia=${dia})}"><i class="fas fa-arrow-left" aria-hidden="true"></i> Volver a Programaciones</a>
+</div>
+
 
 	<!-- ======== ALTA / EDICIÓN DE TURNO ======== -->
 	<details class="tarjeta tarjeta--alta detalle" th:open="${editar != null}">
@@ -595,7 +599,7 @@
 				<p th:if="${editar == null}">Código, nombre y horario de la jornada. Se aplica a las personas que lo tengan asignado.</p>
 				<p th:if="${editar != null}">
 					Corrija los datos y guarde; el código debe ser único.
-					<a th:href="@{/turnos}">Volver a crear uno nuevo</a>
+					<a th:href="${dia == null} ? @{/turnos} : @{/turnos(dia=${dia})}">Volver a crear uno nuevo</a>
 				</p>
 			</div>
 			<span class="etiqueta etiqueta--alerta" th:if="${editar != null}">Modo edición</span>
@@ -604,6 +608,7 @@
 
 		<div class="tarjeta__cuerpo">
 			<form th:action="${editar != null} ? @{/turnos/{id}(id=${editar.id})} : @{/turnos}" method="post">
+				<input type="hidden" name="dia" th:if="${dia != null}" th:value="${dia}">
 				<div class="bloque-form">
 					<div class="bloque-form__cabecera">
 						<div class="bloque-form__icono"><i class="fas fa-clock"></i></div>
@@ -658,7 +663,7 @@
 				</div>
 
 				<div class="form-actions-bar">
-					<a th:if="${editar != null}" th:href="@{/turnos}" class="boton boton--secundario">Cancelar</a>
+					<a th:if="${editar != null}" th:href="${dia == null} ? @{/turnos} : @{/turnos(dia=${dia})}" class="boton boton--secundario">Cancelar</a>
 					<button type="submit" class="boton boton--primario">
 						<i class="fas fa-check"></i>
 						<span th:text="${editar != null} ? 'Guardar cambios' : 'Crear turno'">Crear turno</span>
@@ -681,6 +686,7 @@
 
 		<div class="tarjeta__cuerpo">
 			<form th:action="@{/turnos/horarios}" method="post" class="horario-alta">
+				<input type="hidden" name="dia" th:if="${dia != null}" th:value="${dia}">
 				<label class="campo">
 					<span class="campo__etiqueta">Etiqueta</span>
 					<input type="text" name="etiqueta" placeholder="Salida 11:00 pm" required maxlength="60">
@@ -743,11 +749,12 @@
 							  th:text="${turno.activo} ? 'Activo' : 'Inactivo'">Activo</span>
 					</td>
 					<td class="tabla__acciones" data-label="Acción">
-						<a th:href="@{/turnos(editar=${turno.id})}" class="boton boton--secundario boton--chico">
+						<a th:href="@{/turnos(editar=${turno.id},dia=${dia})}" class="boton boton--secundario boton--chico">
 							<i class="fas fa-pen"></i> Editar
 						</a>
 						<form th:action="@{/turnos/{id}/eliminar(id=${turno.id})}" method="post" class="form-linea"
 							  th:attr="data-confirm=|¿Eliminar el turno ${turno.nombre}?|,data-confirm-peligro='true'">
+				<input type="hidden" name="dia" th:if="${dia != null}" th:value="${dia}">
 							<button type="submit" class="boton boton--peligro boton--chico">
 								<i class="fas fa-trash-can"></i> Eliminar
 							</button>
@@ -799,6 +806,7 @@
 							<form th:action="@{/turnos/horarios/{id}/eliminar(id=${horario.id})}" method="post"
 								  class="form-linea"
 								  th:attr="data-confirm=|Quitar ${horario.etiqueta} de los botones rápidos?|,data-confirm-peligro='true'">
+				<input type="hidden" name="dia" th:if="${dia != null}" th:value="${dia}">
 								<button type="submit" class="boton boton--peligro boton--chico">
 									<i class="fas fa-trash-can"></i> Eliminar
 								</button>

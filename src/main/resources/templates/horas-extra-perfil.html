@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es" th:replace="~{fragments/layout :: pagina('Perfil del colaborador', 'horas-extra', ~{::contenido})}">
 <body>
 <div th:fragment="contenido" class="perf">
@@ -278,7 +278,7 @@
 		/* ---- Ficha de identidad (dl/dt/dd) ---- */
 		.perf-datos {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+			grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
 			gap: 1rem 1.5rem;
 			margin: 0;
 		}
@@ -299,7 +299,7 @@
 		/* ---- KPIs ---- */
 		.perf__kpis {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+			grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
 			gap: 1rem;
 			margin-bottom: 1.25rem;
 		}
@@ -359,7 +359,7 @@
 		/* ---- Gráficas: barras verticales ---- */
 		.perf-graficas {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+			grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
 			gap: 1.5rem;
 		}
 		.gfj-caja h3 {
@@ -490,7 +490,7 @@
 		}
 		.perf-item__datos {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+			grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
 			gap: .625rem 1.25rem;
 			font-size: .75rem;
 		}

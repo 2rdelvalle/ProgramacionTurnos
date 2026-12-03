@@ -320,6 +320,28 @@ class AlimentacionPantallaTest {
 	// ------------------------------------------------------------------
 
 	@Test
+	void guardarUnaListaConservaLasMarcasDeLaOtra() throws Exception {
+		MockHttpSession sesion = iniciarSesion("talentohumano");
+		Montaje montaje = montar();
+		try {
+			Long cena = montaje.cena().getId();
+			mvc.perform(post("/alimentacion/listas/ambas").with(csrf()).session(sesion)
+					.param("dia", DIA.toString()).param("tipo", "MERIENDA")
+					.param("meriendaIds", montaje.merienda().getId().toString()).param("cenaIds", cena.toString()))
+					.andExpect(redirectedUrl("/alimentacion?dia=" + DIA))
+					.andExpect(flash().attribute("cenaPendientes", java.util.List.of(cena)));
+			assertThat(listas.findByFechaOrderByIdDesc(DIA)).extracting(ListaAlimentacion::getTipo)
+					.containsExactly(TipoAlimentacion.MERIENDA);
+			mvc.perform(post("/alimentacion/listas/ambas").with(csrf()).session(sesion)
+					.param("dia", DIA.toString()).param("cenaIds", cena.toString()))
+					.andExpect(redirectedUrl("/alimentacion?dia=" + DIA))
+					.andExpect(flash().attribute("mensaje", containsString("1 cena(s)")));
+		} finally {
+			limpiar(montaje);
+		}
+	}
+
+	@Test
 	@DisplayName("Guardar ambas listas crea meriendas y cenas de una vez y la segunda vez avisa")
 	void guardarAmbasListasCreaLasDosDeUnaVez() throws Exception {
 		MockHttpSession sesion = iniciarSesion("talentohumano");
@@ -331,8 +353,8 @@ class AlimentacionPantallaTest {
 					.param("dia", DIA.toString())).andExpect(status().is3xxRedirection())
 					.andExpect(flash().attribute("mensaje", containsString("Guardadas 1 merienda(s) y 2 cena(s).")))
 					.andReturn().getResponse().getRedirectedUrl();
-			assertThat(destino).as("termina en el historial, con las dos listas listas")
-					.isEqualTo("/alimentacion/historial");
+			assertThat(destino).as("permanece en el día consultado")
+					.isEqualTo("/alimentacion?dia=" + DIA);
 
 			var guardadas = listas.findByFechaOrderByIdDesc(DIA);
 			assertThat(guardadas).as("una lista por tipo").hasSize(2);

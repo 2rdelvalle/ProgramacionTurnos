@@ -74,6 +74,9 @@ public class SalarioService {
 		if (salarioBase == null || salarioBase.signum() <= 0) {
 			throw new IllegalArgumentException("El salario debe ser mayor que cero.");
 		}
+		if (salarioBase.scale() > 2 || (long) salarioBase.precision() - salarioBase.scale() > 12) {
+			throw new IllegalArgumentException("El salario admite hasta 12 cifras enteras y dos decimales.");
+		}
 		if (vigenciaDesde == null) {
 			throw new IllegalArgumentException("Indique la fecha de vigencia del salario.");
 		}
@@ -82,6 +85,7 @@ public class SalarioService {
 				.orElseThrow(() -> new IllegalArgumentException("El colaborador no existe."));
 		alcance.verificar(colaborador.getArea().getId());
 
+		colaborador.verificarPerfilEditable();
 		ColaboradorSalario vigente = salarios.findVigente(colaboradorId, vigenciaDesde).orElse(null);
 		if (vigente != null && vigenciaDesde.equals(vigente.getVigenciaDesde())) {
 			vigente.setSalarioBase(salarioBase);

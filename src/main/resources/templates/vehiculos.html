@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es" th:replace="~{fragments/layout :: pagina('Vehículos', 'vehiculos', ~{::contenido})}">
+<html lang="es" th:replace="~{fragments/layout :: pagina('Vehículos', 'transporte', ~{::contenido})}">
 <body>
 <div th:fragment="contenido" class="transp">
 
@@ -440,6 +440,10 @@
 			</p>
 		</div>
 	</section>
+
+	<div class="acciones-seccion acceso-centrado">
+		<a class="boton nav-volver" th:href="@{/transporte(dia=${dia})}"><i class="fas fa-arrow-left" aria-hidden="true"></i> Volver a Transporte</a>
+	</div>
 
 	<!-- ======== VEHÍCULO + DESTINO ======== -->
 	<!--
