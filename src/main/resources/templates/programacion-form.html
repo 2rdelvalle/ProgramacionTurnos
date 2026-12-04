@@ -1074,6 +1074,8 @@
 		  th:attr="data-candidatos-url=@{/programaciones/candidatos}"
 		  class="formulario" id="formulario-lote">
 
+		<p role="alert" class="campo__error" th:if="${#fields.hasErrors('extendidos')}"
+		   th:errors="*{extendidos}"></p>
 		<div class="fichas" id="fichas">
 
 			<article class="ficha bloque-form bloque-form--ficha"

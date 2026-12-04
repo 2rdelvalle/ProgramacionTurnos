@@ -220,7 +220,7 @@ public class AlimentacionService {
 		// El filtro de áreas va en la consulta: un id de otra área ni siquiera
 		// llega de vuelta, igual que en la asignación masiva de transporte.
 		List<ProgramacionExtendido> encontradas = programaciones.findByIdInAndAreaIdIn(programacionIds, visibles);
-		Set<Long> enLista = personas.colaboradoresEnListasDe(dia, tipo);
+		Set<Long> enLista = new LinkedHashSet<>(personas.colaboradoresEnListasDe(dia, tipo));
         Map<Long,TipoAlimentacion> liberadas=reasignables(dia);
 		String nombreTipo = tipo == TipoAlimentacion.MERIENDA ? "merienda" : "cena";
 
@@ -244,7 +244,7 @@ public class AlimentacionService {
 				motivos.add(nombre + ": su turno no es de este dia.");
 			} else if (liberadas.getOrDefault(p.getId(),clasificar(p,cenaVigente,meriendaVigente)) != tipo) {
 				motivos.add(nombre + ": sus horas no corresponden a " + nombreTipo + ".");
-			} else if (enLista.contains(p.getColaborador().getId())) {
+			} else if (!enLista.add(p.getColaborador().getId())) {
 				motivos.add(nombre + ": ya esta en una lista de " + nombreTipo + " de este dia.");
 			} else {
 				aceptadas.add(p);
@@ -271,7 +271,7 @@ public class AlimentacionService {
 			personas.save(fila);
             if(db!=null) db.update("DELETE FROM alimentacion_reasignable WHERE programacion_id=? AND fecha=?",p.getId(),dia);
 		}
-		auditoria.registrar(RegistroAuditoria.de(AccionAuditada.CREAR, EntidadAuditada.LISTA_ALIMENTACION)
+		auditoria.registrarEnTransaccionActual(RegistroAuditoria.de(AccionAuditada.CREAR, EntidadAuditada.LISTA_ALIMENTACION)
 				.entidadId(guardada.getId()).motivo("Lista de " + nombreTipo + " guardada con " + aceptadas.size()
 						+ (aceptadas.size() == 1 ? " persona" : " personas")));
 		return new ResultadoCreacion(guardada, aceptadas.size(), motivos);
@@ -382,7 +382,7 @@ public class AlimentacionService {
 		// se vuelcan aquí para que las personas desaparezcan antes que la lista.
 		personas.flush();
 		listas.delete(lista);
-		auditoria.registrar(RegistroAuditoria.de(AccionAuditada.ELIMINAR, EntidadAuditada.LISTA_ALIMENTACION)
+		auditoria.registrarEnTransaccionActual(RegistroAuditoria.de(AccionAuditada.ELIMINAR, EntidadAuditada.LISTA_ALIMENTACION)
 				.entidadId(listaId)
 				.motivo("Lista de " + (lista.getTipo() == TipoAlimentacion.MERIENDA ? "merienda" : "cena")
 						+ " del " + lista.getFecha() + " eliminada"));

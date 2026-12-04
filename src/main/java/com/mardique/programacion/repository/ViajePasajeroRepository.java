@@ -26,6 +26,10 @@ public interface ViajePasajeroRepository extends JpaRepository<ViajePasajero, Lo
 
 	boolean existsByViajeIdAndColaboradorId(Long viajeId, Long colaboradorId);
 
+	boolean existsByProgramacionId(Long programacionId);
+
+	long countByViajeId(Long viajeId);
+
 	/**
 	 * El pasajero que quedó ligado a una programación, con el vehículo y el
 	 * colaborador ya cargados.

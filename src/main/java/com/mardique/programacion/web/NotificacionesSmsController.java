@@ -69,7 +69,7 @@ public class NotificacionesSmsController {
 			sms.reintentar(id);
 			redireccion.addFlashAttribute("mensaje",
 					"Mensaje reintentado: vuelve a estar pendiente de envio por la cola.");
-		} catch (NoSuchElementException | IllegalStateException excepcion) {
+		} catch (NoSuchElementException | IllegalStateException | IllegalArgumentException excepcion) {
 			redireccion.addFlashAttribute("error", excepcion.getMessage());
 		}
 		return "redirect:/notificaciones/sms" + (estado == null || estado.isBlank() ? "" : "?estado=" + estado);

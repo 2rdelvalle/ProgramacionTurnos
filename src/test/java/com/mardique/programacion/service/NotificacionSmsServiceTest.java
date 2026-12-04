@@ -118,13 +118,32 @@ class NotificacionSmsServiceTest {
 	}
 
 	@Test
+	void ajusteSinCelularConservaAvisoFallidoYPermiteReintentarTrasCorregirElPerfil() {
+		var turno = turno("Cambio de horario", EstadoProgramacion.AJUSTADA);
+		turno.getColaborador().setCelular(null);
+		when(notificaciones.save(any())).thenAnswer(llamada -> llamada.getArgument(0));
+		var servicio = servicio();
+		var aviso = servicio.crearActualizacion(turno);
+		assertThat(aviso.getEstado()).isEqualTo(EstadoSms.FALLIDO);
+		assertThat(aviso.getIntentos()).isZero();
+		assertThat(aviso.getUltimoError()).contains("celular");
+		when(notificaciones.findById(7L)).thenReturn(Optional.of(aviso));
+		assertThatThrownBy(() -> servicio.reintentar(7L)).isInstanceOf(IllegalStateException.class);
+		assertThat(aviso.getEstado()).isEqualTo(EstadoSms.FALLIDO);
+		turno.getColaborador().setCelular("+57 300 123 4567");
+		servicio.reintentar(7L);
+		assertThat(aviso.getCelularDestino()).isEqualTo("3001234567");
+		assertThat(aviso.getEstado()).isEqualTo(EstadoSms.PENDIENTE);
+	}
+
+	@Test
 	@DisplayName("El reintento manual vuelve a poner un fallido en cola con las cuentas a cero")
 	void reintentaUnFallido() {
 		NotificacionSms fallido = new NotificacionSms();
 		fallido.setTipo(TipoSms.ASIGNACION);
 		fallido.setEstado(EstadoSms.FALLIDO);
 		fallido.setIntentos(NotificacionSmsService.MAX_INTENTOS);
-		fallido.setUltimoError("Twilio rechazo el envio (HTTP 400)");
+		fallido.setUltimoError("El proveedor rechazó el envío (HTTP 400)");
 		when(notificaciones.findById(7L)).thenReturn(Optional.of(fallido));
 		when(notificaciones.save(any())).thenAnswer(respuesta -> respuesta.getArgument(0));
 
@@ -210,6 +229,7 @@ class NotificacionSmsServiceTest {
 		enCola.setTipo(TipoSms.ASIGNACION);
 		enCola.setEstado(EstadoSms.PENDIENTE);
 		enCola.setMensaje(texto);
+		enCola.setCelularDestino(NotificacionSmsService.celularEnviado(turno.getColaborador().getCelular()));
 		when(notificaciones.findByProgramacionIdOrderByCreatedAtAsc(7L)).thenReturn(List.of(enCola));
 
 		NotificacionSms misma = servicio().crearAsignacion(turno);

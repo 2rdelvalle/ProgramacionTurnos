@@ -135,7 +135,7 @@ class NotificacionesSmsPantallaTest {
 		NotificacionSms fallido = sms.crearAsignacion(montaje.programacion());
 		fallido.setEstado(EstadoSms.FALLIDO);
 		fallido.setIntentos(5);
-		fallido.setUltimoError("Twilio rechazo el envio (HTTP 401)");
+		fallido.setUltimoError("El proveedor rechazó el envío (HTTP 401)");
 		notificaciones.save(fallido);
 
 		mvc.perform(post("/notificaciones/sms/" + fallido.getId() + "/reintentar").with(csrf())
@@ -177,7 +177,7 @@ class NotificacionesSmsPantallaTest {
 
 		NotificacionSms real = sms.crearAsignacion(montaje.programacion());
 		real.setEstado(EstadoSms.ENVIADO);
-		real.setIdMensajeProveedor("SMabcdef1234567890abcdef1234567890ab");
+		real.setIdMensajeProveedor("mensaje-prueba-42");
 		real.setEnviadoAt(LocalDateTime.now());
 		notificaciones.save(real);
 
@@ -187,8 +187,8 @@ class NotificacionesSmsPantallaTest {
 		assertThat(bandeja)
 				.as("la fila simulada dice que nada salió del equipo")
 				.contains("simulado · no llegó a ningún teléfono")
-				.as("el envío real deja su SID de Twilio para rastrearlo")
-				.contains("SID SMabcdef1234567890abcdef1234567890ab");
+				.as("el envío real deja el identificador del proveedor para rastrearlo")
+				.contains("ID mensaje-prueba-42");
 	}
 
 	@Test

@@ -296,10 +296,8 @@ public class ProgramacionController {
 	public String crearLote(@ModelAttribute("formulario") @Valid FormularioProgramacionLote formulario,
 			BindingResult errores, Model modelo, RedirectAttributes redireccion,
 			@RequestParam(name = "enviar", required = false, defaultValue = "false") boolean enviar) {
-		prepararFormulario(modelo, formulario);
-
 		if (errores.hasErrors()) {
-			return repintarLote(modelo);
+			return repintarLote(modelo, formulario);
 		}
 
 		List<ProgramacionExtendido> creadas;
@@ -311,7 +309,7 @@ public class ProgramacionController {
 			// de en un error global que obliga a buscar cuál de las seis falla.
 			excepcion.problemasPorFicha().forEach((indice, problemas) -> problemas.forEach((campo, mensaje) ->
 					errores.rejectValue("extendidos[" + indice + "]." + campo, "programacion.incompleta", mensaje)));
-			return repintarLote(modelo);
+			return repintarLote(modelo, formulario);
 		}
 
 		redireccion.addFlashAttribute("mensaje", creadas.stream().map(ProgramacionExtendido::getBloqueId).distinct().count() + " bloque(s) enviado(s) a revisión con " + creadas.size() + " colaboradores.");
@@ -831,7 +829,8 @@ public class ProgramacionController {
 	 * mismos atributos de modelo. Olvidarse de añadir uno en una de ellas es la
 	 * forma fácil de que una pantalla salga sin la lista de colaboradores.
 	 */
-	private String repintarLote(Model modelo) {
+	private String repintarLote(Model modelo, FormularioProgramacionLote formulario) {
+		prepararFormulario(modelo, formulario);
 		modelo.addAttribute("accion", "/programaciones/lote");
 		modelo.addAttribute("tituloFormulario", "Proponer extendido");
 		return "programacion-form";

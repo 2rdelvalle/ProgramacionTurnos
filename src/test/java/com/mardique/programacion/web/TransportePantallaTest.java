@@ -683,6 +683,37 @@ class TransportePantallaTest {
 		return montar(subido, LocalTime.of(15, 0), LocalTime.of(22, 0), LocalTime.of(22, 0));
 	}
 
+	@Test
+	void dosSolicitudesPorElUltimoCupoSoloAsignanUnPasajero() throws Exception {
+		var primera = montar(false);
+		Montaje segunda = null;
+		try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+			segunda = montar(false);
+			primera.vehiculo().setCapacidad(1);
+			vehiculos.saveAndFlush(primera.vehiculo());
+			var inicio = new java.util.concurrent.CyclicBarrier(2);
+			var respuestas = new java.util.ArrayList<java.util.concurrent.Future<Boolean>>();
+			for (var montaje : java.util.List.of(primera, segunda)) {
+				var sesion = iniciarSesion("talentohumano");
+				respuestas.add(pool.submit(() -> {
+					inicio.await(10, java.util.concurrent.TimeUnit.SECONDS);
+					var respuesta = mvc.perform(post("/transporte/pasajeros").with(csrf()).session(sesion)
+							.param("viajeId", primera.viaje().getId().toString())
+							.param("programacionId", montaje.programacion().getId().toString())
+							.param("dia", DIA.toString())).andExpect(status().is3xxRedirection()).andReturn();
+					return respuesta.getFlashMap().containsKey("mensaje");
+				}));
+			}
+			assertThat(respuestas.get(0).get(15, java.util.concurrent.TimeUnit.SECONDS))
+					.isNotEqualTo(respuestas.get(1).get(15, java.util.concurrent.TimeUnit.SECONDS));
+			assertThat(pasajeros.countByViajeId(primera.viaje().getId())).isOne();
+		} finally {
+			pasajeros.deleteAll(pasajeros.findByViajeId(primera.viaje().getId()));
+			limpiar(segunda);
+			limpiar(primera);
+		}
+	}
+
 	private Montaje montar(boolean subido, LocalTime inicio, LocalTime fin, LocalTime salida) {
 		Usuario th = usuarios.findByUsername("talentohumano")
 				.orElseThrow(() -> new AssertionError("el usuario th debe existir"));

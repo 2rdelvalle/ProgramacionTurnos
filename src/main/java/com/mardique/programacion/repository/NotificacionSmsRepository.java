@@ -15,7 +15,7 @@ import com.mardique.programacion.domain.NotificacionSms;
 public interface NotificacionSmsRepository extends JpaRepository<NotificacionSms, Long> {
     @org.springframework.data.jpa.repository.Query("""
         select n.id from NotificacionSms n where n.envioWhatsapp = :whatsapp and n.envioAndroid = false
-        and n.estado in (PENDIENTE, FALLIDO) and n.intentos < :max
+        and n.estado in (PENDIENTE, FALLIDO) and n.intentos < :max and n.celularDestino <> ''
         and (:whatsapp = true or n.createdAt < :limite) order by n.id
         """)
     List<Long> pendientesDeEnvio(boolean whatsapp, LocalDateTime limite, int max, Pageable pagina);

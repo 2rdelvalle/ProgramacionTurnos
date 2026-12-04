@@ -6,6 +6,8 @@ import java.util.Optional;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -13,6 +15,10 @@ import com.mardique.programacion.domain.EstadoViaje;
 import com.mardique.programacion.domain.ViajeTransporte;
 
 public interface ViajeTransporteRepository extends JpaRepository<ViajeTransporte, Long> {
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select v from ViajeTransporte v where v.id = :id")
+	Optional<ViajeTransporte> bloquearParaAsignar(@Param("id") Long id);
 
 	/**
 	 * Viajes activos de un vehículo en una hora exacta. La base de datos tiene un

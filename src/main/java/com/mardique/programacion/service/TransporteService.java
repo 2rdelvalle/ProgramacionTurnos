@@ -138,7 +138,7 @@ public class TransporteService {
 			throw new IllegalArgumentException("Indique la fecha y hora de salida.");
 		}
 		TipoViaje sentido = tipo == null ? TipoViaje.SALIDA : tipo;
-		Vehiculo vehiculo = vehiculos.findById(vehiculoId)
+		Vehiculo vehiculo = vehiculos.bloquearParaProgramar(vehiculoId)
 				.orElseThrow(() -> new IllegalArgumentException("El vehiculo no existe."));
 		Destino destino = destinoId == null ? null : destinos.findById(destinoId)
 				.orElseThrow(() -> new IllegalArgumentException("El destino no existe."));
@@ -158,7 +158,7 @@ public class TransporteService {
 		viaje.setCreadoPor(usuarios.findById(actualUsuario.principal().usuarioId())
 				.orElseThrow(() -> new IllegalStateException("El usuario autenticado no existe.")));
 		ViajeTransporte guardado = viajes.save(viaje);
-		auditoria.registrar(RegistroAuditoria.de(AccionAuditada.CREAR, EntidadAuditada.VIAJE_TRANSPORTE)
+		auditoria.registrarEnTransaccionActual(RegistroAuditoria.de(AccionAuditada.CREAR, EntidadAuditada.VIAJE_TRANSPORTE)
 				.entidadId(guardado.getId()).motivo(
 						sentido == TipoViaje.INGRESO ? "Ingreso de transporte creado" : "Salida de transporte creada"));
 		return guardado;
@@ -219,11 +219,14 @@ public class TransporteService {
 	@PreAuthorize("hasAnyRole('TALENTO_HUMANO','ADMIN')")
 	@Transactional
 	public ViajePasajero agregarPasajero(Long viajeId, Long programacionId) {
-		ViajeTransporte viaje = viajes.findById(viajeId)
-				.orElseThrow(() -> new IllegalArgumentException("El viaje no existe."));
-		ProgramacionExtendido programacion = programaciones.findConRelacionesById(programacionId)
+		ProgramacionExtendido programacion = programaciones.bloquearConfirmacion(programacionId)
 				.orElseThrow(() -> new IllegalArgumentException("La programacion no existe."));
 		alcance.verificar(programacion.getArea().getId());
+		ViajeTransporte viaje = viajes.bloquearParaAsignar(viajeId)
+				.orElseThrow(() -> new IllegalArgumentException("El viaje no existe."));
+		if (viaje.getEstado() != EstadoViaje.PROGRAMADO) {
+			throw new IllegalStateException("Solo se pueden asignar pasajeros a viajes programados.");
+		}
 		if(!programacion.getColaborador().disponibleEn(viaje.getSalida().toLocalDate()))throw new IllegalArgumentException("El colaborador está inactivo, retirado o fuera de vigencia.");
         if (!EnumSetPermitidos.contiene(programacion.getEstado())) {
 			throw new IllegalStateException("Solo se puede transportar personal con programacion aprobada.");
@@ -273,8 +276,10 @@ public class TransporteService {
 		if (pasajeros.existsByViajeIdAndColaboradorId(viajeId, programacion.getColaborador().getId())) {
 			throw new IllegalStateException("El colaborador ya esta asignado a este viaje.");
 		}
-		List<ViajePasajero> existentes = pasajeros.findByViajeId(viajeId);
-		if (existentes.size() >= viaje.getVehiculo().getCapacidad()) {
+		if (pasajeros.existsByProgramacionId(programacionId)) {
+			throw new IllegalStateException("La programación ya tiene un vehículo asignado.");
+		}
+		if (pasajeros.countByViajeId(viajeId) >= viaje.getVehiculo().getCapacidad()) {
 			throw new IllegalStateException("El vehiculo no tiene capacidad para otro pasajero.");
 		}
 
@@ -283,7 +288,7 @@ public class TransporteService {
 		pasajero.setColaborador(programacion.getColaborador());
 		pasajero.setProgramacion(programacion);
 		ViajePasajero guardado = pasajeros.save(pasajero);
-		auditoria.registrar(RegistroAuditoria.de(AccionAuditada.EDITAR, EntidadAuditada.VIAJE_PASAJERO)
+		auditoria.registrarEnTransaccionActual(RegistroAuditoria.de(AccionAuditada.EDITAR, EntidadAuditada.VIAJE_PASAJERO)
 				.entidadId(guardado.getId()).motivo("Pasajero ligado a programacion aprobada"));
 		return guardado;
 	}
@@ -317,7 +322,7 @@ public class TransporteService {
 		Long pasajeroId = pasajero.getId();
 		String placa = pasajero.getViaje().getVehiculo().getPlaca();
 		pasajeros.delete(pasajero);
-		auditoria.registrar(RegistroAuditoria.de(AccionAuditada.ELIMINAR, EntidadAuditada.VIAJE_PASAJERO)
+		auditoria.registrarEnTransaccionActual(RegistroAuditoria.de(AccionAuditada.ELIMINAR, EntidadAuditada.VIAJE_PASAJERO)
 				.entidadId(pasajeroId).motivo("Pasajero desvinculado del vehiculo " + placa));
 		return placa;
 	}
@@ -436,7 +441,7 @@ public class TransporteService {
 		// escrito de una sesión anterior, no se guarda.
 		vehiculo.setProveedor(propietario == PropietarioVehiculo.CONTRATADO ? proveedorLimpio : null);
 		Vehiculo guardado = vehiculos.save(vehiculo);
-		auditoria.registrar(RegistroAuditoria.de(AccionAuditada.CREAR, EntidadAuditada.VEHICULO)
+		auditoria.registrarEnTransaccionActual(RegistroAuditoria.de(AccionAuditada.CREAR, EntidadAuditada.VEHICULO)
 				.entidadId(guardado.getId()).motivo("Vehiculo registrado"));
 		return guardado;
 	}
@@ -481,7 +486,7 @@ public class TransporteService {
 		vehiculo.setPropietario(propietario);
 		vehiculo.setProveedor(propietario == PropietarioVehiculo.CONTRATADO ? proveedorLimpio : null);
 		vehiculos.save(vehiculo);
-		auditoria.registrar(RegistroAuditoria.de(AccionAuditada.EDITAR, EntidadAuditada.VEHICULO)
+		auditoria.registrarEnTransaccionActual(RegistroAuditoria.de(AccionAuditada.EDITAR, EntidadAuditada.VEHICULO)
 				.entidadId(vehiculoId).motivo("Vehiculo actualizado"));
 	}
 
@@ -502,7 +507,7 @@ public class TransporteService {
 		destino.setDireccion(direccion == null || direccion.isBlank() ? null : direccion.trim());
 		destino.setReferencia(referencia == null || referencia.isBlank() ? null : referencia.trim());
 		Destino guardado = destinos.save(destino);
-		auditoria.registrar(RegistroAuditoria.de(AccionAuditada.CREAR, EntidadAuditada.DESTINO)
+		auditoria.registrarEnTransaccionActual(RegistroAuditoria.de(AccionAuditada.CREAR, EntidadAuditada.DESTINO)
 				.entidadId(guardado.getId()).motivo("Destino registrado"));
 		return guardado;
 	}
@@ -531,7 +536,7 @@ public class TransporteService {
 		viajes.deleteAll(salidas);
 		viajes.flush();
 		vehiculos.delete(vehiculo);
-		auditoria.registrar(RegistroAuditoria.de(AccionAuditada.ELIMINAR, EntidadAuditada.VEHICULO)
+		auditoria.registrarEnTransaccionActual(RegistroAuditoria.de(AccionAuditada.ELIMINAR, EntidadAuditada.VEHICULO)
 				.entidadId(vehiculoId)
 				.motivo(salidas.isEmpty() ? "Vehiculo eliminado"
 						: "Vehiculo eliminado con " + salidas.size() + " salida(s)"));
@@ -557,7 +562,7 @@ public class TransporteService {
 		viajes.deleteAll(salidas);
 		viajes.flush();
 		destinos.delete(destino);
-		auditoria.registrar(RegistroAuditoria.de(AccionAuditada.ELIMINAR, EntidadAuditada.DESTINO)
+		auditoria.registrarEnTransaccionActual(RegistroAuditoria.de(AccionAuditada.ELIMINAR, EntidadAuditada.DESTINO)
 				.entidadId(destinoId)
 				.motivo(salidas.isEmpty() ? "Destino eliminado"
 						: "Destino eliminado con " + salidas.size() + " salida(s)"));
@@ -570,7 +575,7 @@ public class TransporteService {
 				.orElseThrow(() -> new IllegalArgumentException("La salida no existe."));
 		pasajeros.deleteByViajeId(viajeId);
 		viajes.delete(viaje);
-		auditoria.registrar(RegistroAuditoria.de(AccionAuditada.ELIMINAR, EntidadAuditada.VIAJE_TRANSPORTE)
+		auditoria.registrarEnTransaccionActual(RegistroAuditoria.de(AccionAuditada.ELIMINAR, EntidadAuditada.VIAJE_TRANSPORTE)
 				.entidadId(viajeId).motivo("Salida de transporte eliminada"));
 	}
 

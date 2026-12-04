@@ -28,7 +28,13 @@ class FotosAccesosTest {
   mvc.perform(multipart("/sistemas/areas/foto").file(new MockMultipartFile("foto","x.png","image/png",new byte[]{1})).param("areaId","1").param("motivo","Intento de cambio").with(csrf())).andExpect(status().isForbidden());
   mvc.perform(post("/notificaciones/leidas/rapido").with(csrf())).andExpect(status().isOk()).andExpect(jsonPath("$.ok").value(true));
   mvc.perform(post("/notificaciones/leidas/rapido")).andExpect(status().isForbidden());
-  mvc.perform(get("/")).andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("COORD DOCUMENTACION")));
+  String area = db.queryForObject("""
+      SELECT a.nombre FROM area a JOIN usuario_area ua ON ua.area_id=a.id
+      JOIN usuario u ON u.id=ua.usuario_id WHERE u.username='basculas' ORDER BY a.nombre LIMIT 1
+      """, String.class);
+  var pagina = mvc.perform(get("/")).andExpect(status().isOk()).andReturn().getResponse();
+  assertThat(pagina.getContentAsString(java.nio.charset.StandardCharsets.UTF_8))
+      .contains("COORD " + area.toUpperCase(java.util.Locale.forLanguageTag("es")));
  }
  @Test @WithUserDetails("sistemas") void retiroConservaHistorialYProtegeCuentaPropia() {
   Long id=db.queryForObject("SELECT id FROM usuario WHERE username='basculas'",Long.class);

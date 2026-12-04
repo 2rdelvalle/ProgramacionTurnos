@@ -238,7 +238,7 @@ public class NotificacionSmsService {
                 var aviso = notificaciones.bloquearEnvio(id).orElse(null);
                 if (aviso != null && aviso.isEnvioWhatsapp() == whatsapp && !aviso.isEnvioAndroid()
                         && (aviso.getEstado() == EstadoSms.PENDIENTE || aviso.getEstado() == EstadoSms.FALLIDO)
-                        && aviso.getIntentos() < MAX_INTENTOS) {
+                        && !aviso.getCelularDestino().isBlank() && aviso.getIntentos() < MAX_INTENTOS) {
                     enviar(aviso);
                 }
             });
@@ -246,13 +246,22 @@ public class NotificacionSmsService {
     }
 
 	private NotificacionSms crear(ProgramacionExtendido programacion, TipoSms tipo, String mensaje) {
-		String celular = celularEnviado(programacion.getColaborador().getCelular());
+		String celular;
+		try {
+			celular = celularEnviado(programacion.getColaborador().getCelular());
+		} catch (IllegalStateException | IllegalArgumentException e) {
+			if (tipo != TipoSms.ACTUALIZACION && tipo != TipoSms.CANCELACION) throw e;
+			// La decisión sobre el turno conserva su efecto aunque falte el contacto.
+			celular = "";
+		}
+		EstadoSms estado = celular.isEmpty() ? EstadoSms.FALLIDO : EstadoSms.PENDIENTE;
+		String error = celular.isEmpty() ? "Registre un celular válido en el perfil y reintente el aviso." : null;
 		List<NotificacionSms> anteriores = notificaciones.findByProgramacionIdOrderByCreatedAtAsc(programacion.getId());
-		for (NotificacionSms anterior : anteriores) {
+		for (NotificacionSms anterior : anteriores.reversed()) {
 			if (anterior.isEnvioWhatsapp() != proveedor.usaWhatsApp() || anterior.getTipo() != tipo || anterior.getEstado()==EstadoSms.CANCELADO) {
 				continue;
 			}
-			if (mensaje.equals(anterior.getMensaje())) {
+			if (mensaje.equals(anterior.getMensaje()) && celular.equals(anterior.getCelularDestino())) {
 				return anterior;
 			}
 			if (anterior.getEstado() == EstadoSms.ENVIADO) {
@@ -267,9 +276,9 @@ public class NotificacionSmsService {
             anterior.setIdMensajeProveedor(null);
 			anterior.setCelularDestino(celular);
 			anterior.setEnvioWhatsapp(proveedor.usaWhatsApp());
-			anterior.setEstado(EstadoSms.PENDIENTE);
+			anterior.setEstado(estado);
 			anterior.setIntentos(0);
-			anterior.setUltimoError(null);
+			anterior.setUltimoError(error);
 			return notificaciones.save(anterior);
 		}
 		NotificacionSms notificacion = new NotificacionSms();
@@ -279,11 +288,12 @@ public class NotificacionSmsService {
 		notificacion.setTipo(tipo);
 		notificacion.setCelularDestino(celular);
 		notificacion.setMensaje(mensaje);
-		notificacion.setEstado(EstadoSms.PENDIENTE);
+		notificacion.setEstado(estado);
+		notificacion.setUltimoError(error);
 		notificacion.setIntentos(0);
 		NotificacionSms guardada = notificaciones.save(notificacion);
-		auditoria.registrar(RegistroAuditoria.de(AccionAuditada.NOTIFICAR,
-				EntidadAuditada.NOTIFICACION_SMS).entidadId(guardada.getId()).motivo("SMS dejado en cola"));
+		auditoria.registrarEnTransaccionActual(RegistroAuditoria.de(AccionAuditada.NOTIFICAR,
+				EntidadAuditada.NOTIFICACION_SMS).entidadId(guardada.getId()).motivo(error == null ? "SMS dejado en cola" : error));
 		return guardada;
 	}
 
@@ -340,11 +350,14 @@ public class NotificacionSmsService {
 			throw new IllegalStateException(
 					"Solo se reintantan los mensajes fallidos; este esta en " + notificacion.getEstado() + ".");
 		}
+		if ("".equals(notificacion.getCelularDestino())) {
+			notificacion.setCelularDestino(celularEnviado(notificacion.getColaborador().getCelular()));
+		}
 		notificacion.setEstado(EstadoSms.PENDIENTE);
 		notificacion.setIntentos(0);
 		notificacion.setUltimoError(null);
 		notificaciones.save(notificacion);
-		auditoria.registrar(RegistroAuditoria.de(AccionAuditada.NOTIFICAR,
+		auditoria.registrarEnTransaccionActual(RegistroAuditoria.de(AccionAuditada.NOTIFICAR,
 				EntidadAuditada.NOTIFICACION_SMS).entidadId(notificacion.getId()).motivo("Reintento manual"));
 	}
 
