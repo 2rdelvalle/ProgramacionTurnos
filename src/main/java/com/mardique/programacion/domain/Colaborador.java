@@ -36,7 +36,7 @@ public class Colaborador extends EntidadConFechaCreacion {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	@Column(name = "documento", nullable = false, length = 30, unique = true)
+	@Column(name = "documento", length = 30, unique = true)
 	private String documento;
 
 	@Column(name = "nombres", nullable = false, length = 120)

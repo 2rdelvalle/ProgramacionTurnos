@@ -397,7 +397,7 @@
 				 th:text="${#strings.toUpperCase(#strings.substring(gestion.nombreCompleto(), 0, 1))}">N</div>
 			<div class="panel-identidad__info">
 				<h3 th:text="${gestion.nombreCompleto()}">Nombre del colaborador</h3>
-				<p th:text="'Documento ' + ${gestion.documento}">Documento</p>
+				<p th:text="${gestion.documento != null ? 'Documento ' + gestion.documento : 'Documento pendiente'}">Documento</p>
 			</div>
 		</div>
 	</section>

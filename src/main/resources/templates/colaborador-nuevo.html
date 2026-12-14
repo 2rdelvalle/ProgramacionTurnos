@@ -411,7 +411,7 @@
 						<div class="rejilla-2">
 							<label class="campo">
 								<span class="campo__etiqueta">Documento</span>
-								<input maxlength="30" type="text" th:field="*{documento}" pattern="[A-Za-z0-9]{3,30}" title="Entre 3 y 30 letras o números, sin espacios ni símbolos" th:errorclass="campo--error" required>
+								<input maxlength="30" type="text" th:field="*{documento}" pattern="[A-Za-z0-9]{3,30}" title="Entre 3 y 30 letras o números, sin espacios ni símbolos" th:errorclass="campo--error" placeholder="Pendiente de registrar">
 								<span class="campo__error" th:errors="*{documento}"></span>
 							</label>
 							<label class="campo">

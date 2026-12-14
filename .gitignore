@@ -42,6 +42,11 @@ build/
 *.dump
 
 /config/database-local.properties
+/deploy/app.jar
+/deploy/whatsapp-qr.png
+/deploy/respaldos/
+/deploy/ca-interna.crt
+/deploy/piloto-carga.json
 
 # Auxiliares locales de trabajo
 /tmp/

@@ -123,7 +123,8 @@ public class ColaboradorGestionService {
 	@Transactional
 	public void actualizar(Long colaboradorId, @jakarta.validation.Valid FormularioColaborador formulario) {
 		Colaborador colaborador = cargarParaEditar(colaboradorId);
-		colaboradores.findByDocumento(formulario.getDocumento().trim()).ifPresent(otro -> {
+		String documento = vacioANulo(formulario.getDocumento());
+		if (documento != null) colaboradores.findByDocumento(documento).ifPresent(otro -> {
 			if (!otro.getId().equals(colaboradorId)) {
 				throw new IllegalArgumentException("El documento ya pertenece a otro colaborador.");
 			}
@@ -141,7 +142,7 @@ public class ColaboradorGestionService {
 		Turno turno = formulario.getTurnoId() == null ? null : turnos.findById(formulario.getTurnoId())
 				.orElseThrow(() -> new IllegalArgumentException("El turno no existe."));
 
-		colaborador.setDocumento(formulario.getDocumento().trim());
+		colaborador.setDocumento(documento);
 		colaborador.setNombres(formulario.getNombres().trim());
 		colaborador.setApellidos(formulario.getApellidos().trim());
 		colaborador.setArea(area);
@@ -356,7 +357,8 @@ public class ColaboradorGestionService {
 	@PreAuthorize("hasRole('TALENTO_HUMANO')")
 	@Transactional
 	public Long crearColaborador(@jakarta.validation.Valid FormularioColaborador formulario) {
-		if (colaboradores.existsByDocumento(formulario.getDocumento().trim())) {
+		String documento = vacioANulo(formulario.getDocumento());
+		if (documento != null && colaboradores.existsByDocumento(documento)) {
 			throw new IllegalArgumentException("El documento ya está registrado.");
 		}
 		Area area = areas.findById(formulario.getAreaId())
@@ -371,7 +373,7 @@ public class ColaboradorGestionService {
 						.orElseThrow(() -> new IllegalArgumentException("El turno no existe."));
 
 		Colaborador colaborador = new Colaborador();
-		colaborador.setDocumento(formulario.getDocumento().trim());
+		colaborador.setDocumento(documento);
 		colaborador.setNombres(formulario.getNombres().trim());
 		colaborador.setApellidos(formulario.getApellidos().trim());
 		colaborador.setArea(area);

@@ -19,8 +19,7 @@ import lombok.Setter;
 @NoArgsConstructor
 public class FormularioColaborador {
 
-	@NotBlank(message = "Indique el documento.")
-	@Pattern(regexp = "[A-Za-z0-9]{3,30}", message = "El documento debe tener entre 3 y 30 letras o números, sin espacios ni símbolos.")
+	@Pattern(regexp = "(?:[A-Za-z0-9]{3,30})?", message = "El documento debe tener entre 3 y 30 letras o números, sin espacios ni símbolos.")
 	@Size(max = 30, message = "El documento no puede superar 30 caracteres.")
 	private String documento;
 

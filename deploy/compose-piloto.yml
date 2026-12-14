@@ -1,0 +1,13 @@
+services:
+  piloto:
+    image: eclipse-temurin:21-jdk@sha256:a23dfdaf46f0fed2a5332565fe504fc02cfe0149ca68f6a58722ab96020cf68d
+    profiles: [preparacion]
+    working_dir: /work
+    volumes: ['./:/work:ro']
+    tmpfs: [/tmp]
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/turnos
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
+      APLICAR_PILOTO: ${APLICAR_PILOTO:-false}
+    command: [sh, -c, 'cd /tmp && jar xf /work/app.jar && java -cp "BOOT-INF/lib/*" /work/CargarPiloto.java /work/piloto-carga.json /work/piloto.sql']
