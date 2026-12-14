@@ -19,7 +19,7 @@ public class EstadosAvisoService {
         db.query("""
             SELECT p.id, p.area_id, aviso.estado FROM programacion_extendido p
             JOIN LATERAL (SELECT s.estado FROM notificacion_sms s
-                WHERE s.programacion_id=p.id ORDER BY s.id DESC LIMIT 1) aviso ON true
+                WHERE s.envio_whatsapp AND s.programacion_id=p.id ORDER BY s.id DESC LIMIT 1) aviso ON true
             WHERE p.id IN (:ids) AND p.estado NOT IN ('CANCELADA','RECHAZADA')
             """, Map.of("ids",ids), rs -> {
                 if (alcance.puedeVer(rs.getLong("area_id"))) {

@@ -79,7 +79,7 @@
 			--lyt-navy-1: #0a2038;
 			--lyt-navy-2: #0e2a47;
 			--lyt-navy-3: #11315a;
-			--lyt-oro: #e09837;
+			--lyt-oro: #c4a580;
 			--lyt-texto: #b9c8da;
 			--lyt-grupo: #8fa6c0;
 		}
@@ -153,11 +153,7 @@
 			margin: 0;
 			border: 1px solid rgba(255, 255, 255, .2);
 			border-radius: 12px;
-			background: linear-gradient(145deg, #eeb255 0%, var(--lyt-oro) 52%, #c77d20 100%);
-			box-shadow:
-					0 6px 14px rgba(224, 152, 55, .28),
-					inset 0 1px 0 rgba(255, 255, 255, .38),
-					inset 0 -2px 4px rgba(120, 66, 8, .22);
+			background: #745c42;
 			color: #fff;
 			font-size: 0;
 			letter-spacing: 0;
@@ -167,7 +163,6 @@
 			display: block;
 			width: 1.5rem;
 			height: 1.5rem;
-			filter: drop-shadow(0 1px 1px rgba(120, 66, 8, .35));
 		}
 
 		.lateral__nombre .lateral__sistema-texto {
@@ -654,6 +649,7 @@
 	</div>
 </div>
 
+<th:block th:replace="~{fragments/inactividad :: aviso}"></th:block>
 <script th:src="@{/js/estados-programacion.js}" th:attr="data-url=@{/programaciones/estado-avisos}" defer></script>
 <script th:src="@{/js/cambios-formulario.js(v=20261202r)}" defer></script>
 <script th:src="@{/js/app.js(v=20261202s)}"></script>

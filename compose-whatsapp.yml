@@ -7,6 +7,8 @@ services:
     environment:
       SERVER_URL: http://127.0.0.1:8085
       AUTHENTICATION_API_KEY: ${EVOLUTION_KEY:?}
+      DATABASE_SAVE_DATA_NEW_MESSAGE: "true"
+      DATABASE_SAVE_MESSAGE_UPDATE: "true"
       DATABASE_PROVIDER: postgresql
       DATABASE_CONNECTION_URI: postgresql://evolution:${EVOLUTION_DB_PASSWORD:?}@db:5432/evolution
       CACHE_REDIS_ENABLED: "true"

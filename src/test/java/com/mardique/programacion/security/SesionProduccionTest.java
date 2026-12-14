@@ -84,4 +84,51 @@ class SesionProduccionTest {
         mvc.perform(get("/login")).andExpect(header().exists("Content-Security-Policy"))
             .andExpect(header().string("X-Content-Type-Options","nosniff"));
     }
+    @Test void bloqueoSobreviveAOtroNavegadorYTerminaAlMinuto() throws Exception {
+        String usuario="talentohumano";
+        for(int restantes=2;restantes>=0;restantes--) {
+            mvc.perform(post("/login").with(csrf()).param("username",usuario).param("password","incorrecta"))
+                .andExpect(unauthenticated()).andExpect(request().sessionAttribute("loginRestantes",restantes));
+        }
+        mvc.perform(post("/login").with(csrf()).param("username",usuario).param("password","basico"))
+            .andExpect(unauthenticated()).andExpect(request().sessionAttribute("loginRestantes",0));
+        assertThat(db.queryForObject("select count(*) from seguridad_acceso where cuenta=? and resultado='BLOQUEO_VIGENTE'",Integer.class,usuario)).isPositive();
+        db.update("update seguridad_intento set bloqueo_hasta=clock_timestamp()-interval '1 second' where cuenta=?",usuario);
+        entrar(usuario);
+        assertThat(db.queryForObject("select fallos from seguridad_intento where cuenta=?",Integer.class,usuario)).isZero();
+    }
+    @Test void pulsoConCsrfIncorrectoConservaLaSesionActiva() throws Exception {
+        var sesion=entrar();
+        mvc.perform(post("/sesion/actividad").session(sesion).with(csrf().useInvalidToken()))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/sesion/actividad").session(sesion).with(csrf())).andExpect(status().isOk());
+    }
+
+    @Test void unaCuentaInexistenteDejaTrazaSinCrearSuPropioContador() throws Exception {
+        mvc.perform(post("/login").with(csrf()).param("username","qa-desconocida").param("password","incorrecta"))
+                .andExpect(unauthenticated());
+        assertThat(db.queryForObject("select count(*) from seguridad_intento where cuenta='qa-desconocida'",Integer.class)).isZero();
+        assertThat(db.queryForObject("select count(*) from seguridad_acceso where cuenta='qa-desconocida'",Integer.class)).isPositive();
+    }
+
+    @Test void depuraContadoresDesconocidosVencidosYConservaLaTrazaReciente() {
+        db.update("insert into seguridad_intento(cuenta, ultima_actividad) values ('qa-ausente',now()-interval '2 days'),('qa-reciente',now())");
+        db.update("insert into seguridad_acceso(cuenta,resultado,fecha) values ('qa-ausente','CLAVE_RECHAZADA',now()),('qa-ausente','CLAVE_RECHAZADA',now()-interval '91 days')");
+        new DepuracionAcceso(db,90).depurar();
+        assertThat(db.queryForList("select cuenta from seguridad_intento where cuenta in ('qa-ausente','qa-reciente')",String.class)).containsExactly("qa-reciente");
+        assertThat(db.queryForObject("select count(*) from seguridad_acceso where cuenta='qa-ausente'",Integer.class)).isOne();
+    }
+
+    @Test void consultaNoRenuevaYPulsoNoReviveUnaSesionVencida() throws Exception {
+        var sesion=entrar();
+        long previo=System.currentTimeMillis()+20_000;
+        sesion.setAttribute("actividadHasta",previo);
+        mvc.perform(get("/colaboradores").session(sesion)).andExpect(status().isOk());
+        assertThat(sesion.getAttribute("actividadHasta")).isEqualTo(previo);
+        mvc.perform(post("/sesion/actividad").session(sesion).with(csrf())).andExpect(status().isOk());
+        assertThat((Long)sesion.getAttribute("actividadHasta")).isGreaterThan(previo);
+        sesion.setAttribute("actividadHasta",System.currentTimeMillis()-1);
+        mvc.perform(post("/sesion/actividad").session(sesion).with(csrf())).andExpect(status().isUnauthorized());
+        assertThat(sesion.isInvalid()).isTrue();
+    }
 }

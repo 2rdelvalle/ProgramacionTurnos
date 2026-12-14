@@ -54,7 +54,7 @@ public class UsuarioDetailsServiceImpl implements UserDetailsService {
 	 * @throws UsernameNotFoundException si no existe.
 	 */
 	@Override
-	@Transactional(readOnly = true)
+	@Transactional(readOnly = true, noRollbackFor = UsernameNotFoundException.class)
 	public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
 		Usuario usuario = usuarios.findByUsernameAndActivoTrue(username)
 				.orElseThrow(() -> new UsernameNotFoundException("Usuario inexistente o inactivo"));

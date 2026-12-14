@@ -140,6 +140,7 @@ class NotificacionSmsServiceTest {
 	@DisplayName("El reintento manual vuelve a poner un fallido en cola con las cuentas a cero")
 	void reintentaUnFallido() {
 		NotificacionSms fallido = new NotificacionSms();
+        fallido.setEnvioWhatsapp(true);
 		fallido.setTipo(TipoSms.ASIGNACION);
 		fallido.setEstado(EstadoSms.FALLIDO);
 		fallido.setIntentos(NotificacionSmsService.MAX_INTENTOS);
@@ -159,6 +160,7 @@ class NotificacionSmsServiceTest {
 	@DisplayName("Solo lo fallido se reintenta: un pendiente no se toca")
 	void noReintentaUnPendiente() {
 		NotificacionSms pendiente = new NotificacionSms();
+        pendiente.setEnvioWhatsapp(true);
 		pendiente.setEstado(EstadoSms.PENDIENTE);
 		when(notificaciones.findById(7L)).thenReturn(Optional.of(pendiente));
 
@@ -181,6 +183,7 @@ class NotificacionSmsServiceTest {
 		ProgramacionExtendido turno = turno("Motivo nuevo ya ajustado", EstadoProgramacion.NOTIFICADA);
 		when(pasajeros.findByProgramacionId(any())).thenReturn(Optional.empty());
 		NotificacionSms enCola = new NotificacionSms();
+        enCola.setEnvioWhatsapp(true);
 		enCola.setTipo(TipoSms.ASIGNACION);
 		enCola.setEstado(EstadoSms.PENDIENTE);
 		enCola.setMensaje("Texto viejo del turno anterior");
@@ -203,6 +206,7 @@ class NotificacionSmsServiceTest {
 		ProgramacionExtendido turno = turno("Motivo recien aprobado", EstadoProgramacion.NOTIFICADA);
 		when(pasajeros.findByProgramacionId(any())).thenReturn(Optional.empty());
 		NotificacionSms entregado = new NotificacionSms();
+        entregado.setEnvioWhatsapp(true);
 		entregado.setTipo(TipoSms.ASIGNACION);
 		entregado.setEstado(EstadoSms.ENVIADO);
 		entregado.setMensaje("Texto que ya llego a la persona");
@@ -226,6 +230,7 @@ class NotificacionSmsServiceTest {
 		when(pasajeros.findByProgramacionId(any())).thenReturn(Optional.empty());
 		String texto = NotificacionSmsService.smsAsignacion(turno, null);
 		NotificacionSms enCola = new NotificacionSms();
+        enCola.setEnvioWhatsapp(true);
 		enCola.setTipo(TipoSms.ASIGNACION);
 		enCola.setEstado(EstadoSms.PENDIENTE);
 		enCola.setMensaje(texto);
@@ -242,7 +247,24 @@ class NotificacionSmsServiceTest {
 	// Utilidades
 	// ------------------------------------------------------------------
 
-	private final NotificacionSmsRepository notificaciones = mock(NotificacionSmsRepository.class);
+	@Test
+    void esperaElAcuseSinEnviarDosVeces() {
+        var aviso = new NotificacionSms();
+        aviso.setCelularDestino("3001234567");
+        aviso.setMensaje("Su horario");
+        when(proveedor.enviar("3001234567", "Su horario")).thenReturn("id-wa");
+        when(proveedor.envioConfirmado("id-wa")).thenReturn(false, true);
+        var servicio = servicio();
+        servicio.enviar(aviso);
+        assertThat(aviso.getEstado()).isEqualTo(EstadoSms.PENDIENTE);
+        assertThat(aviso.getEnviadoAt()).isNull();
+        servicio.enviar(aviso);
+        assertThat(aviso.getEstado()).isEqualTo(EstadoSms.ENVIADO);
+        assertThat(aviso.getEnviadoAt()).isNotNull();
+        verify(proveedor).enviar("3001234567", "Su horario");
+    }
+
+    private final NotificacionSmsRepository notificaciones = mock(NotificacionSmsRepository.class);
 
 	private final NotificacionSmsPort proveedor = mock(NotificacionSmsPort.class);
 

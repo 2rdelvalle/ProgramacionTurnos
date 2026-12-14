@@ -49,11 +49,12 @@ public class SeguimientoOperativoController {
         for(var fila:seguimiento.dia(dia)) {
             if(!Set.of("APROBADA","AJUSTADA").contains(fila.get("estado")))continue;
             try {programacion.notificar(((Number)fila.get("id")).longValue());enviadas++;}
+            catch(com.mardique.programacion.notification.NotificacionSmsPort.SinConexion e){r.addFlashAttribute("error",e.getMessage());break;}
             catch(IllegalArgumentException|IllegalStateException|com.mardique.programacion.service.TransicionNoValidaException e){fallidas++;}
         }
         if(enviadas>0)r.addFlashAttribute("mensaje",enviadas+" notificaciones del día quedaron en cola de envío.");
-        if(fallidas>0)r.addFlashAttribute("error",fallidas+" turnos no pudieron notificarse. Revise sus datos y vuelva a intentar.");
-        if(enviadas==0 && fallidas==0)r.addFlashAttribute("mensaje","No hay turnos aprobados pendientes de notificar para este día.");
+        if(fallidas>0 && !r.getFlashAttributes().containsKey("error"))r.addFlashAttribute("error",fallidas+" turnos no pudieron notificarse. Revise sus datos y vuelva a intentar.");
+        if(enviadas==0 && fallidas==0 && !r.getFlashAttributes().containsKey("error"))r.addFlashAttribute("mensaje","No hay turnos aprobados pendientes de notificar para este día.");
         return "redirect:/programaciones/dia?dia="+dia;
     }
     @GetMapping("/notificaciones/area")

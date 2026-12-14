@@ -68,6 +68,9 @@ import com.mardique.programacion.service.NotificacionSmsService;
 @SpringBootTest
 @AutoConfigureMockMvc
 class NotificacionesSmsPantallaTest {
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.mardique.programacion.notification.NotificacionSmsPort proveedor;
+
 
 	/** Día fijo del mes en curso, lejos de los datos de demostración. */
 	private static final LocalDate DIA = YearMonth.now().atDay(2);
@@ -164,18 +167,20 @@ class NotificacionesSmsPantallaTest {
 	}
 
 	@Test
-	@DisplayName("La bandeja no deja confundir un ENVIADO simulado con un envío real")
-	void laBandejaNoDejaConfundirUnSimuladoConUnReal() throws Exception {
-		NotificacionSms simulado = sms.crearAsignacion(montaje.programacion());
-		simulado.setEstado(EstadoSms.ENVIADO);
-		simulado.setIdMensajeProveedor("FAKE-1234");
-		simulado.setEnviadoAt(LocalDateTime.now());
-		// Un mensaje distinto obliga a crear la segunda fila: con el mismo
-		// texto, crear() devuelve la primera en lugar de duplicarla.
-		simulado.setMensaje(simulado.getMensaje() + " (historico)");
-		notificaciones.save(simulado);
+	void sinConexionNoCambiaElTurnoNiGeneraUnAviso() throws Exception {
+        org.mockito.Mockito.doThrow(new com.mardique.programacion.notification.NotificacionSmsPort.SinConexion())
+                .when(proveedor).verificarConexion();
+        mvc.perform(post("/programaciones/" + montaje.programacion().getId() + "/avisar").with(csrf())
+                .session(sesionDe("talentohumano")))
+                .andExpect(flash().attribute("error", containsString("WhatsApp no está conectado")));
+        assertThat(smsDeLaProgramacion()).isEmpty();
+        assertThat(programaciones.findById(montaje.programacion().getId()).orElseThrow().getEstado())
+                .isEqualTo(EstadoProgramacion.APROBADA);
+    }
 
-		NotificacionSms real = sms.crearAsignacion(montaje.programacion());
+    @Test
+    void laBandejaMuestraLaReferenciaDelProveedor() throws Exception {
+        NotificacionSms real = sms.crearAsignacion(montaje.programacion());
 		real.setEstado(EstadoSms.ENVIADO);
 		real.setIdMensajeProveedor("mensaje-prueba-42");
 		real.setEnviadoAt(LocalDateTime.now());
@@ -185,8 +190,6 @@ class NotificacionesSmsPantallaTest {
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
 		assertThat(bandeja)
-				.as("la fila simulada dice que nada salió del equipo")
-				.contains("simulado · no llegó a ningún teléfono")
 				.as("el envío real deja el identificador del proveedor para rastrearlo")
 				.contains("ID mensaje-prueba-42");
 	}

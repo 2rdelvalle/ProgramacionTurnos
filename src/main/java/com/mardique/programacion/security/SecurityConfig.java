@@ -27,13 +27,17 @@ public class SecurityConfig {
 
 	@Bean
 	public SecurityFilterChain filtroDeSeguridad(HttpSecurity http, org.springframework.jdbc.core.JdbcTemplate db,
-			@org.springframework.beans.factory.annotation.Value("${app.seguridad.intentos-por-minuto:20}") int intentos) throws Exception {
+			@org.springframework.beans.factory.annotation.Value("${app.seguridad.intentos-por-minuto:20}") int intentos, org.springframework.security.core.userdetails.UserDetailsService usuarios, PasswordEncoder encoder, org.springframework.transaction.PlatformTransactionManager transacciones, @org.springframework.beans.factory.annotation.Value("${app.seguridad.inactividad:1m}") java.time.Duration plazo) throws Exception {
 
 		// Token ligado a la sesión y enmascarado en los formularios.
-		XorCsrfTokenRequestAttributeHandler csrfHandler = new XorCsrfTokenRequestAttributeHandler();
+		var proveedor = new org.springframework.security.authentication.dao.DaoAuthenticationProvider(usuarios);
+        proveedor.setPasswordEncoder(encoder);
+        var inactividad = new InactividadFilter(plazo);
+        XorCsrfTokenRequestAttributeHandler csrfHandler = new XorCsrfTokenRequestAttributeHandler();
 
 		http
-				.authorizeHttpRequests(pedidos -> pedidos
+				.authenticationManager(new AccesoProtegido(db, proveedor, transacciones))
+                .authorizeHttpRequests(pedidos -> pedidos
 						.dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR, jakarta.servlet.DispatcherType.FORWARD).permitAll()
 						.requestMatchers("/actuator/**", "/cuenta/clave", "/incidencias", "/catalogos/**").hasRole("ADMIN")
 						.requestMatchers("/login", "/css/**", "/js/**", "/vendor/**", "/images/**",
@@ -49,7 +53,8 @@ public class SecurityConfig {
 			.addFilterAfter(new CsrfTempranoFilter(), CsrfFilter.class)
 			.addFilterBefore(new LimiteAccesoFilter(intentos), org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class)
 			.addFilterBefore(new EstadoCuentaFilter(db), org.springframework.security.web.access.intercept.AuthorizationFilter.class)
-			.requestCache(cache -> cache.requestCache(new org.springframework.security.web.savedrequest.NullRequestCache()))
+			.addFilterBefore(inactividad, EstadoCuentaFilter.class)
+            .requestCache(cache -> cache.requestCache(new org.springframework.security.web.savedrequest.NullRequestCache()))
 			.headers(headers -> headers
 				.contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"))
 				.referrerPolicy(ref -> ref.policy(org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.SAME_ORIGIN))
@@ -57,7 +62,23 @@ public class SecurityConfig {
 
 				.formLogin(acceso -> acceso
 						.loginPage("/login")
-						.defaultSuccessUrl("/", true)
+						.successHandler((req,res,auth) -> {
+                            var session=req.getSession();
+                            session.removeAttribute("loginRestantes");
+                            session.removeAttribute("loginHasta");
+                            inactividad.iniciar(session);
+                            res.sendRedirect(req.getContextPath()+"/");
+                        })
+                        .failureHandler((req,res,error) -> {
+                            var session=req.getSession();
+                            session.removeAttribute("loginRestantes");
+                            session.removeAttribute("loginHasta");
+                            if (error instanceof AccesoProtegido.Rechazo rechazo) {
+                                session.setAttribute("loginRestantes", rechazo.restantes);
+                                session.setAttribute("loginHasta", rechazo.hasta);
+                            }
+                            res.sendRedirect(req.getContextPath()+"/login?error");
+                        })
 						.permitAll())
 
 				.logout(salida -> salida

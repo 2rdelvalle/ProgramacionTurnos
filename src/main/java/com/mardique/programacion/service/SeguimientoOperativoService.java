@@ -50,7 +50,7 @@ public class SeguimientoOperativoService {
               (SELECT string_agg(CASE WHEN l.tipo='MERIENDA' THEN 'Merienda' ELSE 'Cena' END || ' · ' || CASE l.estado_entrega WHEN 'RECIBIDA' THEN 'Recibido completo' WHEN 'CON_NOVEDAD' THEN 'Recibido con novedad' ELSE 'Pendiente de recepción' END, ', ')
                FROM lista_alimentacion_persona lp JOIN lista_alimentacion l ON l.id=lp.lista_id
                WHERE lp.programacion_id=p.id) AS alimentacion,
-              (SELECT s.estado FROM notificacion_sms s WHERE s.programacion_id=p.id ORDER BY s.id DESC LIMIT 1) AS notificacion
+              (SELECT s.estado FROM notificacion_sms s WHERE s.envio_whatsapp AND s.programacion_id=p.id ORDER BY s.id DESC LIMIT 1) AS notificacion
             FROM programacion_extendido p JOIN colaborador c ON c.id=p.colaborador_id JOIN area a ON a.id=p.area_id
             WHERE (coalesce(p.inicio_ajustado,p.inicio_programado) AT TIME ZONE 'UTC' AT TIME ZONE 'America/Bogota') < :hasta
               AND (coalesce(p.fin_ajustado,p.fin_programado) AT TIME ZONE 'UTC' AT TIME ZONE 'America/Bogota') > :dia

@@ -269,12 +269,12 @@
 		}
 		var persona = campo(ficha, "colaboradorId");
 		var elegida = persona && persona.selectedOptions.length ? persona.selectedOptions[0] : null;
-		var necesitaExcepcion = elegida && elegida.dataset.excepcion === "1";
+		var necesitaExcepcion = elegida && elegida.dataset.requiereExcepcion === "1";
 		var motivo = bloque.querySelector("textarea");
 		var escrito = motivo && motivo.value.trim() !== "";
 		var conError = !!bloque.querySelector("[data-error-excepcion]");
 		ocultar(bloque, false);
-        if(motivo){motivo.disabled=!(necesitaExcepcion || conError);motivo.required=!motivo.disabled;if(motivo.disabled && elegida && elegida.dataset.excepcion==="0")motivo.value="";}
+        if(motivo){motivo.disabled=!(necesitaExcepcion || conError);motivo.required=!motivo.disabled;if(motivo.disabled && elegida && elegida.dataset.requiereExcepcion==="0")motivo.value="";}
 	}
 
 	function mostrarDetalleCandidato(ficha) {
@@ -399,7 +399,7 @@
                     opcion.textContent = signo+" "+candidato.nombreCompleto+" · "+h+" h"+(!candidato.cumpleAptitud?" · Sin aptitud":"")+(!candidato.disponible?" · No disponible":"");
 					opcion.dataset.detalle = candidato.horasEjecutadas + " h acumuladas · "
 						+ (marcas.length ? marcas.join(" · ") : "Cumple aptitudes y está disponible.");
-					opcion.dataset.excepcion =
+					opcion.dataset.requiereExcepcion =
 						(semanal || candidato.requiereNivelacion || !candidato.cumpleAptitud) ? "1" : "0";
 					/*
 					 * Nadie queda deshabilitado. Antes se bloqueaba a quien no

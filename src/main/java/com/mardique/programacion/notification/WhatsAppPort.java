@@ -28,7 +28,36 @@ public class WhatsAppPort implements NotificacionSmsPort {
     }
 
     @Override
-    public boolean usaWhatsApp() { return true; }
+    public void verificarConexion() {
+        try {
+            var estado = client.get().uri("/instance/connectionState/{instance}", instancia)
+                    .retrieve().body(Conexion.class);
+            if (estado != null && estado.instance() != null && "open".equals(estado.instance().state())) return;
+        } catch (org.springframework.web.client.RestClientException e) {
+            throw new SinConexion();
+        }
+        throw new SinConexion();
+    }
+
+    record Instancia(String state) {}
+    record Conexion(Instancia instance) {}
+    record Acuse(String keyId, String status) {}
+
+    @Override
+    public boolean envioConfirmado(String id) {
+        var acuses = client.post().uri("/chat/findStatusMessage/{instance}", instancia)
+                .contentType(MediaType.APPLICATION_JSON).body(Map.of("where", Map.of("id", id)))
+                .retrieve().body(Acuse[].class);
+        if (acuses == null) return false;
+        boolean rechazado = false;
+        for (var acuse : acuses) {
+            if (id.equals(acuse.keyId()) && "ERROR".equals(acuse.status())) rechazado = true;
+            if (id.equals(acuse.keyId()) && acuse.status() != null
+                    && java.util.Set.of("SERVER_ACK", "DELIVERY_ACK", "READ", "PLAYED").contains(acuse.status())) return true;
+        }
+        if (rechazado) throw new EnvioRechazado();
+        return false;
+    }
 
     record Mensaje(String id) {}
     record Respuesta(Mensaje key) {}

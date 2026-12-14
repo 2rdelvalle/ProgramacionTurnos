@@ -16,6 +16,9 @@ import org.springframework.transaction.annotation.Transactional;
 import com.mardique.programacion.service.*;
 @SpringBootTest(properties={"app.datosDemostracion=false","app.inicializador.habilitado=false"}) @AutoConfigureMockMvc @Transactional @WithUserDetails("talentohumano")
 class RecepcionGestionTest {
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.mardique.programacion.notification.NotificacionSmsPort proveedor;
+
  @Autowired MockMvc mvc;@Autowired JdbcTemplate db;@Autowired GestionProgramacionService gestion;@Autowired SeguimientoOperativoService seguimiento;@Autowired ActualizacionesAreaService avisos;@Autowired jakarta.persistence.EntityManager em;
 
  @Autowired HoraExtraService horasReales;
@@ -191,14 +194,22 @@ class RecepcionGestionTest {
   assertThat(db.queryForObject("SELECT bloque_id FROM programacion_extendido WHERE id=?",String.class,nuevo)).isEqualTo(db.queryForObject("SELECT bloque_id FROM programacion_extendido WHERE id=?",String.class,p));
   assertThat(db.queryForObject("SELECT estado FROM programacion_extendido WHERE id=?",String.class,nuevo)).isEqualTo("APROBADA");
  }
+ @Test void personalDeHoyIgnoraEnviosHistoricosDeOtroCanal() throws Exception {
+  long id=programa();
+  db.update("INSERT INTO notificacion_sms(colaborador_id,programacion_id,tipo,celular_destino,mensaje,estado,envio_android) SELECT colaborador_id,id,'ASIGNACION','3001234567','Histórico','ENVIADO',true FROM programacion_extendido WHERE id=?",id);
+  assertThat(seguimiento.dia(LocalDate.of(2079,4,7))).filteredOn(f -> ((Number)f.get("id")).longValue()==id)
+          .singleElement().satisfies(f -> assertThat(f.get("notificacion")).isNull());
+  mvc.perform(get("/programaciones/estado-avisos").param("ids",String.valueOf(id)))
+          .andExpect(status().isOk()).andExpect(content().json("{}"));
+ }
  @Test void smsFallidoOfreceReenvioYConfirmadoQuedaDeshabilitado() throws Exception {
   long p=programa();db.update("UPDATE programacion_extendido SET estado='NOTIFICADA' WHERE id=?",p);
-  db.update("INSERT INTO notificacion_sms(colaborador_id,programacion_id,tipo,celular_destino,mensaje,estado) SELECT colaborador_id,id,'ASIGNACION','3001234567','Mensaje pendiente','FALLIDO' FROM programacion_extendido WHERE id=?",p);
+  db.update("INSERT INTO notificacion_sms(colaborador_id,programacion_id,tipo,celular_destino,mensaje,estado,envio_whatsapp) SELECT colaborador_id,id,'ASIGNACION','3001234567','Mensaje pendiente','FALLIDO',true FROM programacion_extendido WHERE id=?",p);
   mvc.perform(get("/programaciones/dia").param("dia","2079-04-07")).andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("Reenviar")));
   mvc.perform(post("/programaciones/"+p+"/avisar").with(csrf())).andExpect(flash().attributeExists("mensaje"));
   em.flush();
   assertThat(db.queryForObject("SELECT estado FROM notificacion_sms WHERE programacion_id=?",String.class,p)).isEqualTo("PENDIENTE");
-  db.update("UPDATE notificacion_sms SET estado='ENVIADO' WHERE programacion_id=?",p);
+  db.update("UPDATE notificacion_sms SET estado='ENVIADO',enviado_at=now(),id_mensaje_proveedor='acuse-prueba' WHERE programacion_id=?",p);
   mvc.perform(get("/programaciones/dia").param("dia","2079-04-07")).andExpect(content().string(org.hamcrest.Matchers.containsString("Enviado ✓")));
  }
  @Test @WithUserDetails("basculas") void coordinadorNoPuedeModificarAprobadosDirectamente() throws Exception {

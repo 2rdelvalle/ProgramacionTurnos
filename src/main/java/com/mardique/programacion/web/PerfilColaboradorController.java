@@ -75,7 +75,7 @@ public class PerfilColaboradorController {
 		try {
 			perfil.notificar(colaboradorId, programacionId);
 			redireccion.addFlashAttribute("mensaje",
-					"Notificacion dejada en cola: se enviara por SMS y aqui veras su estado.");
+					"Notificacion dejada en cola: se enviará por WhatsApp y aqui veras su estado.");
 		} catch (IllegalArgumentException | IllegalStateException excepcion) {
 			redireccion.addFlashAttribute("error", excepcion.getMessage());
 		}

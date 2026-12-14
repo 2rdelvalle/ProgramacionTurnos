@@ -14,11 +14,11 @@ import com.mardique.programacion.domain.NotificacionSms;
 
 public interface NotificacionSmsRepository extends JpaRepository<NotificacionSms, Long> {
     @org.springframework.data.jpa.repository.Query("""
-        select n.id from NotificacionSms n where n.envioWhatsapp = :whatsapp and n.envioAndroid = false
-        and n.estado in (PENDIENTE, FALLIDO) and n.intentos < :max and n.celularDestino <> ''
-        and (:whatsapp = true or n.createdAt < :limite) order by n.id
+        select n.id from NotificacionSms n where n.envioWhatsapp = true and n.envioAndroid = false
+        and n.estado in (PENDIENTE, FALLIDO) and ((n.estado = PENDIENTE and n.idMensajeProveedor is not null) or n.intentos < :max) and n.celularDestino <> ''
+        and (n.proximaConsulta is null or n.proximaConsulta <= :limite) order by n.proximaConsulta nulls first, n.id
         """)
-    List<Long> pendientesDeEnvio(boolean whatsapp, LocalDateTime limite, int max, Pageable pagina);
+    List<Long> pendientesDeEnvio(LocalDateTime limite, int max, Pageable pagina);
 
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @org.springframework.data.jpa.repository.Query("select n from NotificacionSms n where n.id = :id")

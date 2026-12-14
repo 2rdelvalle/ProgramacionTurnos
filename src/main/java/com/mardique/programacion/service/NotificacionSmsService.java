@@ -230,15 +230,15 @@ public class NotificacionSmsService {
 	/** Procesa mensajes pendientes sin revertir la decision de TH. */
 	@Scheduled(fixedDelayString = "${app.sms.reintento-ms:60000}")
 	public void procesarPendientes() {
-        boolean whatsapp = proveedor.usaWhatsApp();
-        var ids = notificaciones.pendientesDeEnvio(whatsapp, LocalDateTime.now().minusMinutes(1),
+        var ids = notificaciones.pendientesDeEnvio(LocalDateTime.now(),
                 MAX_INTENTOS, PageRequest.of(0, 50));
         for (Long id : ids) {
             transaccion.executeWithoutResult(tx -> {
                 var aviso = notificaciones.bloquearEnvio(id).orElse(null);
-                if (aviso != null && aviso.isEnvioWhatsapp() == whatsapp && !aviso.isEnvioAndroid()
+                if (aviso != null && aviso.isEnvioWhatsapp() && !aviso.isEnvioAndroid()
                         && (aviso.getEstado() == EstadoSms.PENDIENTE || aviso.getEstado() == EstadoSms.FALLIDO)
-                        && !aviso.getCelularDestino().isBlank() && aviso.getIntentos() < MAX_INTENTOS) {
+                        && (aviso.getProximaConsulta() == null || !aviso.getProximaConsulta().isAfter(LocalDateTime.now()))
+                        && !aviso.getCelularDestino().isBlank() && (aviso.getEstado() == EstadoSms.PENDIENTE && aviso.getIdMensajeProveedor() != null || aviso.getIntentos() < MAX_INTENTOS)) {
                     enviar(aviso);
                 }
             });
@@ -254,17 +254,18 @@ public class NotificacionSmsService {
 			// La decisión sobre el turno conserva su efecto aunque falte el contacto.
 			celular = "";
 		}
-		EstadoSms estado = celular.isEmpty() ? EstadoSms.FALLIDO : EstadoSms.PENDIENTE;
+		if (tipo == TipoSms.CONFIRMACION || tipo == TipoSms.ASIGNACION) proveedor.verificarConexion();
+        EstadoSms estado = celular.isEmpty() ? EstadoSms.FALLIDO : EstadoSms.PENDIENTE;
 		String error = celular.isEmpty() ? "Registre un celular válido en el perfil y reintente el aviso." : null;
 		List<NotificacionSms> anteriores = notificaciones.findByProgramacionIdOrderByCreatedAtAsc(programacion.getId());
 		for (NotificacionSms anterior : anteriores.reversed()) {
-			if (anterior.isEnvioWhatsapp() != proveedor.usaWhatsApp() || anterior.getTipo() != tipo || anterior.getEstado()==EstadoSms.CANCELADO) {
+			if (!anterior.isEnvioWhatsapp() || anterior.getTipo() != tipo || anterior.getEstado()==EstadoSms.CANCELADO) {
 				continue;
 			}
 			if (mensaje.equals(anterior.getMensaje()) && celular.equals(anterior.getCelularDestino())) {
 				return anterior;
 			}
-			if (anterior.getEstado() == EstadoSms.ENVIADO) {
+			if (anterior.getEstado() == EstadoSms.ENVIADO || anterior.getIdMensajeProveedor() != null) {
 				// El aviso anterior ya llegó a la persona: lo que sigue es un
 				// mensaje nuevo y no una corrección del que está en cola.
 				break;
@@ -275,14 +276,15 @@ public class NotificacionSmsService {
             anterior.setPartesAceptadas(0);
             anterior.setIdMensajeProveedor(null);
 			anterior.setCelularDestino(celular);
-			anterior.setEnvioWhatsapp(proveedor.usaWhatsApp());
+			anterior.setEnvioWhatsapp(true);
 			anterior.setEstado(estado);
 			anterior.setIntentos(0);
+            anterior.setProximaConsulta(null);
 			anterior.setUltimoError(error);
 			return notificaciones.save(anterior);
 		}
 		NotificacionSms notificacion = new NotificacionSms();
-		notificacion.setEnvioWhatsapp(proveedor.usaWhatsApp());
+		notificacion.setEnvioWhatsapp(true);
         notificacion.setColaborador(programacion.getColaborador());
 		notificacion.setProgramacion(programacion);
 		notificacion.setTipo(tipo);
@@ -343,7 +345,7 @@ public class NotificacionSmsService {
 		NotificacionSms notificacion = notificaciones.findById(id)
 				.orElseThrow(() -> new NoSuchElementException("No existe el mensaje SMS " + id + "."));
 		if(em!=null)em.refresh(notificacion,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
-		if (notificacion.isEnvioWhatsapp() != proveedor.usaWhatsApp()) {
+		if (!notificacion.isEnvioWhatsapp()) {
             throw new IllegalStateException("Este aviso pertenece a otro canal.");
         }
         if (notificacion.getEstado() != EstadoSms.FALLIDO) {
@@ -353,7 +355,10 @@ public class NotificacionSmsService {
 		if ("".equals(notificacion.getCelularDestino())) {
 			notificacion.setCelularDestino(celularEnviado(notificacion.getColaborador().getCelular()));
 		}
-		notificacion.setEstado(EstadoSms.PENDIENTE);
+		proveedor.verificarConexion();
+        notificacion.setProximaConsulta(null);
+        notificacion.setIdMensajeProveedor(null);
+        notificacion.setEstado(EstadoSms.PENDIENTE);
 		notificacion.setIntentos(0);
 		notificacion.setUltimoError(null);
 		notificaciones.save(notificacion);
@@ -361,23 +366,46 @@ public class NotificacionSmsService {
 				EntidadAuditada.NOTIFICACION_SMS).entidadId(notificacion.getId()).motivo("Reintento manual"));
 	}
 
-	private void enviar(NotificacionSms notificacion) {
-		// Un solo conteo por llamada al proveedor: antes se incrementaba en el
-		// exito y otra vez en el fallo, y los reintentos dobles agotaban el
-		// cupo a la mitad (o disparaban llamadas repetidas al proveedor).
-		int intento = notificacion.getIntentos() + 1;
-		notificacion.setIntentos(intento);
-		try {
-			notificacion.setIdMensajeProveedor(proveedor.enviar(notificacion.getCelularDestino(), notificacion.getMensaje()));
-            notificacion.setEstado(EstadoSms.ENVIADO);
-			notificacion.setEnviadoAt(LocalDateTime.now());
-			notificacion.setUltimoError(null);
-		} catch (RuntimeException excepcion) {
-			notificacion.setEstado(EstadoSms.FALLIDO);
-			notificacion.setUltimoError(intento >= MAX_INTENTOS
-					? "Sin entrega tras " + MAX_INTENTOS + " intentos: " + excepcion.getMessage()
-					: excepcion.getMessage());
-		}
-		notificaciones.save(notificacion);
-	}
+	void enviar(NotificacionSms notificacion) {
+		String id = notificacion.getIdMensajeProveedor();
+        try {
+            if (id == null) {
+                notificacion.setIntentos(notificacion.getIntentos() + 1);
+                proveedor.verificarConexion();
+                id = proveedor.enviar(notificacion.getCelularDestino(), notificacion.getMensaje());
+                if (id == null || id.isBlank()) throw new IllegalStateException("WhatsApp no devolvió el identificador del mensaje.");
+                notificacion.setIdMensajeProveedor(id);
+            }
+            if (proveedor.envioConfirmado(id)) {
+                notificacion.setEstado(EstadoSms.ENVIADO);
+                notificacion.setEnviadoAt(LocalDateTime.now());
+                notificacion.setUltimoError(null);
+                notificacion.setProximaConsulta(null);
+            } else {
+                esperarConfirmacion(notificacion);
+            }
+        } catch (NotificacionSmsPort.EnvioRechazado e) {
+            notificacion.setEstado(EstadoSms.FALLIDO);
+            notificacion.setIntentos(MAX_INTENTOS);
+            notificacion.setUltimoError(e.getMessage());
+        } catch (RuntimeException e) {
+            if (id != null) {
+                esperarConfirmacion(notificacion);
+            } else {
+                notificacion.setEstado(EstadoSms.FALLIDO);
+                notificacion.setUltimoError(e instanceof NotificacionSmsPort.SinConexion ? e.getMessage()
+                        : "WhatsApp no confirmó el envío. Revise la conexión y el número del colaborador.");
+                notificacion.setProximaConsulta(LocalDateTime.now().plusMinutes(1));
+            }
+        }
+        notificaciones.save(notificacion);
+    }
+
+    private void esperarConfirmacion(NotificacionSms aviso) {
+        aviso.setEstado(EstadoSms.PENDIENTE);
+        aviso.setUltimoError("Pendiente de confirmación de WhatsApp.");
+        var ahora = LocalDateTime.now();
+        boolean antiguo = aviso.getCreatedAt() != null && aviso.getCreatedAt().isBefore(ahora.minusDays(1));
+        aviso.setProximaConsulta(antiguo ? ahora.plusDays(1) : ahora.plusMinutes(1));
+    }
 }

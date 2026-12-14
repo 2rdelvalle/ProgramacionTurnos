@@ -1,0 +1,14 @@
+<th:block th:fragment="aviso" th:if="${session.actividadGrupo != null}"><style>
+#aviso-inactividad::backdrop{background:rgba(15,40,60,.55)}
+#aviso-inactividad{box-shadow:0 14px 48px #122a4238}
+#titulo-inactividad:focus{outline:none}
+#aviso-inactividad p{margin:12px 0 20px;line-height:1.5}
+#aviso-inactividad button{background:#184977;color:white;border:0;border-radius:9px;padding:10px 18px;font-weight:700}
+@media print{#aviso-inactividad{display:none}}
+</style><dialog id="aviso-inactividad" aria-labelledby="titulo-inactividad" th:attr="data-hasta=${session.actividadHasta},data-ahora=${actividadAhora},data-grupo=${session.actividadGrupo},data-token=${_csrf.token},data-pulso=@{/sesion/actividad},data-salida=@{/login(expirado='')}" style="margin:auto;border:1px solid #d7e4ee;border-radius:16px;padding:24px;width:min(400px,90vw);color:#153553">
+  <h2 id="titulo-inactividad" tabindex="-1" autofocus>¿Sigues ahí?</h2>
+  <p>Por seguridad, tu sesión se cerrará en <strong id="segundos-inactividad"></strong> segundos.</p>
+  <button type="button" class="boton boton--primario" id="continuar-sesion">Sigo aquí</button>
+</dialog>
+<script th:src="@{/js/inactividad.js}" defer></script>
+</th:block>

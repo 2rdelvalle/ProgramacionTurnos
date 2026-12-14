@@ -63,7 +63,7 @@ public class GestionProgramacionService {
  public List<Map<String,Object>> candidatos(Long id){var p=obtener(id);return db.queryForList("SELECT id,nombres || ' ' || apellidos AS nombre FROM colaborador WHERE area_id=? AND activo=true AND fecha_retiro IS NULL ORDER BY apellidos,nombres",p.getArea().getId());}
  public void notificar(Long id){var p=bloquear(id);if(p.getEstado()==EstadoProgramacion.APROBADA||p.getEstado()==EstadoProgramacion.AJUSTADA){programacion.notificar(id);return;}
   if(p.getEstado()!=EstadoProgramacion.NOTIFICADA)throw new IllegalArgumentException("Esta programación no está pendiente de notificación.");
-  var ultimo=db.queryForList("SELECT id,estado FROM notificacion_sms WHERE programacion_id=? ORDER BY id DESC LIMIT 1",id);
+  var ultimo=db.queryForList("SELECT id,estado FROM notificacion_sms WHERE envio_whatsapp AND programacion_id=? ORDER BY id DESC LIMIT 1",id);
   if(ultimo.isEmpty() || "CANCELADO".equals(ultimo.getFirst().get("estado"))){sms.crearAsignacion(p);return;}
   if(!"FALLIDO".equals(ultimo.getFirst().get("estado")))throw new IllegalArgumentException("El mensaje ya fue enviado o sigue en cola.");
   sms.reintentar(((Number)ultimo.getFirst().get("id")).longValue());

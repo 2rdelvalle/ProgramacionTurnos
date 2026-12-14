@@ -452,21 +452,11 @@
 					<td class="tabla__num" data-label="Intentos" th:text="${sms.intentos}">0</td>
 					<td data-label="Detalle">
 						<span class="tenue" th:if="${sms.ultimoError != null}" th:text="${sms.ultimoError}">error</span>
-						<!--
-							Un ENVIADO simulado no es un envío: el id del proveedor empezado
-							por FAKE delata al puerto de desarrollo y el texto de al lado
-							impide confundirlo con una entrega real. El real, además, deja
-							el identificador del mensaje para consultar su estado.
-						-->
 						<span class="tenue"
-							  th:if="${sms.ultimoError == null and sms.idMensajeProveedor != null and #strings.startsWith(sms.idMensajeProveedor, 'FAKE-')}">
-							simulado · no llegó a ningún teléfono
-						</span>
-						<span class="tenue"
-							  th:if="${sms.ultimoError == null and sms.enviadoAt != null and (sms.idMensajeProveedor == null or !#strings.startsWith(sms.idMensajeProveedor, 'FAKE-'))}"
+							  th:if="${sms.ultimoError == null and sms.enviadoAt != null}"
 							  th:text="'enviado ' + ${#temporals.format(sms.enviadoAt, 'dd/MM hh:mm a')}">enviado</span>
 						<span class="tenue"
-							  th:if="${sms.ultimoError == null and sms.idMensajeProveedor != null and !#strings.startsWith(sms.idMensajeProveedor, 'FAKE-')}"
+							  th:if="${sms.ultimoError == null and sms.idMensajeProveedor != null}"
 							  th:text="'ID ' + ${sms.idMensajeProveedor}">ID del mensaje</span>
 						<span class="tenue" th:if="${sms.ultimoError == null and sms.enviadoAt == null}">—</span>
 					</td>

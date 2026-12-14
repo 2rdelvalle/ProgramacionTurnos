@@ -73,6 +73,9 @@ import com.mardique.programacion.service.ValorHorasService;
 @SpringBootTest
 @AutoConfigureMockMvc
 class PerfilColaboradorPantallaTest {
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.mardique.programacion.notification.NotificacionSmsPort proveedor;
+
 
 	/** Día 1 del mes en curso: cae siempre dentro de la quincena en curso. */
 	private static final LocalDate DIA = YearMonth.now().atDay(1);

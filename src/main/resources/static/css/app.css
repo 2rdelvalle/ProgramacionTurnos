@@ -2726,9 +2726,11 @@ textarea { min-height: 6rem; resize: vertical; line-height: 1.6; }
 }
 
 /* Tablet y móvil: la barra lateral pasa a ser un menú deslizable */
-@media (max-width: 900px) {
+@media screen and (max-width: 900px) {
+	:root { --alto-cabecera-movil: calc(var(--alto-barra) + env(safe-area-inset-top, 0px)); }
 	/* Cerrada por defecto y fuera del orden de tabulación */
 	.lateral {
+		top: var(--alto-cabecera-movil);
 		width: min(280px, 86vw);
 		transform: translateX(-100%);
 		visibility: hidden;
@@ -2742,14 +2744,17 @@ textarea { min-height: 6rem; resize: vertical; line-height: 1.6; }
 	}
 
 	.lateral__cerrar { display: flex; }
-	.principal { margin-left: 0; }
+	.principal { margin-left: 0; padding-top: var(--alto-cabecera-movil); }
 	.lyt-hamburguesa { display: flex; }
-	.lyt-velo { display: block; }
+	.lyt-velo { display: block; top: var(--alto-cabecera-movil); }
 
 	/* Sin blur en móvil: blur + sticky provoca vibración al hacer scroll.
 	   El espacio de la izquierda es para el botón de hamburguesa. */
 	.superior {
-		padding: .75rem 1rem .75rem calc(max(10px, env(safe-area-inset-left, 0px)) + 52px);
+		position: fixed;
+		inset: 0 0 auto;
+		height: var(--alto-cabecera-movil);
+		padding: env(safe-area-inset-top, 0px) 1rem 0 calc(max(10px, env(safe-area-inset-left, 0px)) + 52px);
 		background: var(--superficie);
 		-webkit-backdrop-filter: none;
 		backdrop-filter: none;

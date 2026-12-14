@@ -10,6 +10,19 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 import com.mardique.programacion.service.*;
 
 class NotificacionDiaTest {
+ @Test void interrumpeElLoteCuandoWhatsAppSeDesconecta() {
+  var seguimiento=mock(SeguimientoOperativoService.class);
+  var programacion=mock(ProgramacionService.class);
+  var controller=new SeguimientoOperativoController(seguimiento,programacion,mock(ActualizacionesAreaService.class),mock(EstadosAvisoService.class));
+  var dia=LocalDate.of(2077,1,1);
+  when(seguimiento.dia(dia)).thenReturn(List.of(Map.of("id",1L,"estado","APROBADA"),Map.of("id",2L,"estado","APROBADA")));
+  when(programacion.notificar(1L)).thenThrow(new com.mardique.programacion.notification.NotificacionSmsPort.SinConexion());
+  var flash=new RedirectAttributesModelMap();
+  controller.notificarTodos(dia,flash);
+  assertThat(flash.getFlashAttributes()).doesNotContainKey("mensaje");
+  assertThat(flash.getFlashAttributes().get("error").toString()).contains("WhatsApp no está conectado");
+  verify(programacion,never()).notificar(2L);
+ }
  @Test void notificaSoloAprobadasYAjustadasYResumeFallos() {
   var seguimiento=mock(SeguimientoOperativoService.class);
   var programacion=mock(ProgramacionService.class);

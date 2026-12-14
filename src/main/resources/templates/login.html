@@ -431,7 +431,7 @@
 				<span class="alerta__icono"><i class="fas fa-circle-xmark"></i></span>
 				<div>
 					<strong>No se pudo ingresar</strong>
-					Usuario o contraseña incorrectos, o la cuenta está inactiva.
+					<span id="resultado-login" th:attr="data-hasta=${session.loginHasta}">Revise el usuario y la contraseña.<span th:if="${session.loginRestantes != null and session.loginRestantes > 0}" th:text="| Intentos restantes: ${session.loginRestantes}.|"></span></span>
 				</div>
 			</div>
 
@@ -477,6 +477,35 @@
 </div>
 
 <span id="vista-lista" hidden></span>
+<script>
+try {
+  const grupo=sessionStorage.getItem('turnos.grupoActual');
+  if(grupo && new URLSearchParams(location.search).has('salir')){localStorage.setItem(grupo,'salir');sessionStorage.removeItem('turnos.grupoActual');}
+} catch {}
+(() => {
+  const mensaje = document.querySelector('#resultado-login');
+  const fin = Number(mensaje?.dataset.hasta);
+  if (!fin) return;
+  const tarjeta = mensaje.closest('.alerta');
+  function actualizar() {
+    const restante = fin - Date.now();
+    if (restante > 0) {
+      mensaje.textContent = 'Acceso bloqueado. Intente de nuevo en ' + Math.ceil(restante / 1000) + ' segundos.';
+      setTimeout(actualizar, Math.min(1000, restante));
+    } else if (restante > -10000) {
+      tarjeta.classList.replace('alerta--error', 'alerta--ok');
+      tarjeta.setAttribute('role', 'status');
+      tarjeta.querySelector('strong').textContent = 'Acceso habilitado';
+      tarjeta.querySelector('i').classList.replace('fa-circle-xmark', 'fa-circle-check');
+      mensaje.textContent = 'Ya puedes volver a intentar el ingreso.';
+      setTimeout(actualizar, 10000 + restante);
+    } else {
+      tarjeta.remove();
+    }
+  }
+  actualizar();
+})();
+</script>
 </body>
 
 </html>

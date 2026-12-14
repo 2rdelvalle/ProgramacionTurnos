@@ -49,7 +49,7 @@ function entorno() {
         closest: () => ficha,
         matches: selector => selector === 'select, input[type=date], input[type=time]'
     } }));
-    const elegir=excepcion=>{persona.selectedOptions=[{value:"1",dataset:{excepcion}}];eventos.change.forEach(fn=>fn({target:{closest:()=>ficha,matches:s=>s==='[name$=".colaboradorId"]'}}));};
+    const elegir=excepcion=>{persona.selectedOptions=[{value:"1",dataset:{requiereExcepcion:excepcion}}];eventos.change.forEach(fn=>fn({target:{closest:()=>ficha,matches:s=>s==='[name$=".colaboradorId"]'}}));};
     return { cambiar, elegir, motivo, bloque, solicitudes, campos, persona, aviso };
 }
 

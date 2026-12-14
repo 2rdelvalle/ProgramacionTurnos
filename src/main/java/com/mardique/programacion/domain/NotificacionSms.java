@@ -80,4 +80,6 @@ public class NotificacionSms extends EntidadConFechaCreacion {
 
 	@Column(name = "enviado_at")
 	private LocalDateTime enviadoAt;
+
+    private LocalDateTime proximaConsulta;
 }

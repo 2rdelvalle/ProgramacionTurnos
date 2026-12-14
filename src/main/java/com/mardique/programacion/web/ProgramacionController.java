@@ -583,7 +583,7 @@ public class ProgramacionController {
 		try {
 			ProgramacionExtendido notificada = programacion.notificar(id);
 			redireccion.addFlashAttribute("mensaje",
-					"Programacion notificada; el SMS quedo en cola para "
+					"Programacion notificada; el aviso de WhatsApp quedo en cola para "
 							+ notificada.getColaborador().getNombreCompleto() + ".");
 			if (desdeListado) {
 				volverAlListado(redireccion, q, dia, pagina);
@@ -593,7 +593,7 @@ public class ProgramacionController {
 		} catch (IllegalArgumentException | IllegalStateException excepcion) {
 			redireccion.addFlashAttribute("error",
 					"La programacion NO se notifico: " + excepcion.getMessage()
-							+ " Corrija el celular del colaborador y vuelva a intentar.");
+							+ (excepcion instanceof com.mardique.programacion.notification.NotificacionSmsPort.SinConexion ? "" : " Corrija el celular del colaborador y vuelva a intentar."));
 			redireccion.addFlashAttribute("errorNotificacionId", id);
 			if (desdeListado) {
 				volverAlListado(redireccion, q, dia, pagina);

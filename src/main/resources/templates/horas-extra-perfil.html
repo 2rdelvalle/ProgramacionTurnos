@@ -14,7 +14,7 @@
 		buscador solo acota la línea de tiempo, para no cambiar los totales
 		con una búsqueda. Sin filtros se ve todo: nada se pierde.
 
-		SMS y WhatsApp: "Enviar SMS" deja el mensaje en la cola (la bandeja
+		SMS y WhatsApp: "Notificar por WhatsApp" deja el mensaje en la cola (la bandeja
 		muestra su estado); "WhatsApp" abre wa.me con el mismo texto armado,
 		que es la vía gratuita de avisar a la persona.
 
@@ -888,7 +888,7 @@
 								<input type="hidden" name="hasta" th:value="${hasta}">
 								<input type="hidden" name="q" th:value="${q}">
 								<button type="submit" class="boton boton--chico">
-									<i class="fas fa-paper-plane"></i> Enviar SMS
+									<i class="fas fa-paper-plane"></i> Notificar por WhatsApp
 								</button>
 							</form>
 							<a class="boton boton--chico boton--contorno perf-wa" th:if="${turno.whatsapp != null}"
