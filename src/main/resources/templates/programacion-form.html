@@ -20,7 +20,7 @@
 		Ganchos que usan lote.js, chips-horas.js y el script de abajo. NO
 		quitarlos ni renombrarlos: #formulario-lote, #fichas, #agregar-ficha,
 		#pista-agregar, #guardar-lote, .ficha[data-indice],
-		[data-parte=numero|horario-habitual|aviso-duracion|emergencia|guardar],
+		[data-parte=numero|horario-habitual|emergencia|guardar],
 		[data-accion=quitar], [data-excepcion], [data-referencia],
 		[data-compatibilidad], [data-buscar-select], .chips-horas, .chip-hora
 		(con data-hora) y las clases .ficha--emergencia y
@@ -665,12 +665,9 @@
 			color: var(--a-azul);
 			outline: none;
 		}
-		.prop-form .chip-hora--mas { border-style: dashed; color: #8aa0bb; }
 
 		/* ---- Notas de horario ---- */
-		.prop-form .horario-habitual,
-		.prop-form .aviso-horas,
-		.prop-form .aviso-duracion {
+		.prop-form .horario-habitual {
 			display: flex;
 			align-items: flex-start;
 			gap: .625rem;
@@ -685,9 +682,7 @@
 			font-weight: 600;
 			line-height: 1.5;
 		}
-		.prop-form .horario-habitual::before,
-		.prop-form .aviso-horas::before,
-		.prop-form .aviso-duracion::before {
+		.prop-form .horario-habitual::before {
 			font-family: "Font Awesome 6 Free";
 			font-weight: 900;
 			flex: none;
@@ -695,14 +690,7 @@
 			color: var(--a-azul);
 		}
 		.prop-form .horario-habitual::before { content: "\f017"; }
-		.prop-form .aviso-horas::before { content: "\f1ec"; }
-		.prop-form .aviso-duracion {
-			border-color: #dce5ef;
-			border-left-color: #dce5ef;
-			background: #fdf6e7;
-			color: #7a4a0a;
-		}
-		.prop-form .aviso-duracion::before { content: "\f071"; color: #c9811f; }
+
 
 		/* ---- Casilla de horario rotativo (solo EXTENDIDO) ---- */
 		.prop-form .toggle-rotativo {
@@ -1271,8 +1259,6 @@
 										<span class="horas-periodo" th:each="grupo : ${horariosPorPeriodo}"><strong th:text="${grupo.key}"></strong><span class="horas-opciones"><button type="button" class="chip-hora" th:each="rapido : ${grupo.value}"
 												th:attr="data-hora=${#temporals.format(rapido.hora, 'HH:mm')}"
 												th:title="${rapido.etiqueta}" th:text="${#temporals.format(rapido.hora, 'hh:mm')}">15:40</button></span></span>
-										<a sec:authorize="hasAnyRole('TALENTO_HUMANO','ADMIN')" class="chip-hora chip-hora--mas" th:href="@{/turnos}" target="_blank"
-										   rel="noopener" title="Agregar o quitar horas rápidas">+ Agregar</a>
 									</span>
 									<span class="campo__error"
 										  th:if="${#fields.hasErrors('extendidos[' + __${it.index}__ + '].horaInicio')}"
@@ -1288,8 +1274,6 @@
 										<span class="horas-periodo" th:each="grupo : ${horariosPorPeriodo}"><strong th:text="${grupo.key}"></strong><span class="horas-opciones"><button type="button" class="chip-hora" th:each="rapido : ${grupo.value}"
 												th:attr="data-hora=${#temporals.format(rapido.hora, 'HH:mm')}"
 												th:title="${rapido.etiqueta}" th:text="${#temporals.format(rapido.hora, 'hh:mm')}">23:56</button></span></span>
-										<a sec:authorize="hasAnyRole('TALENTO_HUMANO','ADMIN')" class="chip-hora chip-hora--mas" th:href="@{/turnos}" target="_blank"
-										   rel="noopener" title="Agregar o quitar horas rápidas">+ Agregar</a>
 									</span>
 									<span class="campo__error"
 										  th:if="${#fields.hasErrors('extendidos[' + __${it.index}__ + '].horaFin')}"
@@ -1297,15 +1281,6 @@
 								</label>
 							</div>
 
-							<!--
-								Horas calculadas, con reparo suave cuando el tramo se pasa
-								de la duración del turno. Lo llena el JS de abajo sin
-								importar el tipo. NO bloquea el guardado.
-							-->
-							<div class="aviso-duracion"
-								 data-parte="aviso-duracion"
-								 role="status"
-								 hidden></div>
 
 							<!--
 								Día en que termina: opcional, solo para turnos de más de un
@@ -1378,7 +1353,6 @@
 
 		</div>
 
-		<p class="tenue">Nivelación del mes de la propuesta: − menos horas que el promedio del área · = igual · + más horas. Se prioriza compatibilidad y luego menor acumulado real.</p>
 <div class="agregar">
 			<button type="button" class="boton boton--contorno" id="agregar-ficha" disabled>
 				<i class="fas fa-plus"></i> Agregar otro extendido
@@ -1452,13 +1426,6 @@
 				return parseInt(partes[0], 10) * 60 + parseInt(partes[1], 10);
 			}
 
-			function formatoHoras(min) {
-				var h = Math.floor(min / 60);
-				var m = min % 60;
-				if (h === 0) return m + ' min';
-				if (m === 0) return h + ' h';
-				return h + ' h ' + m + ' min';
-			}
 
 			/** El horario de la persona elegida, o null si no tiene. */
 			function horarioDe(ficha) {
@@ -1671,51 +1638,6 @@
 				}
 			}
 
-			function revisar(ficha) {
-				var aviso = ficha.querySelector('[data-parte="aviso-duracion"]');
-				var inicio = ficha.querySelector('[name$=".horaInicio"]');
-				var fin = ficha.querySelector('[name$=".horaFin"]');
-				if (!aviso || !inicio || !fin) return;
-
-				var m1 = minutosDe(inicio.value);
-				var m2 = minutosDe(fin.value);
-				// Se mira el texto y no los minutos: las 00:00 son una hora válida
-				if (!inicio.value || !fin.value) {
-					aviso.hidden = true;
-					aviso.textContent = '';
-					return;
-				}
-				// Mismo criterio que el servidor: si el fin no le sigue al
-				// inicio, la propuesta termina al día siguiente.
-				var cruce = m2 <= m1;
-				if (cruce) m2 += 24 * 60;
-				var duracion = m2 - m1;
-
-				var tipo = tipoDe(ficha);
-				var extiende = tipo === EXTENDIDO;
-				var esIngreso = tipo === INGRESO;
-				var texto = (extiende ? 'Horas extra: ' : (esIngreso ? 'Horas del ingreso: ' : 'Horas del tramo: '))
-						+ formatoHoras(duracion) + ' (' + inicio.value + ' → ' + fin.value
-						+ (cruce ? ', termina al día siguiente' : '') + ').';
-
-				// El ingreso y el horario rotativo son independientes del turno
-				// registrado: no se comparan con su duración.
-				var datos = (esIngreso || rotativoDe(ficha)) ? null : horarioDe(ficha);
-				var conReparo = false;
-				if (datos) {
-					var entrada = minutosDe(datos[0]);
-					var salida = minutosDe(salidaDe(datos, ficha));
-					var minTurno = salida > entrada ? salida - entrada : salida + 24 * 60 - entrada;
-					if (minTurno > 0 && duracion > minTurno) {
-						texto += ' Supera la duración del turno de la persona (' + formatoHoras(minTurno)
-								+ '): esto es solo un aviso, revíselo antes de guardar.';
-						conReparo = true;
-					}
-				}
-				aviso.className = conReparo ? 'aviso-duracion' : 'aviso-horas';
-				aviso.hidden = false;
-				aviso.textContent = texto;
-			}
 
 			form.addEventListener('click', function (evento) {
 				var botonCerrar = evento.target.closest('[data-accion="cerrar-ingreso"]');
@@ -1728,10 +1650,6 @@
 				}
 			});
 
-			form.addEventListener('input', function (evento) {
-				var ficha = evento.target.closest('.ficha');
-				if (ficha) revisar(ficha);
-			});
 			form.addEventListener('change', function (evento) {
 				var ficha = evento.target.closest('.ficha');
 				if (!ficha) return;
@@ -1740,12 +1658,10 @@
 				pintarIngreso(ficha);
 				if (evento.target.matches('[name$=".tipo"]')) {
 					modoHoras(ficha);
-					revisar(ficha);
 					return;
 				}
 				if (evento.target.matches('[name$=".horarioRotativo"]')) {
 					modoHoras(ficha);
-					revisar(ficha);
 					return;
 				}
 				if (evento.target.matches('[name$=".colaboradorId"]')) {
@@ -1763,13 +1679,11 @@
 						var fecha = ficha.querySelector('[name$=".fecha"]');
 						if (fecha) fecha.dispatchEvent(new Event('change', { bubbles: true }));
 					}
-					revisar(ficha);
 					return;
 				}
 				if (evento.target.matches('[name$=".fecha"]')) {
 					modoHoras(ficha);
 				}
-				revisar(ficha);
 			});
 
 			// Las fichas que el servidor ya traía (la de arranque o un
@@ -1779,7 +1693,6 @@
 				modoHoras(ficha);
 				pintarPersona(ficha);
 				pintarIngreso(ficha);
-				revisar(ficha);
 			});
 
 			// Las fichas que lote.js agrega después arrancan limpias: la ficha

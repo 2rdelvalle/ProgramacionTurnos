@@ -373,7 +373,7 @@
 			}
 		}
 	</style>
-	<link rel="stylesheet" th:href="@{/css/redisenio.css(v=20261215m)}">
+	<link rel="stylesheet" th:href="@{/css/redisenio.css(v=20261215p)}">
 	<link rel="icon" type="image/png" th:href="@{/images/Icon180.png(v=20261123d)}">
 	<th:block th:replace="~{fragments/navegacion :: cabecera}"></th:block>
 </head>
@@ -386,9 +386,9 @@
 	<svg class="acceso__panel" viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">
 		<defs>
 			<linearGradient id="mdqPanelFondo" x1="0" y1="0" x2="1" y2="0">
-				<stop offset="0" stop-color="#dcebfb" stop-opacity=".62"/>
-				<stop offset=".35" stop-color="#eef5fc" stop-opacity=".72"/>
-				<stop offset="1" stop-color="#f4f8fd" stop-opacity=".84"/>
+				<stop offset="0" stop-color="#dcebfb" stop-opacity=".42"/>
+				<stop offset=".35" stop-color="#eef5fc" stop-opacity=".52"/>
+				<stop offset="1" stop-color="#f4f8fd" stop-opacity=".64"/>
 			</linearGradient>
 		</defs>
 		<path d="M16 0 C-3 26 -6 72 12 100 L100 100 L100 0 Z" fill="url(#mdqPanelFondo)"/>
@@ -427,7 +427,7 @@
 	<div class="acceso__relato-interior">
 		<span class="acceso__logo-marco">
 			<span class="acceso__logo-placa">
-				<img class="acceso__logo-real" th:src="@{/images/Logo.png}" alt="Sociedad Portuaria Mardique"
+				<img class="acceso__logo-real" th:src="@{/images/Logo-login.png}" alt="Sociedad Portuaria Mardique"
 					 onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
 				<span class="acceso__logo-respaldo">
 					<span class="cuadro">M</span> MARDIQUE
@@ -491,18 +491,22 @@
 				<label class="campo">
 					<span class="campo__etiqueta"><i class="fas fa-lock" aria-hidden="true"></i> Contraseña</span>
 					<span class="campo__entrada">
-						<input maxlength="128" type="password" name="password" autocomplete="current-password" required
+						<input maxlength="128" type="password" name="password" autocomplete="current-password" aria-describedby="aviso-mayus" required
 							   placeholder="••••••••">
 						<button type="button" class="campo__ojo" aria-label="Mostrar contraseña" aria-pressed="false">
 							<i class="fas fa-eye-slash" aria-hidden="true"></i>
 						</button>
 					</span>
+					<small class="campo__aviso" id="aviso-mayus" role="status" hidden>
+						<i class="fas fa-arrow-up" aria-hidden="true"></i> Bloq Mayús está activado
+					</small>
 				</label>
 
-				<button type="submit" class="boton boton--primario boton--bloque">
-					<i class="fas fa-right-to-bracket"></i> Ingresar
+				<button type="submit" class="boton boton--primario boton--bloque" id="boton-ingresar">
+					<i class="fas fa-right-to-bracket" aria-hidden="true"></i> <span>Ingresar</span>
 				</button>
 			</form>
+			<p class="acceso__ayuda">¿Problemas para ingresar? Comunícate con TI.</p>
 
 		</div>
 	</div>
@@ -521,6 +525,43 @@
 			boton.setAttribute('aria-label', visible ? 'Ocultar contraseña' : 'Mostrar contraseña');
 			boton.querySelector('i').className = visible ? 'fas fa-eye' : 'fas fa-eye-slash';
 		});
+
+		// Aviso de Bloq Mayús mientras se escribe la contraseña
+		const aviso = document.getElementById('aviso-mayus');
+		const revisarMayus = (e) => {
+			if (!aviso || typeof e.getModifierState !== 'function') return;
+			aviso.hidden = !e.getModifierState('CapsLock');
+		};
+		campo.addEventListener('keydown', revisarMayus);
+		campo.addEventListener('pointerup', revisarMayus);
+		campo.addEventListener('keyup', revisarMayus);
+		campo.addEventListener('blur', () => { if (aviso) aviso.hidden = true; });
+
+		// Botón en estado de carga para evitar doble envío
+		const formulario = campo.closest('form');
+		const ingresar = document.getElementById('boton-ingresar');
+		if (formulario && ingresar) {
+			const icono = ingresar.querySelector('i');
+			const texto = ingresar.querySelector('span');
+			const iconoOriginal = icono.className;
+			formulario.addEventListener('submit', (evento) => {
+				if (ingresar.disabled) {
+					evento.preventDefault();
+					return;
+				}
+				ingresar.disabled = true;
+				ingresar.setAttribute('aria-busy', 'true');
+				icono.className = 'acceso__carga';
+				texto.textContent = 'Ingresando…';
+			});
+			// Si el usuario vuelve con "atrás", el botón debe quedar usable
+			window.addEventListener('pageshow', () => {
+					ingresar.disabled = false;
+					ingresar.removeAttribute('aria-busy');
+					icono.className = iconoOriginal;
+					texto.textContent = 'Ingresar';
+			});
+		}
 	})();
 </script>
 <script>

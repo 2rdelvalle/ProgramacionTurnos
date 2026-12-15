@@ -279,6 +279,17 @@ body.acceso .acceso__columna .boton--primario:focus-visible {
 	box-shadow: none;
 }
 body.acceso .acceso__columna .boton--primario:hover { background: #08488f; border-color: #08488f; }
+body.acceso .acceso__columna .boton--primario:disabled { opacity: .85; cursor: progress; }
+.campo__aviso {
+	display: flex;
+	align-items: center;
+	gap: .4rem;
+	margin-top: .45rem;
+	font-size: .8rem;
+	font-weight: 600;
+	color: #8a5200;
+}
+.campo__aviso[hidden] { display: none; }
 
 /* ---- Móvil y tablet: hero arriba, tarjeta debajo ---- */
 @media (max-width: 900px) {
@@ -324,12 +335,32 @@ body.acceso .acceso__columna .boton--primario:hover { background: #08488f; borde
 @media (prefers-reduced-motion: reduce) {
 	*, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
-@media screen and (max-width: 600px) {
-  body.acceso .acceso__relato { min-height: 0; padding: 1.25rem 1rem 2.5rem; }
-  body.acceso .acceso__logo-marco { margin-bottom: .75rem; }
-  body.acceso .acceso__relato h2 { font-size: clamp(1.3rem,5vw,1.75rem); }
-  body.acceso .acceso__columna { padding-inline: max(.85rem,env(safe-area-inset-left)); }
-  body.acceso .acceso__columna .acceso__icono { display: none; }
-  body.acceso .acceso__columna .acceso__cabecera { padding-top: 1.25rem; }
-  body.acceso .campo input { font-size: 1rem; }
+.acceso__ayuda {
+  margin: 1rem 0 0;
+  padding-top: .85rem;
+  border-top: 1px solid #d6e2ec;
+  color: #455c73;
+  font-size: .85rem;
+  line-height: 1.45;
+  text-align: center;
 }
+/* El acceso muestra la rueda junto al texto, dentro del propio botón. */
+#boton-ingresar[aria-busy="true"] { color: #fff; }
+#boton-ingresar[aria-busy="true"]::before { content: none; }
+.acceso__carga {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .acceso__ayuda { animation: aparecer-ayuda .35s ease-out both; }
+  .acceso__carga { animation: girar-ingreso .8s linear infinite; }
+}
+@keyframes aparecer-ayuda {
+  from { opacity: 0; transform: translateY(.25rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes girar-ingreso { to { transform: rotate(1turn); } }

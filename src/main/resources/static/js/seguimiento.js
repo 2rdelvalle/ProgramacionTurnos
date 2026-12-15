@@ -49,6 +49,7 @@
     'use strict';
     function mostrarHora(campo) {
         if (!campo || !campo.matches('input[type="time"], input[type="datetime-local"]')) return;
+        if (campo.closest('[data-hora-nativa]')) return;
         var etiqueta = campo.nextElementSibling;
         if (!etiqueta || !etiqueta.classList.contains('hora-legible')) {
             etiqueta = document.createElement('small');

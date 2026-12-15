@@ -43,6 +43,7 @@
 
 		var capa = document.createElement("div");
 		capa.className = "mdq-overlay";
+		if (opciones.formularioId) capa.dataset.formulario = opciones.formularioId;
 		capa.setAttribute("role", "dialog");
 		capa.setAttribute("aria-modal", "true");
 
@@ -254,6 +255,7 @@
 			titulo: formulario.getAttribute("data-confirm-titulo") || "Confirmar acción",
 			icono: esPeligroso ? "warning" : (esAfirmativo ? "success" : "question"),
 			peligroso: esPeligroso,
+			formularioId: formulario.id,
 			afirmativo: esAfirmativo,
 			textoAceptar: formulario.getAttribute("data-confirm-ok") || "Sí, continuar",
 			textoCancelar: formulario.getAttribute("data-confirm-cancelar") || "Cancelar"

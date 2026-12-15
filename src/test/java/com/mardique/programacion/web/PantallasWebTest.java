@@ -267,21 +267,8 @@ class PantallasWebTest {
 				.contains("Agregar otro extendido");
 	}
 
-	/**
-	 * Las horas dependen del tipo elegido y ese trabajo lo hace el script de
-	 * la ficha: en EXTENDIDO la caja de "horario habitual" explica que el
-	 * inicio queda fija en la salida del turno (y el aviso cuenta horas
-	 * extra, fin menos salida); en sábado, domingo y festivo los dos campos
-	 * quedan libres (y el aviso cuenta las horas del tramo, fin menos
-	 * inicio).
-	 *
-	 * <p>Lo que se prueba es el marcado con el que el navegador hace todo
-	 * eso: sin la caja ni los textos del script, la pantalla no explica nada
-	 * y el coordinador vuelve a leer la duración completa del turno como si
-	 * fuera la propuesta.
-	 */
 	@Test
-	@DisplayName("La ficha trae la caja del horario habitual y el cálculo de horas por tipo")
+	@DisplayName("La ficha muestra el horario habitual sin el aviso de duración")
 	void laFichaTraeElHorarioHabitualYLasHorasPorTipo() throws Exception {
 		MvcResult resultado = mvc.perform(get("/programaciones/nueva").session(iniciarSesion("operaciones")))
 				.andExpect(status().isOk()).andExpect(view().name("programacion-form")).andReturn();
@@ -291,8 +278,7 @@ class PantallasWebTest {
 				.contains("data-parte=\"horario-habitual\"");
 		assertThat(html).as("el script fija el inicio en la salida del turno y dice la jornada")
 				.contains("Horario habitual: ").contains("Fija en la salida del turno");
-		assertThat(html).as("y el aviso pinta horas extra o las del tramo según el tipo")
-				.contains("Horas extra: ").contains("Horas del tramo: ");
+		assertThat(html).doesNotContain("data-parte=\"aviso-duracion\"", "Horas del tramo: ", "Agregar o quitar horas rápidas");
 	}
 
 	/**

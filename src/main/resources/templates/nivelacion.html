@@ -50,8 +50,8 @@
 			justify-content: flex-start;
 			align-items: center;
 			gap: 1.25rem;
-			min-height: 9.5rem;
-			padding: 1.5rem 2rem;
+			min-height: 0;
+			padding: clamp(1.25rem, 2.5vw, 2rem);
 			border-radius: var(--radio);
 			background-color: #12304f;
 			background-image:
@@ -67,7 +67,7 @@
 			flex: none;
 			display: grid;
 			place-items: center;
-			align-self: flex-start;
+			align-self: center;
 			width: 3.25rem;
 			height: 3.25rem;
 			border-radius: 50%;
@@ -432,8 +432,7 @@
 			.niv .filtros .campo,
 			.niv .filtros__fin { width: 100%; flex-basis: 100%; margin-left: 0; }
 			.niv .filtros__fin .boton { width: 100%; justify-content: center; }
-			.niv .grafica__fila { grid-template-columns: 7rem 1fr 4rem; row-gap: .375rem; }
-			.niv .grafica__estado { grid-column: 2 / -1; justify-self: start; }
+			.niv .grafica__fila { grid-template-columns: minmax(6rem, 1fr) 2fr 3rem auto; }
 		}
 		@media (max-width: 768px) {
 			.niv .hero-inicio { padding: 1.25rem; min-height: 0; }
@@ -448,19 +447,20 @@
 			.niv .grafica__nombre { text-align: left; }
 		}
 		@media (max-width: 480px) {
-			.niv .hero-icono { display: none; }
+			.niv .hero-inicio { gap: .75rem; }
+			.niv .hero-icono { width: 2.5rem; height: 2.5rem; font-size: 1rem; }
 		}
+	.niv .motivo-alerta { margin-top: .35rem; font-size: .85rem; }
+		.niv .motivo-alerta summary { cursor: pointer; color: #194779; }
 	</style>
 
 	<!-- ======== PORTADA ======== -->
 	<section class="hero-inicio">
 		<span class="hero-icono" aria-hidden="true"><i class="fas fa-chart-column"></i></span>
 		<div class="hero-inicio__contenido">
-			<span class="hero-inicio__etiqueta">NIVELACIÓN DE CARGA LABORAL Y HORAS EXTRA</span>
+			<span class="hero-inicio__etiqueta">Carga laboral del mes</span>
 			<h1>Nivelación</h1>
-			<p>Monitoreo de las horas extra por área y colaborador frente a los topes legales
-				(diario y semanal). Quien alcanza o excede su máximo del mes pide nivelación; la
-				zona de atención empieza al 80 %.</p>
+			<p>Revise las horas extra del mes y quién alcanzó un límite.</p>
 		</div>
 	</section>
 
@@ -506,16 +506,14 @@
 			<span class="cifra__icono" aria-hidden="true"><i class="fas fa-triangle-exclamation"></i></span>
 			<div class="cifra__texto">
 				<span class="cifra__valor" th:text="${panel.areasEnAlerta}">0</span>
-				<span class="cifra__etiqueta" th:text="${panel.areasEnAlerta == 1 ? 'Área' : 'Áreas'}">Áreas</span>
-				<span class="cifra__sub">Con personal al tope legal o por encima</span>
+				<span class="cifra__etiqueta">Áreas con alertas</span>
 			</div>
 		</div>
 		<div class="cifra cifra--personas">
 			<span class="cifra__icono" aria-hidden="true"><i class="fas fa-user-group"></i></span>
 			<div class="cifra__texto">
 				<span class="cifra__valor" th:text="${panel.personasEnAlerta}">0</span>
-				<span class="cifra__etiqueta" th:text="${panel.personasEnAlerta == 1 ? 'persona' : 'personas'}">personas</span>
-				<span class="cifra__sub">Al tope legal o por encima</span>
+				<span class="cifra__etiqueta">Personas al límite o por encima</span>
 			</div>
 		</div>
 		<div class="cifra cifra--promedio">
@@ -536,9 +534,7 @@
 			<span class="sec-icono sec-icono--azul" aria-hidden="true"><i class="fas fa-chart-simple"></i></span>
 			<div class="tarjeta__titulo-grupo">
 				<h2>Gráfica de nivelación por área</h2>
-				<p>Cada barra es la carga del área completa: sus horas extra del mes sobre el máximo
-					legal de todas sus personas. La línea marca el 80 %. Las personas que rompen un
-					tope se cuentan aparte, en la etiqueta de cada área.</p>
+				<p>Porcentaje del límite mensual utilizado por cada área.</p>
 			</div>
 		</div>
 
@@ -556,11 +552,6 @@
 								  th:style="'width:' + ${area.ancho()} + '%'"
 								  th:title="${area.conHoras} + ' de ' + ${area.personas} + ' con horas · máximo legal ' + ${#numbers.formatDecimal(panel.capacidadMes, 1, 'COMMA', 0, 'POINT')} + ' h por persona'"></span>
 						</div>
-						<div class="grafica__detalle">
-							<span th:text="${#numbers.formatDecimal(area.horas, 1, 'COMMA', 2, 'POINT')} + ' h · ' + ${area.conHoras} + ' de ' + ${area.personas} + ' con horas'">0 h · 0 de 0 con horas</span><span
-									th:if="${area.personasEnAlerta > 0}"
-									th:text="' · ' + ${area.personasEnAlerta} + ' al tope o por encima'"> · 0 al tope o por encima</span>
-						</div>
 					</div>
 					<span class="grafica__valor" th:text="${area.porcentaje} + ' %'">0 %</span>
 					<span class="etiqueta grafica__estado"
@@ -577,7 +568,7 @@
 					<td>
 						<i class="fas fa-chart-column vacio-icono" aria-hidden="true"></i>
 						<strong>Sin datos para graficar</strong>
-						<span>No hay horas extra ejecutadas en el mes con los filtros elegidos. Aprobar o notificar un turno no registra horas reales: deben confirmarse en Horas ejecutadas antes del cierre.</span>
+						<span>Pruebe con otro mes o ajuste los filtros.</span>
 					</td>
 				</tr>
 				</tbody>
@@ -591,8 +582,6 @@
 			<span class="sec-icono sec-icono--oro" aria-hidden="true"><i class="fas fa-table-list"></i></span>
 			<div class="tarjeta__titulo-grupo">
 				<h2>Detalle por colaborador</h2>
-				<p>Las horas extra del mes y su porcentaje frente al máximo legal mensual (100 % es el tope).
-					Si la persona rompe un tope diario o semanal, el motivo aparece bajo el estado.</p>
 			</div>
 			<span class="etiqueta etiqueta--gris" th:text="${#lists.size(panel.colaboradores)} + ' en total'">0 en total</span>
 		</div>
@@ -605,7 +594,7 @@
 					<th>Cargo</th>
 					<th>Área</th>
 					<th class="tabla__num">Horas extra</th>
-					<th class="tabla__num">% Nivelación</th>
+					<th class="tabla__num">% del límite mensual</th>
 					<th>Estado</th>
 				</tr>
 				</thead>
@@ -623,8 +612,6 @@
 					<td data-label="Horas extra" class="tabla__num">
 						<span class="tabla__principal"
 							  th:text="${#numbers.formatDecimal(fila.horasEjecutadas, 1, 'COMMA', 2, 'POINT')}">0.00</span>
-						<span class="tabla__secundario"
-							  th:text="'de ' + ${#numbers.formatDecimal(fila.capacidad, 1, 'COMMA', 0, 'POINT')} + ' h máx. del mes'">de 56 h máx. del mes</span>
 					</td>
 					<td data-label="Nivelación" class="tabla__num">
 						<div class="mini">
@@ -639,15 +626,17 @@
 						<span class="etiqueta"
 							  th:classappend="${'etiqueta--' + (fila.severidad() == 'alta' ? 'error' : (fila.severidad() == 'media' ? 'alerta' : 'ok'))}"
 							  th:text="${fila.estado()}">En rango</span>
-						<span class="tabla__secundario" th:if="${fila.motivo != null}"
-							  th:text="${fila.motivo}">12/oct: 8.00 h (tope 2)</span>
+						<details class="motivo-alerta" th:if="${fila.motivo != null}">
+							<summary>Ver motivo</summary>
+							<span th:text="${fila.motivo}"></span>
+						</details>
 					</td>
 				</tr>
 				<tr th:if="${#lists.isEmpty(panel.colaboradores)}" class="tabla--vacia">
 					<td colspan="6">
 						<i class="fas fa-chart-column vacio-icono" aria-hidden="true"></i>
 						<strong>Sin colaboradores para mostrar</strong>
-						<span>No hay horas extra ejecutadas en el mes con los filtros elegidos. Aprobar o notificar un turno no registra horas reales: deben confirmarse en Horas ejecutadas antes del cierre.</span>
+						<span>Pruebe con otro mes o ajuste los filtros.</span>
 					</td>
 				</tr>
 				</tbody>

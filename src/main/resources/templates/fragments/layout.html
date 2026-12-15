@@ -393,7 +393,7 @@
 
 <link rel="icon" type="image/png" th:href="@{/images/Icon180.png(v=20261123e)}">
 	<th:block th:replace="~{fragments/navegacion :: cabecera}"></th:block>
-	<link rel="stylesheet" th:href="@{/css/interior.css(v=3)}">
+	<link rel="stylesheet" th:href="@{/css/interior.css(v=8)}">
 </head>
 
 <body class="interior">
@@ -653,9 +653,9 @@
 <th:block th:replace="~{fragments/inactividad :: aviso}"></th:block>
 <script th:src="@{/js/estados-programacion.js}" th:attr="data-url=@{/programaciones/estado-avisos}" defer></script>
 <script th:src="@{/js/cambios-formulario.js(v=20261202r)}" defer></script>
-<script th:src="@{/js/app.js(v=20261215m)}"></script>
+<script th:src="@{/js/app.js(v=20261215s)}"></script>
 <script th:src="@{/js/limites-texto.js(v=20261125c)}" defer></script>
-<script th:src="@{/js/seguimiento.js(v=20261125f)}" defer></script>
+<script th:src="@{/js/seguimiento.js(v=20261215h)}" defer></script>
 <script th:src="@{/js/avisos-procesos.js(v=20261123e)}" defer></script>
 
 <script>
@@ -682,7 +682,7 @@
 			abrir.classList.add('oculto');
 			abrir.setAttribute('aria-expanded', 'true');
 			document.body.style.overflow = 'hidden';
-			if (cerrar) setTimeout(function () { cerrar.focus(); }, 120);
+			if (cerrar) cerrar.focus();
 		}
 
 		/* El botón reaparece cuando el menú ya terminó de deslizarse, para no
@@ -698,7 +698,7 @@
 					abrir.classList.remove('oculto');
 					if (devolverFoco) abrir.focus();
 				}
-			}, 300);
+			}, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 210);
 		}
 
 		abrir.addEventListener('click', abrirMenu);

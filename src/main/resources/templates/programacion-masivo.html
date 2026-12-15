@@ -534,21 +534,21 @@
 			<div class="tarjeta__cabecera">
 				<span class="sec-icono sec-icono--azul" aria-hidden="true"><i class="fas fa-sliders"></i></span>
 				<div class="tarjeta__titulo-grupo">
-					<h2>Parámetros del bloque</h2>
-					<p>Lo mismo para todas las personas marcadas: fecha, tramo y motivo.</p>
+					<h2>Horario del grupo</h2>
+					<p>Este horario se aplica a las personas seleccionadas.</p>
 				</div>
 			</div>
 			<div class="tarjeta__cuerpo">
-				<div class="parametros">
+				<div class="parametros" data-hora-nativa>
 					<label class="campo">
 						<span class="campo__etiqueta">Fecha</span>
 						<input type="date" name="fecha" th:value="${fechaDeHoy}" th:attr="min=${hoy}" required>
 					</label>
 					<label class="campo">
-						<span class="campo__etiqueta">Hasta (opcional)</span>
+						<span class="campo__etiqueta">Repetir hasta (opcional)</span>
 						<input type="date" name="hasta" th:attr="min=${hoy}"
 							   title="Deje vacío para un solo día">
-						<span class="campo__ayuda">Con "Hasta" prepara cada día del tramo, con las mismas horas.</span>
+						<span class="campo__ayuda">Déjelo vacío para un solo día.</span>
 					</label>
 					<label class="campo">
 						<span class="campo__etiqueta">Inicio</span>
@@ -557,7 +557,6 @@
 					<label class="campo">
 						<span class="campo__etiqueta">Fin</span>
 						<input type="time" name="horaFin" value="19:00" required>
-						<span class="campo__ayuda">Si la fin es menor que la inicio, cruza la medianoche.</span>
 					</label>
 					<div class="campo campo--ancho">
 						<span class="campo__etiqueta">Tipo de programación</span>
@@ -568,7 +567,6 @@
 								<span th:text="${uno}">TIPO</span>
 							</label>
 						</div>
-						<span class="campo__ayuda">Queda en todas las fichas del lote; se corrige ficha por ficha si hace falta.</span>
 					</div>
 					<label class="campo">
 						<span class="campo__etiqueta">Operación (opcional)</span>
@@ -579,7 +577,6 @@
 						</select>
 						<input maxlength="160" type="search" placeholder="Escriba para filtrar…" autocomplete="off"
 							   data-buscar-select aria-label="Filtrar la lista de operaciones">
-						<span class="campo__ayuda">Queda en todas las fichas; se puede cambiar después.</span>
 					</label>
 					<label class="campo">
 						<span class="campo__etiqueta">Motivo</span>

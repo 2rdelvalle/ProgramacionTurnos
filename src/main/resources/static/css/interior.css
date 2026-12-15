@@ -130,6 +130,7 @@
   .interior .mdq-actions .btn-cancel { background: white; color: var(--azul); border-color: #a9bfd4; }
   .interior .mdq-actions .btn-confirm { background: var(--azul); color: white; }
   .interior .mdq-actions .btn-confirm.danger { background: #a42e33; }
+  .interior [data-formulario="lytFormSalir"] .mdq-actions .btn-confirm.danger { background: #c7444a; color: #fff; }
   .interior .mdq-actions .btn-confirm.success { background: #236744; }
   .interior .mdq-actions .btn-corp:hover { box-shadow: none; transform: none; filter: brightness(.94); }
   .interior dialog button:focus-visible, .interior .mdq-actions button:focus-visible { outline: 3px solid #3e78a7; outline-offset: 2px; }
@@ -138,8 +139,11 @@
   }
 }
 @media screen {
-  .interior .niv .grafica__filas { gap: .7rem; }
-  .interior .niv .grafica__fila, .interior .gfj-caja {
+  .interior .niv .grafica__filas { gap: 0; }
+  .interior .niv .grafica__fila { padding: .9rem 0; }
+  .interior .niv .grafica__fila + .grafica__fila { border-top: 1px solid var(--borde-panel); }
+  .interior .niv .grafica__nombre { text-align: start; white-space: normal; }
+  .interior .gfj-caja {
     min-width: 0; border: 1px solid var(--borde-panel); border-radius: .85rem;
     background: #f8fbfe; padding: 1rem;
   }
@@ -181,10 +185,87 @@
   .interior .niv .grafica__fila { grid-template-columns: 1fr auto; align-items: center; gap: .5rem; }
   .interior .niv .grafica__nombre { grid-column: 1; text-align: left; white-space: normal; }
   .interior .niv .grafica__valor { grid-column: 2; grid-row: 1; }
-  .interior .niv .grafica__centro, .interior .niv .grafica__estado { grid-column: 1 / -1; }
+  .interior .niv .grafica__centro { grid-column: 1 / -1; grid-row: 2; }
+  .interior .niv .grafica__estado { grid-column: 1 / -1; justify-self: start; }
   .interior .perf-graficas { grid-template-columns: minmax(0,1fr); gap: .8rem; }
   .interior .gfj-h__fila { grid-template-columns: minmax(5rem, 1fr) minmax(2rem,1fr) auto; }
 }
 @media screen and (max-width: 350px) {
   .interior .contenido .inicio .kpis { grid-template-columns: 1fr; }
+}
+
+/* Transiciones entre vistas internas; el menú fijo conserva su posición. */
+@view-transition { navigation: auto; }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .interior .contenido { view-transition-name: contenido; }
+  ::view-transition-old(contenido) { animation: salida-contenido 150ms ease-out both; }
+  ::view-transition-new(contenido) { animation: revelar-panel 320ms cubic-bezier(.2,.7,.25,1) both; }
+  .interior .contenido :is(.tarjeta, .kpi) {
+    animation: revelar-panel 380ms cubic-bezier(.2,.7,.25,1) backwards;
+  }
+  .interior .contenido :is(.hero-inicio, .gestion-hero, .encabezado, .tarjeta__cabecera)
+    :is(.hero-inicio__etiqueta, h1, h2, p) {
+    animation: entrada-lectura 360ms cubic-bezier(.18,.75,.25,1) backwards;
+  }
+  .interior .contenido :is(.hero-inicio, .gestion-hero, .encabezado, .tarjeta__cabecera)
+    :is(h1, h2) { animation-delay: 45ms; }
+  .interior .contenido :is(.hero-inicio, .gestion-hero, .encabezado, .tarjeta__cabecera)
+    p { animation-delay: 95ms; }
+  .interior .contenido :is(.boton, .hero-inicio__accion, .hoy-item) {
+    animation: entrada-lectura 260ms ease-out 120ms backwards;
+  }
+  .interior .inicio .kpi:nth-child(2) { animation-delay: 45ms; }
+  .interior .inicio .kpi:nth-child(3) { animation-delay: 90ms; }
+  .interior .inicio .kpi:nth-child(4) { animation-delay: 135ms; }
+  .interior .inicio .tarjeta--hoy { animation-delay: 155ms; }
+  .interior .niv .hero-inicio__contenido { animation: none; }
+  .interior .niv .cifras { animation: revelar-panel 260ms ease-out backwards; }
+  .interior .niv .grafica__barra {
+    transform-origin: left center;
+    animation: revelar-carga 360ms cubic-bezier(.2,.75,.3,1) backwards;
+  }
+  .interior .niv .motivo-alerta[open] > span {
+    display: block;
+    animation: revelar-panel 180ms ease-out;
+  }
+  .interior :is(.boton, .hero-inicio__accion, .hoy-item) {
+    transition: translate 190ms ease-out, background-color 160ms ease, border-color 160ms ease, scale 110ms ease;
+  }
+  .interior :is(.boton, .hero-inicio__accion, .hoy-item):active { scale: .98; }
+  .interior .lateral__icono { transition: transform 190ms ease-out, color 160ms ease; }
+  .interior .lateral__enlace:is(:hover,:focus-visible) .lateral__icono { transform: translateX(3px); }
+}
+@media screen and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .interior .contenido :is(.hoy-item, .hero-inicio__accion):hover { translate: 0 -2px; }
+}
+@media screen and (max-width: 900px) and (prefers-reduced-motion: no-preference) {
+  .interior .lateral { transition: transform 210ms cubic-bezier(.4,0,.7,1), visibility 0s 210ms; }
+  .interior .lateral.open { transition: transform 300ms cubic-bezier(.18,.78,.24,1), visibility 0s; }
+  .interior .lateral.open .lateral__seccion { animation: revelar-panel 300ms 50ms ease-out backwards; }
+  .interior .lateral.open .lateral__seccion:nth-child(2) { animation-delay: 90ms; }
+  .interior .lateral.open .lateral__seccion:nth-child(3) { animation-delay: 120ms; }
+  .interior .lyt-velo { transition: opacity 220ms ease-out; }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
+    animation-duration: 0s;
+  }
+  .interior .lateral, .interior .lyt-velo { transition: none; }
+}
+@keyframes revelar-panel {
+  from { opacity: .6; translate: 0 6px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes revelar-carga {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes entrada-lectura {
+  from { opacity: .45; transform: translateY(.35rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes salida-contenido {
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
