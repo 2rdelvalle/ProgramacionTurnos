@@ -555,11 +555,10 @@
 			</span>
 			<h1>Panel de turnos</h1>
 			<p th:if="${principalActual.tieneAlcanceUniversal()}">
-				Su rol tiene alcance universal: los números de abajo abarcan toda la planta.
+				Consulte el personal y las horas programadas de toda la planta.
 			</p>
 			<p th:unless="${principalActual.tieneAlcanceUniversal()}">
-				Estos números son solo de las áreas que tiene asignadas. Si algo falta, no es un
-				error de la pantalla: es el filtro de alcance funcionando.
+				Consulte el personal y las horas programadas de sus áreas asignadas.
 			</p>
 
 			<a th:href="@{/colaboradores}" class="hero-inicio__accion">
@@ -608,7 +607,7 @@
 			<span class="sec-icono sec-icono--oro" aria-hidden="true"><i class="fas fa-bolt"></i></span>
 			<div class="tarjeta__titulo-grupo">
 				<h2>Hoy</h2>
-				<p>Transporte, alimentación y ausencias del día: lo que hay que tener listo hoy.</p>
+				<p>Transporte, alimentación y ausencias del día.</p>
 			</div>
 			<span class="etiqueta" th:text="${#temporals.format(hoy, 'EEEE dd/MM/yyyy')}">Fecha</span>
 		</div>
@@ -617,14 +616,14 @@
 				<a class="hoy-item" th:href="@{/transporte}">
 					<span class="hoy-item__icono"><i class="fas fa-van-shuttle"></i></span>
 					<span class="hoy-item__dato">
-						<strong th:text="${salidasHoy} + ' salida(s)'">0 salida(s)</strong>
+						<strong th:text="${salidasHoy == 1 ? '1 salida' : salidasHoy + ' salidas'}">0 salidas</strong>
 						<span th:text="${transportePendientes} + ' por subir al vehículo'">0 por subir</span>
 					</span>
 				</a>
 				<a class="hoy-item" th:href="@{/alimentacion}">
 					<span class="hoy-item__icono"><i class="fas fa-utensils"></i></span>
 					<span class="hoy-item__dato">
-						<strong th:text="${listasHoy} + ' lista(s) guardada(s)'">0 lista(s)</strong>
+						<strong th:text="${listasHoy == 1 ? '1 lista guardada' : listasHoy + ' listas guardadas'}">0 listas guardadas</strong>
 						<span th:text="${alimentacionPendientes} + ' por guardar'">0 por guardar</span>
 					</span>
 				</a>

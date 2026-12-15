@@ -182,11 +182,10 @@ public class TransporteController {
 	@GetMapping("/transporte/historial")
 	public String historial(Model modelo) {
 		var salidas = transporte.historial();
-		Map<Long, Integer> conteos = new LinkedHashMap<>();
-		salidas.forEach(viaje -> conteos.put(viaje.getId(), transporte.pasajeros(viaje.getId()).size()));
+		var personasPorDia = transporte.personasPorDia(salidas.stream().map(v -> v.getId()).toList());
 		modelo.addAttribute("salidas", salidas);
         modelo.addAttribute("diasTransporte",salidas.stream().map(v->v.getSalida().toLocalDate()).distinct().sorted(java.util.Comparator.reverseOrder()).toList());
-		modelo.addAttribute("conteos", conteos);
+		modelo.addAttribute("personasPorDia", personasPorDia);
 		return "transporte-historial";
 	}
 

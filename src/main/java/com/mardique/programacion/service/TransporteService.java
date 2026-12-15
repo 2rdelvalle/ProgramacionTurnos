@@ -360,6 +360,14 @@ public class TransporteService {
 		return viajes.findByEstadoNotOrderBySalidaDesc(EstadoViaje.CANCELADO);
 	}
 
+	@PreAuthorize("hasAnyRole('TALENTO_HUMANO','ADMIN')")
+	@Transactional(readOnly = true)
+	public java.util.Map<LocalDate, Long> personasPorDia(Collection<Long> ids) {
+		if (ids.isEmpty()) return java.util.Map.of();
+		return pasajeros.contarPersonasPorDia(ids).stream()
+				.collect(java.util.stream.Collectors.toMap(fila -> fila.getDia(), fila -> fila.getPersonas()));
+	}
+
 	/** Salida puntual, para la asignación masiva y sus resúmenes. */
 	@PreAuthorize("hasAnyRole('TALENTO_HUMANO','ADMIN')")
 	@Transactional(readOnly = true)

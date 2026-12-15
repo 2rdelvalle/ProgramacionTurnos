@@ -15,6 +15,13 @@ import com.mardique.programacion.domain.TipoAlimentacion;
 
 public interface ListaAlimentacionPersonaRepository extends JpaRepository<ListaAlimentacionPersona, Long> {
 
+	@org.springframework.data.jpa.repository.Query("""
+			select p.lista.fecha as dia, count(distinct p.colaborador.id) as personas
+			from ListaAlimentacionPersona p where p.lista.id in :ids
+			group by p.lista.fecha
+			""")
+	List<PersonasPorDia> contarPersonasPorDia(@org.springframework.data.repository.query.Param("ids") Collection<Long> ids);
+
 	/**
 	 * Personas de una lista, en el orden en que se eligieron. El orden es el
 	 * de inserción (el id) porque el correlativo del reporte es ese: 1, 2, 3

@@ -332,7 +332,7 @@
 				<tr>
 					<th>Fecha</th>
 					<th>Tipo</th>
-					<th class="tabla__num">Personas</th>
+					<th class="tabla__num">En esta lista</th><th class="tabla__num">Personas del día</th>
 					<th>Creada por</th>
 					<th class="tabla__acciones">Acción</th>
 				</tr>
@@ -344,10 +344,10 @@
 						<span class="tabla__principal"
 							  th:text="${lista.tipo.name() == 'MERIENDA' ? 'Merienda' : 'Cena'}">Cena</span>
 					</td>
-					<td class="tabla__num" data-label="Personas">
+					<td class="tabla__num" data-label="En esta lista">
 						<span class="etiqueta" th:text="${conteos[lista.id] ?: 0} + ' persona(s)'">0 persona(s)</span>
 					</td>
-					<td data-label="Creada por" th:text="${lista.creadoPor.nombreCompleto}">Usuario</td>
+					<td class="tabla__num" data-label="Personas del día" th:text="${personasPorDia[lista.fecha] ?: 0}">0</td><td data-label="Creada por" th:text="${lista.creadoPor.nombreCompleto}">Usuario</td>
 					<td class="tabla__acciones celda-accion" data-label="Acción">
 						<div class="asignar-wrap">
 							<a th:href="@{/alimentacion/listas/{id}(id=${lista.id})}" target="_blank"
@@ -366,7 +366,7 @@
 					</td>
 				</tr>
 				<tr th:if="${#lists.isEmpty(listas)}" class="tabla--vacia">
-					<td colspan="5" data-label="Aviso">
+					<td colspan="6" data-label="Aviso">
 						<i class="fas fa-clipboard-list vacio-icono" aria-hidden="true"></i>
 						<strong>Historial vacío</strong>
 						Todavía no se ha guardado ninguna lista de meriendas o cenas.

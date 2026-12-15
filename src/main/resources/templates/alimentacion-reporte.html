@@ -181,6 +181,7 @@
 </style>
 <link rel="icon" type="image/png" th:href="@{/images/Icon180.png(v=20261123d)}">
 	<th:block th:replace="~{fragments/navegacion :: cabecera}"></th:block>
+<link rel="stylesheet" th:href="@{/css/reportes.css(v=2)}">
 </head>
 <body class="alirep">
 
@@ -202,6 +203,7 @@
 </div>
 
 <section class="reporte">
+<header class="marca-reporte"><img th:src="@{/images/Logo.png}" alt="Sociedad Portuaria Mardique"><h1>Lista de alimentación</h1></header>
 	<div class="encabezado"
 		 th:text="${(lista.tipo.name() == 'MERIENDA' ? 'Meriendas' : 'Cenas') + ' ' + #temporals.format(lista.fecha, 'dd') + ' de ' + #temporals.format(lista.fecha, 'MMMM') + ' de ' + #temporals.format(lista.fecha, 'yyyy')}">
 		Cenas 12 de octubre de 2026

@@ -452,7 +452,7 @@
 		</div>
 
 		<div class="tabla-envoltura">
-			<table class="tabla tabla--historial"><thead><tr><th>Día</th><th>Listado final de transporte</th><th>Acción</th></tr></thead><tbody><tr th:each="fecha : ${diasTransporte}"><td th:text="${#temporals.format(fecha,'dd/MM/yyyy')}"></td><td>Todos los ingresos y salidas, organizados por vehículo y horario</td><td><a class="boton boton--contorno" th:href="@{/transporte/reporte(dia=${fecha})}" target="_blank">Ver / Imprimir listado diario</a> <a class="boton boton--fantasma" th:href="@{/transporte(dia=${fecha})}">Gestionar rutas del día</a></td></tr></tbody></table>
+			<table class="tabla tabla--historial"><thead><tr><th>Día</th><th>Personas del día</th><th>Listado final de transporte</th><th>Acción</th></tr></thead><tbody><tr th:each="fecha : ${diasTransporte}"><td data-label="Día" th:text="${#temporals.format(fecha,'dd/MM/yyyy')}"></td><td data-label="Personas del día" th:text="${personasPorDia[fecha] ?: 0}">0</td><td data-label="Listado">Todos los ingresos y salidas, organizados por vehículo y horario</td><td data-label="Acción"><a class="boton boton--contorno" th:href="@{/transporte/reporte(dia=${fecha})}" target="_blank">Ver / Imprimir listado diario</a> <a class="boton boton--fantasma" th:href="@{/transporte(dia=${fecha})}">Gestionar rutas del día</a></td></tr></tbody></table>
 		</div>
 	</div>
 

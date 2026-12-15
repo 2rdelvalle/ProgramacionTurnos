@@ -31,7 +31,7 @@ services:
       DB_PASSWORD: ${DB_APP_PASSWORD:?}
       SPRING_FLYWAY_ENABLED: 'false'
       SERVER_FORWARD_HEADERS_STRATEGY: native
-      TURNOS_INACTIVIDAD: 10m
+      TURNOS_INACTIVIDAD: 5m
       EVOLUTION_URL: http://evolution:8080
       EVOLUTION_KEY: ${EVOLUTION_KEY:?}
       EVOLUTION_INSTANCE: mardique-produccion

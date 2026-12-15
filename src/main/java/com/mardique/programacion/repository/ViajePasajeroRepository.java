@@ -11,6 +11,13 @@ import com.mardique.programacion.domain.ViajePasajero;
 
 public interface ViajePasajeroRepository extends JpaRepository<ViajePasajero, Long> {
 
+	@org.springframework.data.jpa.repository.Query("""
+			select cast(p.viaje.salida as LocalDate) as dia, count(distinct p.colaborador.id) as personas
+			from ViajePasajero p where p.viaje.id in :ids
+			group by cast(p.viaje.salida as LocalDate)
+			""")
+	List<PersonasPorDia> contarPersonasPorDia(@org.springframework.data.repository.query.Param("ids") Collection<Long> ids);
+
 	/**
 	 * Pasajeros de unos viajes, con el colaborador ya cargado. La capacidad del
 	 * vehículo se valida en la capa de servicio contando estas filas.

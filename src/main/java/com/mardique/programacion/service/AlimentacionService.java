@@ -335,6 +335,14 @@ public class AlimentacionService {
 		return listas.findAllByOrderByIdDesc();
 	}
 
+	@PreAuthorize("hasAnyRole('TALENTO_HUMANO','ADMIN')")
+	@Transactional(readOnly = true)
+	public java.util.Map<LocalDate, Long> personasPorDia(Collection<Long> ids) {
+		if (ids.isEmpty()) return java.util.Map.of();
+		return personas.contarPersonasPorDia(ids).stream()
+				.collect(java.util.stream.Collectors.toMap(fila -> fila.getDia(), fila -> fila.getPersonas()));
+	}
+
 	/** Personas que lleva cada lista, para los listados. */
 	@PreAuthorize("hasAnyRole('TALENTO_HUMANO','ADMIN')")
 	@Transactional(readOnly = true)

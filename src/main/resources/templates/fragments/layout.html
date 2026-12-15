@@ -63,7 +63,7 @@
 	-->
 	<link rel="stylesheet" th:href="@{/vendor/fontawesome/css/all.min.css}">
 	<link rel="stylesheet" th:href="@{/css/app.css}">
-<link rel="stylesheet" th:href="@{/css/entrega.css(v=20261202u)}">
+<link rel="stylesheet" th:href="@{/css/entrega.css(v=20261214p)}">
 
 	<!--
 		Aspecto del layout según el boceto. Va después de app.css para
@@ -389,13 +389,14 @@
 		/* Barra de progreso: un solo color */
 		.lyt-progreso { background: var(--lyt-oro); }
 	</style>
-	
+	<link rel="stylesheet" th:href="@{/css/redisenio.css(v=20261214a)}">
 
 <link rel="icon" type="image/png" th:href="@{/images/Icon180.png(v=20261123e)}">
 	<th:block th:replace="~{fragments/navegacion :: cabecera}"></th:block>
+	<link rel="stylesheet" th:href="@{/css/interior.css(v=3)}">
 </head>
 
-<body>
+<body class="interior">
 
 <div class="lyt-progreso" id="lytProgreso" aria-hidden="true"></div>
 
@@ -560,7 +561,7 @@
             <div class="lateral__avatar"><img th:if="${identidadLateral.foto != 0}" th:src="@{/areas/{id}/foto(id=${identidadLateral.foto})}" alt="Foto del área"><span th:if="${identidadLateral.foto == 0}" th:text="${#strings.substring(identidadLateral.nombre,0,1)}">U</span></div>
             <div class="lateral__meta"><div class="lateral__saludo" id="lytSaludo">Hola</div><div class="lateral__persona" th:text="${identidadLateral.nombre}">Usuario</div><div class="lateral__rol" th:if="${!identidadLateral.coordinador}"><span th:text="${#strings.replace(#strings.listJoin(principalActual.nombresDeRol(), ' · '),'_',' ')}">ROL</span></div></div>
 
-			<form th:action="@{/logout}" method="post" id="lytFormSalir" data-confirm="¿Desea cerrar la sesión actual en el sistema?" data-confirm-titulo="Confirmar cierre de sesión" data-confirm-peligro="true" data-confirm-ok="Sí, cerrar sesión">
+			<form th:action="@{/logout}" method="post" id="lytFormSalir" data-confirm="Para volver a entrar tendrás que ingresar tu usuario y contraseña." data-confirm-titulo="¿Cerrar sesión?" data-confirm-peligro="true" data-confirm-ok="Sí, cerrar sesión">
 				<button type="submit" class="lateral__salir" aria-label="Cerrar sesión" title="Cerrar sesión">
 					<i class="fas fa-arrow-right-from-bracket"></i>
 				</button>
@@ -652,7 +653,7 @@
 <th:block th:replace="~{fragments/inactividad :: aviso}"></th:block>
 <script th:src="@{/js/estados-programacion.js}" th:attr="data-url=@{/programaciones/estado-avisos}" defer></script>
 <script th:src="@{/js/cambios-formulario.js(v=20261202r)}" defer></script>
-<script th:src="@{/js/app.js(v=20261202s)}"></script>
+<script th:src="@{/js/app.js(v=20261215m)}"></script>
 <script th:src="@{/js/limites-texto.js(v=20261125c)}" defer></script>
 <script th:src="@{/js/seguimiento.js(v=20261125f)}" defer></script>
 <script th:src="@{/js/avisos-procesos.js(v=20261123e)}" defer></script>

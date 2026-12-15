@@ -17,7 +17,7 @@
 	<title>Acceso · Mardique</title>
 	<link rel="stylesheet" th:href="@{/vendor/fontawesome/css/all.min.css}">
 	<link rel="stylesheet" th:href="@{/css/app.css}">
-	
+
 	<script th:src="@{/js/app.js}" defer></script>
 
 	<!--
@@ -373,11 +373,35 @@
 			}
 		}
 	</style>
-<link rel="icon" type="image/png" th:href="@{/images/Icon180.png(v=20261123d)}">
+	<link rel="stylesheet" th:href="@{/css/redisenio.css(v=20261215m)}">
+	<link rel="icon" type="image/png" th:href="@{/images/Icon180.png(v=20261123d)}">
 	<th:block th:replace="~{fragments/navegacion :: cabecera}"></th:block>
 </head>
 
 <body class="acceso">
+
+<!-- Decoración minimalista: panel claro con borde ondulado (derecha) y una
+     ola azul con franja dorada en dos esquinas. SVG vectorial. -->
+<div class="acceso__decoracion" aria-hidden="true">
+	<svg class="acceso__panel" viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">
+		<defs>
+			<linearGradient id="mdqPanelFondo" x1="0" y1="0" x2="1" y2="0">
+				<stop offset="0" stop-color="#dcebfb" stop-opacity=".62"/>
+				<stop offset=".35" stop-color="#eef5fc" stop-opacity=".72"/>
+				<stop offset="1" stop-color="#f4f8fd" stop-opacity=".84"/>
+			</linearGradient>
+		</defs>
+		<path d="M16 0 C-3 26 -6 72 12 100 L100 100 L100 0 Z" fill="url(#mdqPanelFondo)"/>
+	</svg>
+	<svg class="acceso__ola-der" viewBox="0 0 500 200" preserveAspectRatio="none" focusable="false">
+		<path d="M185 0 C240 18 290 52 360 94 C410 123 460 132 500 130 L500 0 Z" fill="#06477f"/>
+		<path d="M170 0 C228 18 280 56 352 100 C406 132 458 142 500 140 L500 130 C460 132 410 123 360 94 C290 52 240 18 185 0 Z" fill="#f6b21f"/>
+	</svg>
+	<svg class="acceso__ola-izq" viewBox="0 0 600 260" preserveAspectRatio="none" focusable="false">
+		<path d="M0 150 C150 128 300 160 410 220 C450 240 480 254 500 260 L0 260 Z" fill="#06477f"/>
+		<path d="M0 128 C150 106 310 144 430 212 C480 240 520 254 545 260 L500 260 C480 254 450 240 410 220 C300 160 150 128 0 150 Z" fill="#f6b21f"/>
+	</svg>
+</div>
 
 <!-- La onda lateral solo tiene sentido en escritorio; en móvil la forma
      se recorta igual pero el panel es horizontal y no se nota. -->
@@ -412,7 +436,6 @@
 		</span>
 
 		<h2>Programación de <span>turnos</span>, transporte y horas extra</h2>
-		<p>Reemplaza el Excel y el WhatsApp por un flujo con aprobación y trazabilidad.</p>
 	</div>
 </aside>
 
@@ -421,6 +444,10 @@
 	<div class="acceso__caja">
 
 		<div class="acceso__cabecera">
+			<span class="acceso__icono" aria-hidden="true">
+				<i class="fas fa-calendar-days"></i>
+				<i class="fas fa-clock acceso__icono-reloj"></i>
+			</span>
 			<h1>Programación de turnos</h1>
 			<p>Sociedad Portuaria Mardique S.A.</p>
 		</div>
@@ -456,15 +483,20 @@
 				<input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
 
 				<label class="campo">
-					<span class="campo__etiqueta">Usuario</span>
+					<span class="campo__etiqueta"><i class="fas fa-user" aria-hidden="true"></i> Usuario</span>
 					<input maxlength="60" type="text" name="username" autocomplete="username" required autofocus
-						   spellcheck="false" placeholder="Su usuario">
+						   spellcheck="false" placeholder="Usuario">
 				</label>
 
 				<label class="campo">
-					<span class="campo__etiqueta">Contraseña</span>
-					<input maxlength="128" type="password" name="password" autocomplete="current-password" required
-						   placeholder="••••••••">
+					<span class="campo__etiqueta"><i class="fas fa-lock" aria-hidden="true"></i> Contraseña</span>
+					<span class="campo__entrada">
+						<input maxlength="128" type="password" name="password" autocomplete="current-password" required
+							   placeholder="••••••••">
+						<button type="button" class="campo__ojo" aria-label="Mostrar contraseña" aria-pressed="false">
+							<i class="fas fa-eye-slash" aria-hidden="true"></i>
+						</button>
+					</span>
 				</label>
 
 				<button type="submit" class="boton boton--primario boton--bloque">
@@ -478,33 +510,47 @@
 
 <span id="vista-lista" hidden></span>
 <script>
-try {
-  const grupo=sessionStorage.getItem('turnos.grupoActual');
-  if(grupo && new URLSearchParams(location.search).has('salir')){localStorage.setItem(grupo,'salir');sessionStorage.removeItem('turnos.grupoActual');}
-} catch {}
-(() => {
-  const mensaje = document.querySelector('#resultado-login');
-  const fin = Number(mensaje?.dataset.hasta);
-  if (!fin) return;
-  const tarjeta = mensaje.closest('.alerta');
-  function actualizar() {
-    const restante = fin - Date.now();
-    if (restante > 0) {
-      mensaje.textContent = 'Acceso bloqueado. Intente de nuevo en ' + Math.ceil(restante / 1000) + ' segundos.';
-      setTimeout(actualizar, Math.min(1000, restante));
-    } else if (restante > -10000) {
-      tarjeta.classList.replace('alerta--error', 'alerta--ok');
-      tarjeta.setAttribute('role', 'status');
-      tarjeta.querySelector('strong').textContent = 'Acceso habilitado';
-      tarjeta.querySelector('i').classList.replace('fa-circle-xmark', 'fa-circle-check');
-      mensaje.textContent = 'Ya puedes volver a intentar el ingreso.';
-      setTimeout(actualizar, 10000 + restante);
-    } else {
-      tarjeta.remove();
-    }
-  }
-  actualizar();
-})();
+	(() => {
+		const boton = document.querySelector('.campo__ojo');
+		const campo = boton?.parentElement.querySelector('input');
+		if (!boton || !campo) return;
+		boton.addEventListener('click', () => {
+			const visible = campo.type === 'password';
+			campo.type = visible ? 'text' : 'password';
+			boton.setAttribute('aria-pressed', String(visible));
+			boton.setAttribute('aria-label', visible ? 'Ocultar contraseña' : 'Mostrar contraseña');
+			boton.querySelector('i').className = visible ? 'fas fa-eye' : 'fas fa-eye-slash';
+		});
+	})();
+</script>
+<script>
+	try {
+		const grupo=sessionStorage.getItem('turnos.grupoActual');
+		if(grupo && new URLSearchParams(location.search).has('salir')){localStorage.setItem(grupo,'salir');sessionStorage.removeItem('turnos.grupoActual');}
+	} catch {}
+	(() => {
+		const mensaje = document.querySelector('#resultado-login');
+		const fin = Number(mensaje?.dataset.hasta);
+		if (!fin) return;
+		const tarjeta = mensaje.closest('.alerta');
+		function actualizar() {
+			const restante = fin - Date.now();
+			if (restante > 0) {
+				mensaje.textContent = 'Acceso bloqueado. Intente de nuevo en ' + Math.ceil(restante / 1000) + ' segundos.';
+				setTimeout(actualizar, Math.min(1000, restante));
+			} else if (restante > -10000) {
+				tarjeta.classList.replace('alerta--error', 'alerta--ok');
+				tarjeta.setAttribute('role', 'status');
+				tarjeta.querySelector('strong').textContent = 'Acceso habilitado';
+				tarjeta.querySelector('i').classList.replace('fa-circle-xmark', 'fa-circle-check');
+				mensaje.textContent = 'Ya puedes volver a intentar el ingreso.';
+				setTimeout(actualizar, 10000 + restante);
+			} else {
+				tarjeta.remove();
+			}
+		}
+		actualizar();
+	})();
 </script>
 </body>
 

@@ -220,6 +220,7 @@
     </style>
 <link rel="icon" type="image/png" th:href="@{/images/Icon180.png(v=20261123d)}">
 	<th:block th:replace="~{fragments/navegacion :: cabecera}"></th:block>
+<link rel="stylesheet" th:href="@{/css/reportes.css(v=2)}">
 </head>
 <body>
 
@@ -239,6 +240,7 @@
 </div>
 
 <section class="reporte" th:each="viaje : ${salidas}">
+<header class="marca-reporte"><img th:src="@{/images/Logo.png}" alt="Sociedad Portuaria Mardique"><h1>Transporte de personal</h1></header>
 	<div class="encabezado"
 		 th:text="${(viaje.tipo.name() == 'INGRESO' ? 'INGRESO A LAS ' : 'SALIDA A LAS ') + #temporals.format(viaje.salida, 'hh:mm a') + ' DEL ' + #temporals.format(dia, 'dd') + ' DE ' + #temporals.format(dia, 'MMMM') + ' DE ' + #temporals.format(dia, 'yyyy')}">
 		SALIDA 07:00 PM DEL 01 DE OCTUBRE DE 2026

@@ -22,7 +22,7 @@
 <form th:action="@{/programaciones/dia/notificar-todos}" method="post" data-confirm="Se notificarán los turnos aprobados o ajustados de este día. Los ya notificados no se repetirán.">
 <input type="hidden" name="dia" th:value="${dia}"><button type="submit" class="boton"><i class="fas fa-paper-plane" aria-hidden="true"></i> Notificar a todos</button>
 </form></div><div class="tabla-envoltura">
-<table class="tabla">
+<table class="tabla tabla-personal" th:unless="${#lists.isEmpty(filas)}">
 <thead>
 <tr>
 <th>Persona</th>
@@ -52,11 +52,11 @@
 <td data-label="Alimentación" th:text="${f.alimentacion ?: 'Sin asignación'}">
 </td>
 <td data-label="Notificación" th:attr="data-aviso-id=${f.id},data-aviso-estado=${f.notificacion}"><span class="etiqueta" th:classappend="${f.notificacion == 'ENVIADO' ? 'etiqueta--ok' : (f.notificacion == 'ERROR' or f.notificacion == 'FALLIDO' ? 'etiqueta--error' : 'etiqueta--gris')}"><i th:if="${f.notificacion == 'ENVIADO'}" class="fas fa-check-circle" aria-hidden="true"></i> <span th:text="${f.notificacion ?: 'No enviada'}"></span></span>
-</td><td sec:authorize="hasAnyRole('TALENTO_HUMANO','ADMIN')"><div th:replace="~{fragments/acciones-programacion :: acciones(${f.id},${f.estado})}"></div></td>
+</td><td data-label="Acciones" sec:authorize="hasAnyRole('TALENTO_HUMANO','ADMIN')"><div th:replace="~{fragments/acciones-programacion :: acciones(${f.id},${f.estado})}"></div></td>
 </tr>
 </tbody>
 </table>
-<p th:if="${#lists.isEmpty(filas)}">No hay personal programado para este día.</p>
+<p class="personal-vacio" th:if="${#lists.isEmpty(filas)}">No hay personal programado para este día.</p>
 </div>
 </div></section>
 </main>

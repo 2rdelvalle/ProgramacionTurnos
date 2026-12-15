@@ -373,7 +373,7 @@
 	var refrescarPaginasBloques = [];
 
 	(function () {
-		var POR_PAGINA = 10;
+		var POR_PAGINA = document.querySelector('[data-paginar=".operacion-linea"]') ? 5 : 10;
 
 		function paginar(tabla) {
 			var cuerpo = tabla.tBodies[0];
@@ -545,8 +545,30 @@
 			});
 		}
 
+		function prepararTabla(tabla) {
+			if (tabla.tHead && tabla.tHead.rows.length === 1) {
+				var columnas = Array.from(tabla.tHead.rows[0].cells);
+				var simples = columnas.every(function (columna) {
+					return columna.colSpan === 1 && columna.textContent.trim();
+				});
+				if (simples) {
+					Array.from(tabla.tBodies).forEach(function (cuerpo) {
+						Array.from(cuerpo.rows).forEach(function (fila) {
+							if (fila.cells.length !== columnas.length) return;
+							Array.from(fila.cells).forEach(function (celda, indice) {
+								if (!celda.hasAttribute("data-label")) {
+									celda.dataset.label = columnas[indice].textContent.trim();
+								}
+							});
+						});
+					});
+				}
+			}
+			paginar(tabla);
+		}
+
 		function iniciar() {
-			document.querySelectorAll("table.tabla").forEach(paginar);
+			document.querySelectorAll("table.tabla").forEach(prepararTabla);
 			document.querySelectorAll("[data-paginar]").forEach(paginarBloques);
 		}
 

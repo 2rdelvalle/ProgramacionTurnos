@@ -55,7 +55,8 @@ public class AlimentacionController {
 		modelo.addAttribute("enListaMerienda", candidatos.enListaMerienda());
 		modelo.addAttribute("enListaCena", candidatos.enListaCena());
 		modelo.addAttribute("listas", listas);
-		modelo.addAttribute("conteos", alimentacion.conteos(listas.stream().map(ListaAlimentacion::getId).toList()));
+		var ids = listas.stream().map(ListaAlimentacion::getId).toList();
+		modelo.addAttribute("conteos", alimentacion.conteos(ids));
 		return "alimentacion";
 	}
 
@@ -143,7 +144,9 @@ public class AlimentacionController {
 	public String historial(Model modelo) {
 		var listas = alimentacion.historial();
 		modelo.addAttribute("listas", listas);
-		modelo.addAttribute("conteos", alimentacion.conteos(listas.stream().map(ListaAlimentacion::getId).toList()));
+		var ids = listas.stream().map(ListaAlimentacion::getId).toList();
+		modelo.addAttribute("conteos", alimentacion.conteos(ids));
+		modelo.addAttribute("personasPorDia", alimentacion.personasPorDia(ids));
 		return "alimentacion-historial";
 	}
 

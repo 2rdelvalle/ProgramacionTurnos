@@ -296,7 +296,7 @@
 			position: absolute;
 			top: 0;
 			bottom: 0;
-			left: var(--linea, 80%);
+			left: 80%;
 			width: 0;
 			border-left: 2px dashed var(--a-ambar);
 			opacity: .8;
@@ -611,22 +611,22 @@
 				</thead>
 				<tbody>
 				<tr th:each="fila : ${panel.colaboradores}">
-					<td>
+					<td data-label="Colaborador">
 						<div class="persona">
 							<span class="inicial" aria-hidden="true"
 								  th:text="${#strings.toUpperCase(#strings.substring(fila.nombreCompleto, 0, 1))}">N</span>
 							<span class="tabla__principal" th:text="${fila.nombreCompleto}">Nombre</span>
 						</div>
 					</td>
-					<td th:text="${fila.cargo}">Cargo</td>
-					<td th:text="${fila.area}">Área</td>
-					<td class="tabla__num">
+					<td data-label="Cargo" th:text="${fila.cargo}">Cargo</td>
+					<td data-label="Área" th:text="${fila.area}">Área</td>
+					<td data-label="Horas extra" class="tabla__num">
 						<span class="tabla__principal"
 							  th:text="${#numbers.formatDecimal(fila.horasEjecutadas, 1, 'COMMA', 2, 'POINT')}">0.00</span>
 						<span class="tabla__secundario"
 							  th:text="'de ' + ${#numbers.formatDecimal(fila.capacidad, 1, 'COMMA', 0, 'POINT')} + ' h máx. del mes'">de 56 h máx. del mes</span>
 					</td>
-					<td class="tabla__num">
+					<td data-label="Nivelación" class="tabla__num">
 						<div class="mini">
 							<span class="mini__pista">
 								<span class="mini__barra" th:classappend="${'mini__barra--' + fila.severidad()}"
@@ -635,7 +635,7 @@
 							<span class="mini__valor" th:text="${fila.porcentaje} + ' %'">0 %</span>
 						</div>
 					</td>
-					<td>
+					<td data-label="Estado">
 						<span class="etiqueta"
 							  th:classappend="${'etiqueta--' + (fila.severidad() == 'alta' ? 'error' : (fila.severidad() == 'media' ? 'alerta' : 'ok'))}"
 							  th:text="${fila.estado()}">En rango</span>

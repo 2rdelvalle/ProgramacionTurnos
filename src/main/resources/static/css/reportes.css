@@ -1,0 +1,25 @@
+/* Formato común de las tres listas para impresión y PDF. */
+body .reporte { background: white; border: 1px solid #cfdeea; border-radius: .75rem; }
+.marca-reporte { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.25rem; border-bottom: 3px solid #c88930; }
+.marca-reporte img { width: min(30%, 9rem); height: auto; }
+.marca-reporte h1 { margin: 0; font-size: clamp(1rem, 2vw, 1.35rem); line-height: 1.25; text-align: right; color: #103956; }
+body .reporte .encabezado, body .reporte:nth-of-type(even) .encabezado {
+  background: #edf4f8; color: #103956; border: 0; text-align: left; padding: .75rem 1rem;
+}
+body .reporte table { width: 100%; border-collapse: collapse; }
+body .reporte th, body .reporte:nth-of-type(even) th {
+  background: #dbe8f1; color: #123852; border: 0; border-bottom: 1px solid #94aabd; text-align: left; padding: .6rem;
+}
+body .reporte td { border: 0; border-bottom: 1px solid #d5e0e9; padding: .55rem .6rem; overflow-wrap: break-word; }
+body .reporte tbody tr:nth-child(even) { background: #f5f8fa; }
+body .reporte .pie { border: 0; border-top: 2px solid #a5baca; background: #eef4f8; color: #103956; padding: .65rem; }
+@page { margin: 0; }
+@media print {
+  body, body.alirep { margin: 0; padding: 10mm; background: white; }
+  body .reporte { max-width: none; width: 100%; margin: 0 0 8mm; overflow: visible; border: 0; box-shadow: none; }
+  .marca-reporte, .reporte .encabezado { break-after: avoid; }
+  .reporte tr { break-inside: avoid; }
+  .reporte thead { display: table-header-group; }
+  body .reporte table { min-width: 0; }
+  body .reporte { print-color-adjust: exact; }
+}
