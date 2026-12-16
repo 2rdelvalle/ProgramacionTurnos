@@ -96,6 +96,8 @@
 @media screen {
   .interior .mdq-overlay,
   .interior dialog::backdrop { background: rgb(10 35 60 / 54%); }
+  .interior .mdq-overlay { transition: none; }
+  .interior .mdq-overlay .mdq-card { opacity: 1; transition: transform 140ms ease-out; }
   .interior .mdq-overlay .mdq-card,
   .interior dialog:is(#avisoCambios, #aviso-inactividad, .ruta-dialogo) {
     margin: auto;
@@ -194,13 +196,8 @@
   .interior .contenido .inicio .kpis { grid-template-columns: 1fr; }
 }
 
-/* Transiciones entre vistas internas; el menú fijo conserva su posición. */
-@view-transition { navigation: auto; }
 
 @media screen and (prefers-reduced-motion: no-preference) {
-  .interior .contenido { view-transition-name: contenido; }
-  ::view-transition-old(contenido) { animation: salida-contenido 150ms ease-out both; }
-  ::view-transition-new(contenido) { animation: revelar-panel 320ms cubic-bezier(.2,.7,.25,1) both; }
   .interior .contenido :is(.tarjeta, .kpi) {
     animation: revelar-panel 380ms cubic-bezier(.2,.7,.25,1) backwards;
   }
@@ -248,9 +245,6 @@
   .interior .lyt-velo { transition: opacity 220ms ease-out; }
 }
 @media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
-    animation-duration: 0s;
-  }
   .interior .lateral, .interior .lyt-velo { transition: none; }
 }
 @keyframes revelar-panel {
@@ -264,8 +258,4 @@
 @keyframes entrada-lectura {
   from { opacity: .45; transform: translateY(.35rem); }
   to { opacity: 1; transform: translateY(0); }
-}
-@keyframes salida-contenido {
-  from { opacity: 1; }
-  to { opacity: 0; }
 }

@@ -95,7 +95,7 @@ class MasivoProgramacionPantallaTest {
 	void elSelectorOfreceAlPersonalConCasilla() throws Exception {
 		MockHttpSession sesion = iniciarSesion("operaciones");
 
-		String html = mvc.perform(get("/programaciones/masivo").session(sesion))
+		String html = mvc.perform(get("/programaciones/masivo").session(sesion).param("areaId", genteDe("OPE", 1).getFirst().getArea().getId().toString()))
 				.andExpect(status().isOk()).andReturn()
 				.getResponse().getContentAsString(StandardCharsets.UTF_8);
 
@@ -112,7 +112,7 @@ class MasivoProgramacionPantallaTest {
 	void elSelectorSoloOfreceElPersonalDelAlcance() throws Exception {
 		MockHttpSession sesion = iniciarSesion("basculas");
 
-		String html = mvc.perform(get("/programaciones/masivo").session(sesion))
+		String html = mvc.perform(get("/programaciones/masivo").session(sesion).param("areaId", genteDe("ADU", 1).getFirst().getArea().getId().toString()))
 				.andExpect(status().isOk()).andReturn()
 				.getResponse().getContentAsString(StandardCharsets.UTF_8);
 
@@ -183,7 +183,7 @@ class MasivoProgramacionPantallaTest {
 	void elCalendarioMasivoNoOfreceDiasPasados() throws Exception {
 		MockHttpSession sesion = iniciarSesion("operaciones");
 
-		String html = mvc.perform(get("/programaciones/masivo").session(sesion))
+		String html = mvc.perform(get("/programaciones/masivo").session(sesion).param("areaId", genteDe("OPE", 1).getFirst().getArea().getId().toString()))
 				.andExpect(status().isOk()).andReturn()
 				.getResponse().getContentAsString(StandardCharsets.UTF_8);
 
@@ -325,6 +325,7 @@ class MasivoProgramacionPantallaTest {
 		String masivo = mvc.perform(get("/programaciones/masivo").session(sesion))
 				.andExpect(status().isOk()).andReturn()
 				.getResponse().getContentAsString(StandardCharsets.UTF_8);
+		assertThat(masivo).doesNotContain("id=\"seleccion-form\"");
 		assertThat(masivo).as("el filtro no ofrece cambiar de área")
 				.doesNotContain("id=\"filtro-area\"");
 		assertThat(masivo).as("pero el parámetro sigue viajando")

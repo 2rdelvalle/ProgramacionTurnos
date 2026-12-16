@@ -73,7 +73,16 @@ public class SeguimientoOperativoController {
     }
     @PostMapping("/notificaciones/recordar")
     @PreAuthorize("hasAnyRole('TALENTO_HUMANO','ADMIN')")
-    public String recordar(RedirectAttributes r){int n=actualizaciones.recordar();r.addFlashAttribute("mensaje",n>0?"Recordatorio enviado correctamente.\n\nDestinatarios: encargados de "+n+" áreas.\nLo verán en su campana de notificaciones con la solicitud de enviar los extendidos.":"No hay coordinadores activos en las áreas disponibles.");return "redirect:/notificaciones/area";}
+    public String recordar(RedirectAttributes redireccion) {
+        int areas = actualizaciones.recordar();
+        if (areas == 0) {
+            redireccion.addFlashAttribute("error", "No hay coordinadores activos en las áreas disponibles.");
+        } else {
+            String destino = areas == 1 ? "1 área" : areas + " áreas";
+            redireccion.addFlashAttribute("mensaje", "Recordatorio enviado a la campana de los encargados de " + destino + ".");
+        }
+        return "redirect:/notificaciones/area";
+    }
     @PostMapping("/notificaciones/leidas")
     public String leidas(RedirectAttributes r){actualizaciones.marcarLeidas();r.addFlashAttribute("mensaje","Actualizaciones marcadas como leídas.");return "redirect:/notificaciones/area";}
     @PostMapping("/notificaciones/leidas/rapido") @ResponseBody

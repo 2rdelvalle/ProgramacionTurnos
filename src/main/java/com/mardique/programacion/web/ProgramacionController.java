@@ -265,11 +265,12 @@ public class ProgramacionController {
 			Model modelo) {
 		LocalDate hoy = LocalDate.now();
 		List<Area> areas = consulta.areasVisibles();
-		Long elegida = areaId != null ? areaId : (areas.isEmpty() ? null : areas.get(0).getId());
+		Long elegida = areas.stream().map(Area::getId).filter(id -> id.equals(areaId)).findFirst().orElse(null);
 		modelo.addAttribute("areas", areas);
 		modelo.addAttribute("areaElegida", elegida);
+		if (elegida == null) return "programacion-masivo";
 		modelo.addAttribute("q", q);
-		modelo.addAttribute("gente", elegida == null ? List.of() : consulta.colaboradores(elegida, q).stream().filter(com.mardique.programacion.service.dto.ColaboradorFilaDto::disponible).toList());
+		modelo.addAttribute("gente", consulta.colaboradores(elegida, q).stream().filter(com.mardique.programacion.service.dto.ColaboradorFilaDto::disponible).toList());
 		// La fecha por defecto del bloque es hoy, igual que en la ficha de
 		// arranque del formulario: es el día que se está diligenciando. La
 		// persona puede cambiarla, y el calendario sigue bloqueando lo pasado.

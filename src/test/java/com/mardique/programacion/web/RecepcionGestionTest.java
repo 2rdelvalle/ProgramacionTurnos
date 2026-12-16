@@ -179,7 +179,13 @@ class RecepcionGestionTest {
   mvc.perform(get("/programaciones/dia").param("dia","2079-04-07")).andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("Editar / gestionar bloque")));
  }
  @Test void recordatoriosNoVuelvenAThAunqueTieneRolCoordinador() {
-  long antes=avisos.pendientes();avisos.recordar();assertThat(avisos.pendientes()).isEqualTo(antes);assertThat(avisos.listar(null,500)).noneMatch(r->"Enviar extendidos".equals(r.get("nombre")));assertThat(avisos.coordinador()).isFalse();assertThat(avisos.recordar()).isZero();
+  long antes=avisos.pendientes();int areas=avisos.recordar();assertThat(areas).isPositive();assertThat(avisos.pendientes()).isEqualTo(antes);assertThat(avisos.listar(null,500)).noneMatch(r->"Enviar extendidos".equals(r.get("nombre")));assertThat(avisos.coordinador()).isFalse();assertThat(avisos.recordar()).isEqualTo(areas);
+ }
+ @Test @WithUserDetails("sistemas")
+ void sistemasPuedeRepetirElRecordatorioDeInmediato() {
+  int areas = avisos.recordar();
+  assertThat(areas).isPositive();
+  assertThat(avisos.recordar()).isEqualTo(areas);
  }
  @Test @WithUserDetails("sistemas") void editarAreaConservaIdentificador() throws Exception {
   long area=db.queryForObject("SELECT id FROM area ORDER BY id LIMIT 1",Long.class);

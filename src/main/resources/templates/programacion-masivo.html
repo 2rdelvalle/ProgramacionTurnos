@@ -477,9 +477,7 @@
 			<span class="hero-inicio__etiqueta">EXTENDIDOS Y FESTIVOS</span>
 			<h1>Asignación masiva</h1>
 			<p>
-				Marque a quiénes le va a programar, ponga la fecha y el tramo una sola vez, y el
-				formulario llega con una ficha por persona. Puede corregir cada ficha antes de
-				enviar el lote: aquí solo se prepara, no se guarda.
+				Filtre por área para elegir las personas y preparar sus fichas.
 			</p>
 			<div class="hero-inicio__acciones">
 				<a th:href="@{/programaciones/nueva}" class="boton boton--fantasma">
@@ -504,7 +502,8 @@
 		<!-- Varias áreas: selector normal -->
 		<div class="campo" th:unless="${#lists.size(areas) == 1}">
 			<label class="campo__etiqueta" for="filtro-area">Área</label>
-			<select id="filtro-area" name="areaId">
+			<select id="filtro-area" name="areaId" required>
+				<option value="">Seleccione un área</option>
 				<option th:each="area : ${areas}" th:value="${area.id}"
 						th:text="${area.nombre} + ' (' + ${area.codigo} + ')'"
 						th:selected="${area.id == areaElegida}">Área</option>
@@ -527,7 +526,7 @@
 	</form>
 
 	<!-- ======== SELECCIÓN Y PARÁMETROS (form B) ======== -->
-	<form id="seleccion-form" th:action="@{/programaciones/preparar}" method="post" data-seleccion-masiva="programacion">
+	<form th:if="${areaElegida != null}" id="seleccion-form" th:action="@{/programaciones/preparar}" method="post" data-seleccion-masiva="programacion">
 		<input type="hidden" name="masivo" value="1">
 
 		<div class="tarjeta tarjeta--listado">

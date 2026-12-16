@@ -377,6 +377,7 @@ class AtajosProgramacionPantallaTest {
 
 	@Test
 	@DisplayName("Guardar con 'Enviar a revisión' crea la propuesta y la manda a TH de una vez")
+	@org.springframework.transaction.annotation.Transactional
 	void guardarConEnviarCreaYMandaLaPropuestaDeUnaVez() throws Exception {
 		MockHttpSession sesion = iniciarSesion("operaciones");
 		Colaborador persona = personaDe("OPE");
@@ -399,7 +400,6 @@ class AtajosProgramacionPantallaTest {
 						&& p.getInicioProgramado().toLocalDate().equals(dia))
 				.findFirst()
 				.orElseThrow(() -> new AssertionError("la propuesta del lote debe quedar guardada"));
-		programacionesCreadas.add(creada.getId());
 		assertThat(creada.getEstado()).as("sin pantalla intermedia, la propuesta ya sale enviada")
 				.isEqualTo(EstadoProgramacion.ENVIADA);
 	}
@@ -425,7 +425,7 @@ class AtajosProgramacionPantallaTest {
 				.as("la ficha de arranque lleva su buscador junto al select")
 				.isGreaterThanOrEqualTo(1);
 
-		String masivo = mvc.perform(get("/programaciones/masivo").session(sesion))
+		String masivo = mvc.perform(get("/programaciones/masivo").session(sesion).param("areaId", personaDe("OPE").getArea().getId().toString()))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 		assertThat(masivo).as("la pantalla masiva filtra igual")
 				.contains("data-buscar-select");

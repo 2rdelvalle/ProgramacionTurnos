@@ -35,5 +35,23 @@ public class ActualizacionesAreaService {
   return Map.of("usuario",actual.principal().usuarioId(),"cursor",cursor,"eventos",nuevos);
  }
  @PreAuthorize("hasAnyRole('TALENTO_HUMANO','ADMIN')")
- public int recordar(){var p=parametros();int n=db.update("INSERT INTO actualizacion_area(area_id,titulo,mensaje,emisor_id) SELECT a.id,'Enviar extendidos','Recuerde enviar las propuestas de extendidos de su área para revisión de Talento Humano.',:usuario FROM area a WHERE a.activa=true AND "+"(:universal OR a.id IN (:areas))"+" AND EXISTS(SELECT 1 FROM usuario_area ua JOIN usuario u ON u.id=ua.usuario_id JOIN usuario_rol ur ON ur.usuario_id=u.id WHERE ua.area_id=a.id AND u.activo=true AND ur.rol IN ('COORD_AREA','COORD_OPERACIONES') AND NOT EXISTS(SELECT 1 FROM usuario_rol superior WHERE superior.usuario_id=u.id AND superior.rol IN ('TALENTO_HUMANO','ADMIN'))) AND NOT EXISTS(SELECT 1 FROM actualizacion_area previa WHERE previa.area_id=a.id AND previa.titulo='Enviar extendidos' AND previa.fecha>localtimestamp-interval '5 minutes')",p);return n;}
+ public int recordar() {
+  return db.update("""
+      INSERT INTO actualizacion_area(area_id, titulo, mensaje, emisor_id)
+      SELECT a.id, 'Enviar extendidos',
+             'Recuerde enviar las propuestas de extendidos de su área para revisión de Talento Humano.', :usuario
+      FROM area a
+      WHERE a.activa AND (:universal OR a.id IN (:areas))
+        AND EXISTS (
+          SELECT 1 FROM usuario_area ua
+          JOIN usuario u ON u.id = ua.usuario_id
+          JOIN usuario_rol ur ON ur.usuario_id = u.id
+          WHERE ua.area_id = a.id AND u.activo AND ur.rol IN ('COORD_AREA','COORD_OPERACIONES')
+            AND NOT EXISTS (
+              SELECT 1 FROM usuario_rol superior
+              WHERE superior.usuario_id = u.id AND superior.rol IN ('TALENTO_HUMANO','ADMIN')
+            )
+        )
+      """, parametros());
+ }
 }
