@@ -17,7 +17,7 @@
  }
  function habilitarAudio(){try{var Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;if(!audio)audio=new Audio();if(audio.state==='suspended')audio.resume().then(reproducir).catch(function(){});else reproducir();}catch(e){}}
  document.addEventListener('pointerdown',habilitarAudio);document.addEventListener('keydown',habilitarAudio);
- function mostrar(aviso){if(!avance)return;avance.replaceChildren();var titulo=document.createElement('strong'),texto=document.createElement('span'),enlace=document.createElement('a');titulo.textContent=aviso.nombre;texto.textContent=aviso.mensaje||'';enlace.textContent='Ver notificaciones';enlace.href=boton.getAttribute('data-notificaciones-url');avance.append(titulo,texto,enlace);avance.hidden=false;clearTimeout(ocultar);ocultar=setTimeout(function(){avance.hidden=true;},10000);}
+ function mostrar(aviso){if(!avance)return;var titulo=document.createElement('strong'),texto=document.createElement('span'),enlace=document.createElement('a');titulo.textContent=aviso.nombre;texto.textContent=aviso.mensaje||'';enlace.textContent='Ver notificaciones';enlace.href=boton.getAttribute('data-notificaciones-url');menu.querySelector('[data-contenido-avance]').replaceChildren(titulo,texto,enlace);avance.hidden=false;clearTimeout(ocultar);ocultar=setTimeout(function(){avance.hidden=true;},10000);}
  function cerrar(){panel.hidden=true;boton.setAttribute('aria-expanded','false');}
  function abrir(){clearTimeout(temporizador);panel.hidden=false;boton.setAttribute('aria-expanded','true');actualizar();}
  function actualizar(){
@@ -34,6 +34,15 @@
     (datos.recientes||[]).forEach(function(r){var enlace=document.createElement('a');enlace.className='campana-item';enlace.href=boton.getAttribute('data-notificaciones-url');var titulo=document.createElement('strong'),detalle=document.createElement('span');titulo.textContent=r.nombre;detalle.textContent=r.mensaje||r.area||'';enlace.append(titulo,detalle);lista.appendChild(enlace);});
    }).catch(function(){estado.textContent='Reconectando las notificaciones…';}).finally(function(){clearTimeout(timeout);cargando=false;});
  }
+ menu.querySelector('[data-cerrar-panel]').addEventListener('click',function(){
+  cerrar();
+  boton.focus();
+ });
+ menu.querySelector('[data-cerrar-avance]').addEventListener('click',function(){
+  clearTimeout(ocultar);
+  avance.hidden=true;
+  boton.focus();
+ });
  var lectura=menu.querySelector('[data-leer-avisos]');
  if(lectura)lectura.addEventListener('submit',function(e){e.preventDefault();var b=lectura.querySelector('button');b.disabled=true;var token=lectura.querySelector('input[name="_csrf"]');fetch(lectura.action+'/rapido',{method:'POST',headers:{'X-CSRF-TOKEN':token?token.value:'',Accept:'application/json'}}).then(function(r){if(!r.ok||r.redirected)throw Error();return r.json();}).then(function(){contador.hidden=true;estado.textContent='Actualizaciones marcadas como leídas.';actualizar();}).catch(function(){estado.textContent='No se pudieron marcar. Inténtelo de nuevo.';}).finally(function(){b.disabled=false;});});
  boton.addEventListener('mouseenter',abrir);menu.addEventListener('mouseleave',function(){temporizador=setTimeout(cerrar,250);});

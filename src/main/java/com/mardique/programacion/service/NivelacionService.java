@@ -168,6 +168,12 @@ public class NivelacionService {
 					.put((TipoHoraExtra) fila[1], (BigDecimal) fila[2]);
 		}
 
+		Map<Long, Map<TipoHoraExtra, BigDecimal>> descansos = new HashMap<>();
+		for (var hora : horas.paraDescuentoDeDescanso(rango.desde(), rango.hasta(), visibles)) {
+			var descuento = ValorHorasService.descanso(hora);
+			if (descuento.signum() > 0) descansos.computeIfAbsent(hora.getColaborador().getId(),
+					id -> new EnumMap<>(TipoHoraExtra.class)).merge(hora.getTipoHora(), descuento, BigDecimal::add);
+		}
 		Map<Long, BigDecimal> sueldos = salarios.vigentesDe(
 				personal.stream().map(Colaborador::getId).toList(), rango.hasta());
 		BigDecimal umbral = parametros.findVigentePorClave(UMBRAL_NIVELACION, rango.hasta()).map(ParametroLaboral::getValor)
@@ -200,11 +206,15 @@ public class NivelacionService {
 							&& acumulado.compareTo(promedio.multiply(BigDecimal.ONE.add(umbral))) > 0;
 					BigDecimal sueldo = sueldos.get(c.getId());
 					Map<TipoHoraExtra, BigDecimal> tipos = porTipo.getOrDefault(c.getId(), Map.of());
+					var descuentos = descansos.getOrDefault(c.getId(), Map.of());
+					var valorables = new EnumMap<TipoHoraExtra, BigDecimal>(TipoHoraExtra.class);
+					tipos.forEach((tipo, cantidad) -> valorables.put(tipo, cantidad.subtract(descuentos.getOrDefault(tipo, BigDecimal.ZERO))));
 					BigDecimal valor = sueldo == null ? null
-							: valores.valorDe(tipos, sueldo, rango.hasta()).orElse(null);
+							: valores.valorDe(valorables, sueldo, rango.hasta()).orElse(null);
 					BigDecimal supuesto = sueldo == null || valor == null ? null : sueldo.add(valor);
 					return new NivelacionFilaDto(c.getId(), c.getNombreCompleto(), c.getArea().getNombre(),
-							c.getCargo().getNombre(), sueldo, acumulado, tipos, valor, supuesto, requiere);
+							c.getCargo().getNombre(), sueldo, acumulado, tipos, valor, supuesto, requiere,
+							descuentos.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add));
 				})
 				.sorted(Comparator.comparing(NivelacionFilaDto::requiereNivelacion, Comparator.reverseOrder())
 						.thenComparing(NivelacionFilaDto::horasEjecutadas, Comparator.reverseOrder())

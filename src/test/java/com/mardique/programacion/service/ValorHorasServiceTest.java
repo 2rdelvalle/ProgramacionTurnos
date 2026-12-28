@@ -37,6 +37,24 @@ class ValorHorasServiceTest {
 	@Autowired
 	private ParametroLaboralRepository parametros;
 
+	@org.junit.jupiter.params.ParameterizedTest
+	@org.junit.jupiter.params.provider.CsvSource({
+			"07:00,16:00,9,1", "16:00,19:00,3,0", "10:00,11:30,1.5,0.5",
+			"08:00,11:00,3,0", "14:00,17:00,3,0", "22:00,11:15,13.25,0.25",
+			"11:00,14:00,0.25,0.25"})
+	void descuentaSoloElSolapamientoAlValorar(java.time.LocalTime inicio, java.time.LocalTime fin,
+			BigDecimal ejecutadas, BigDecimal esperado) {
+		var turno = new com.mardique.programacion.domain.ProgramacionExtendido();
+		turno.setInicioProgramado(HOY.atTime(inicio));
+		turno.setFinProgramado((fin.isAfter(inicio) ? HOY : HOY.plusDays(1)).atTime(fin));
+		var hora = new com.mardique.programacion.domain.HoraExtraEjecutada();
+		hora.setHoras(ejecutadas);
+		assertThat(ValorHorasService.descanso(hora)).isZero();
+		hora.setProgramacion(turno);
+		assertThat(ValorHorasService.descanso(hora)).isEqualByComparingTo(esperado);
+		assertThat(hora.getHoras()).isEqualByComparingTo(ejecutadas);
+	}
+
 	@Test
 	@DisplayName("Los cinco parametros de valoracion nacen sembrados con la norma colombiana")
 	void losParametrosDeValoracionEstanSembrados() {

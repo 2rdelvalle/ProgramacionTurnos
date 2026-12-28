@@ -113,7 +113,7 @@ class TransportePantallaTest {
 
 			assertThat(html)
 					.as("la fila de la persona debe decir a qué vehículo se subió")
-					.contains("Ya se le asignó el vehículo " + montaje.vehiculo().getPlaca());
+					.contains("Vehículo " + montaje.vehiculo().getPlaca() + " · ");
 			assertThat(html)
 					.as("el formulario que la sube otra vez no debe seguir ahí")
 					.doesNotContain("name=\"programacionId\" value=\"" + montaje.programacion().getId() + "\"");
@@ -374,7 +374,7 @@ class TransportePantallaTest {
 					.param("viajeId", String.valueOf(montaje.viaje().getId()))
 					.param("programacionId", String.valueOf(montaje.programacion().getId()))
 					.param("dia", DIA.toString())).andExpect(status().is3xxRedirection())
-					.andExpect(flash().attribute("mensaje", containsString("asignada")));
+					.andExpect(flash().attribute("mensaje", containsString("Se asignaron 1 persona al vehículo")));
 
 			assertThat(pasajeros.findByViajeId(montaje.viaje().getId()))
 					.as("la de las 15:00 está dentro de la ventana y debe subir").hasSize(1);
@@ -586,7 +586,7 @@ class TransportePantallaTest {
 					.param("viajeId", String.valueOf(temprano.getId()))
 					.param("programacionId", String.valueOf(montaje.programacion().getId()))
 					.param("dia", DIA.toString())).andExpect(status().is3xxRedirection())
-					.andExpect(flash().attribute("mensaje", containsString("asignada")));
+					.andExpect(flash().attribute("mensaje", containsString("Se asignaron 1 persona al vehículo")));
 			assertThat(pasajeros.findByViajeId(temprano.getId())).as("el ingreso de dentro de la ventana sube")
 					.hasSize(1);
 		} finally {

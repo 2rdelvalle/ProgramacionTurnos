@@ -11,20 +11,23 @@
 </div>
 <div class="alerta" th:if="${mensaje}" th:text="${mensaje}">
 </div>
-<form method="get" class="filtros">
+<section class="tarjeta gestion-registros"><header class="tarjeta__cabecera"><span class="gestion-icono"><i class="fas fa-users" aria-hidden="true"></i></span><div><h2>Asignaciones y servicios del día</h2><p>Entrada, salida y gestión actualizada de transporte, alimentación y notificaciones.</p></div></header>
+<div class="tarjeta__cuerpo"><div class="dia-barra"><form method="get" class="dia-consulta">
 <label class="campo">Día <input type="date" name="dia" th:value="${dia}" required>
 </label>
 <button class="boton">Consultar</button>
 <a class="boton boton--fantasma" href="?">Hoy</a>
 </form>
-<section class="tarjeta gestion-registros"><header class="tarjeta__cabecera"><span class="gestion-icono"><i class="fas fa-users" aria-hidden="true"></i></span><div><h2>Asignaciones y servicios del día</h2><p>Entrada, salida y gestión actualizada de transporte, alimentación y notificaciones.</p></div></header>
-<div class="tarjeta__cuerpo"><div class="acciones-seccion" sec:authorize="hasAnyRole('TALENTO_HUMANO','ADMIN')" style="margin-bottom:1rem">
-<form th:action="@{/programaciones/dia/notificar-todos}" method="post" data-confirm="Se notificarán los turnos aprobados o ajustados de este día. Los ya notificados no se repetirán.">
+<div class="dia-acciones">
+<form sec:authorize="hasAnyRole('TALENTO_HUMANO','ADMIN')" th:action="@{/programaciones/dia/notificar-todos}" method="post" data-confirm="Se notificarán los turnos aprobados o ajustados de este día. Los ya notificados no se repetirán.">
 <input type="hidden" name="dia" th:value="${dia}"><button type="submit" class="boton"><i class="fas fa-paper-plane" aria-hidden="true"></i> Notificar a todos</button>
-</form></div><div class="tabla-envoltura">
+</form><div th:replace="~{fragments/bloque-turnos :: configuracion('dia')}"></div>
+</div></div>
+<div class="tabla-envoltura">
 <table class="tabla tabla-personal" th:unless="${#lists.isEmpty(filas)}">
 <thead>
 <tr>
+<th sec:authorize="hasAnyRole('COORD_OPERACIONES','COORD_AREA','TALENTO_HUMANO','ADMIN')" class="seleccion-turno"><input type="checkbox" data-marcar-turnos aria-label="Seleccionar los turnos de esta página"></th>
 <th>Persona</th>
 <th>Área</th>
 <th>Entrada</th>
@@ -32,11 +35,12 @@
 <th>Estado</th>
 <th>Vehículo</th>
 <th>Alimentación</th>
-<th>Notificación</th><th sec:authorize="hasAnyRole('TALENTO_HUMANO','ADMIN')">Acciones</th>
+<th>Notificación</th><th sec:authorize="hasAnyRole('COORD_OPERACIONES','COORD_AREA','TALENTO_HUMANO','ADMIN')">Acciones</th>
 </tr>
 </thead>
 <tbody>
 <tr th:each="f : ${filas}">
+<td sec:authorize="hasAnyRole('COORD_OPERACIONES','COORD_AREA','TALENTO_HUMANO','ADMIN')" class="seleccion-turno" data-label="Seleccionar"><input type="checkbox" form="configurarTurnos" name="seleccion" th:if="${f.estado == 'ENVIADA' or f.estado == 'EN_REVISION_TH' or f.estado == 'APROBADA' or f.estado == 'AJUSTADA' or f.estado == 'NOTIFICADA'}" th:value="|${f.id}/${f.entrada.toString()}/${f.salida.toString()}/${f.estado}|" th:attr="aria-label=|Seleccionar ${f.nombre}|"></td>
 <td data-label="Persona" th:text="${f.nombre}">
 </td>
 <td data-label="Área" th:text="${f.area}">
@@ -49,10 +53,16 @@
 </td>
 <td data-label="Vehículo" th:text="${f.transporte ?: 'Sin asignación'}">
 </td>
-<td data-label="Alimentación" th:text="${f.alimentacion ?: 'Sin asignación'}">
+<td data-label="Alimentación" th:text="${f.alimentacion ?: 'Sin novedad'}">
 </td>
 <td data-label="Notificación" th:attr="data-aviso-id=${f.id},data-aviso-estado=${f.notificacion}"><span class="etiqueta" th:classappend="${f.notificacion == 'ENVIADO' ? 'etiqueta--ok' : (f.notificacion == 'ERROR' or f.notificacion == 'FALLIDO' ? 'etiqueta--error' : 'etiqueta--gris')}"><i th:if="${f.notificacion == 'ENVIADO'}" class="fas fa-check-circle" aria-hidden="true"></i> <span th:text="${f.notificacion ?: 'No enviada'}"></span></span>
-</td><td data-label="Acciones" sec:authorize="hasAnyRole('TALENTO_HUMANO','ADMIN')"><div th:replace="~{fragments/acciones-programacion :: acciones(${f.id},${f.estado})}"></div></td>
+</td><td data-label="Acciones">
+<form sec:authorize="hasAnyRole('COORD_OPERACIONES','COORD_AREA')" method="post" th:action="@{/programaciones/{id}/avisar-th(id=${f.id})}" class="form-linea">
+<input type="hidden" name="dia" th:value="${dia}">
+<button class="boton boton--contorno boton--chico" type="submit" th:disabled="${f.estado != 'AJUSTADA' and f.estado != 'CANCELADA'}"><i class="fas fa-bell" aria-hidden="true"></i> Notificar a TH</button>
+</form>
+<div sec:authorize="hasAnyRole('TALENTO_HUMANO','ADMIN')" th:replace="~{fragments/acciones-programacion :: acciones(${f.id},${f.estado},false)}"></div>
+</td>
 </tr>
 </tbody>
 </table>

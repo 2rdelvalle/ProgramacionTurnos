@@ -34,7 +34,18 @@
     background: var(--onda) right bottom / min(46%, 35rem) 150% no-repeat #f4f8fd;
     border-bottom: 1px solid var(--borde-panel);
   }
-  .interior .superior__campana {background: #d9eafb; color: var(--marino)}
+  .interior .superior__campana {
+    background: #fff;
+    border: 1px solid #b8cde3;
+    color: #092e55;
+    box-shadow: 0 1px 3px #092e551f;
+  }
+  .interior .superior__campana:hover,
+  .interior .superior__campana:focus-visible {
+    background: #eaf3fc;
+    border-color: #7da6cf;
+    color: #092e55;
+  }
   .interior .contenido :is(.hero-inicio,.gestion-hero) {
     border-radius: 1rem; background: linear-gradient(110deg,#092c50,#133f6c);
     box-shadow: 0 3px 10px #0e31541a; color: white;

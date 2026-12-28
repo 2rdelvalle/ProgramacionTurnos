@@ -535,18 +535,17 @@
 			</div>
 		</form>
 
-		<div class="tabla-envoltura">
+<div class="tabla-envoltura">
 			<table class="tabla">
 				<thead>
 				<tr>
-					<th>Colaborador</th>
+<th>Colaborador</th>
 					<th>Tipo</th>
 					<th class="tabla__num">Inicio</th>
 					<th class="tabla__num">Fin</th>
 					<th class="tabla__num">Horas</th>
 					<th>Estado</th>
 					<th>Área</th>
-					<th>Acción</th>
 				</tr>
 				</thead>
 				<tbody>
@@ -605,11 +604,10 @@
 						<span th:text="${p.areaNombre}">Área</span>
 						<span class="codigo-area" th:text="${p.areaCodigo}">OPE</span>
 					</td>
-					<td data-label="Acción"><div th:replace="~{fragments/acciones-programacion :: acciones(${p.id},${p.estado})}"></div></td>
 				</tr>
 
 				<tr th:if="${#lists.isEmpty(programaciones)}" class="tabla--vacia">
-					<td colspan="8" data-label="Aviso">
+					<td colspan="7" data-label="Aviso">
 						<i class="fas fa-calendar-xmark vacio-icono" aria-hidden="true"></i>
 						<strong>No hay programaciones</strong><br>
 						<span th:if="${estadoSeleccionado != null}">Ninguna en estado</span>

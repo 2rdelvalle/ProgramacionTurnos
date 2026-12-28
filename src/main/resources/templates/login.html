@@ -249,6 +249,26 @@
 			padding: .8125rem 1.25rem;
 			margin-top: .25rem;
 		}
+		.acceso__ayuda {
+			display: flex;
+			align-items: center;
+			gap: .6rem;
+			margin-top: 1.25rem;
+			color: #06477f;
+		}
+		.acceso__ayuda span {
+			height: 1px;
+			flex: 1;
+			background: #d5dce4;
+		}
+		.acceso__ayuda-texto {
+			margin: .5rem 0 0;
+			text-align: center;
+			font-size: .85rem;
+			color: #374151;
+		}
+		.acceso__ayuda-texto a { color: #06477f; text-decoration: none; }
+		.acceso__ayuda-texto a:hover { text-decoration: underline; }
 
 		/* -----------------------------------------------------------------
 		   Escritorio: dos columnas lado a lado
@@ -372,8 +392,19 @@
 				display: none;
 			}
 		}
+
+		.alerta--sesion-expirada {
+			background: #fff3ce;
+			border-color: #e6cd91;
+			border-left-color: #ad7516;
+			color: #573e1b;
+			box-shadow: none;
+		}
+		.alerta--sesion-expirada .alerta__icono {
+			color: #855b16;
+		}
 	</style>
-	<link rel="stylesheet" th:href="@{/css/redisenio.css(v=20261215p)}">
+	<link rel="stylesheet" th:href="@{/css/redisenio.css(v=20261217f)}">
 	<link rel="icon" type="image/png" th:href="@{/images/Icon180.png(v=20261123d)}">
 	<th:block th:replace="~{fragments/navegacion :: cabecera}"></th:block>
 </head>
@@ -446,7 +477,6 @@
 		<div class="acceso__cabecera">
 			<span class="acceso__icono" aria-hidden="true">
 				<i class="fas fa-calendar-days"></i>
-				<i class="fas fa-clock acceso__icono-reloj"></i>
 			</span>
 			<h1>Programación de turnos</h1>
 			<p>Sociedad Portuaria Mardique S.A.</p>
@@ -470,7 +500,7 @@
 				</div>
 			</div>
 
-			<div class="alerta alerta--aviso" th:if="${param.expirado}">
+			<div class="alerta alerta--aviso alerta--sesion-expirada" th:if="${param.expirado}">
 				<span class="alerta__icono"><i class="fas fa-triangle-exclamation"></i></span>
 				<div>
 					<strong>Sesión expirada</strong>
@@ -483,14 +513,18 @@
 				<input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
 
 				<label class="campo">
-					<span class="campo__etiqueta"><i class="fas fa-user" aria-hidden="true"></i> Usuario</span>
-					<input maxlength="60" type="text" name="username" autocomplete="username" required autofocus
-						   spellcheck="false" placeholder="Usuario">
+					<span class="campo__etiqueta">Usuario</span>
+					<span class="campo__entrada">
+						<i class="fas fa-user campo__icono" aria-hidden="true"></i>
+						<input maxlength="60" type="text" name="username" autocomplete="username" required autofocus
+							   spellcheck="false" placeholder="Usuario">
+					</span>
 				</label>
 
 				<label class="campo">
-					<span class="campo__etiqueta"><i class="fas fa-lock" aria-hidden="true"></i> Contraseña</span>
+					<span class="campo__etiqueta">Contraseña</span>
 					<span class="campo__entrada">
+						<i class="fas fa-lock campo__icono" aria-hidden="true"></i>
 						<input maxlength="128" type="password" name="password" autocomplete="current-password" aria-describedby="aviso-mayus" required
 							   placeholder="••••••••">
 						<button type="button" class="campo__ojo" aria-label="Mostrar contraseña" aria-pressed="false">
@@ -506,7 +540,8 @@
 					<i class="fas fa-right-to-bracket" aria-hidden="true"></i> <span>Ingresar</span>
 				</button>
 			</form>
-			<p class="acceso__ayuda">¿Problemas para ingresar? Comunícate con TI.</p>
+			<div class="acceso__ayuda" role="presentation"><span aria-hidden="true"></span><i class="fas fa-life-ring" aria-hidden="true"></i><span aria-hidden="true"></span></div>
+			<p class="acceso__ayuda-texto">¿Problemas para ingresar? <a href="mailto:soporte@mardique.com">Comunícate con TI.</a></p>
 
 		</div>
 	</div>
@@ -556,10 +591,10 @@
 			});
 			// Si el usuario vuelve con "atrás", el botón debe quedar usable
 			window.addEventListener('pageshow', () => {
-					ingresar.disabled = false;
-					ingresar.removeAttribute('aria-busy');
-					icono.className = iconoOriginal;
-					texto.textContent = 'Ingresar';
+				ingresar.disabled = false;
+				ingresar.removeAttribute('aria-busy');
+				icono.className = iconoOriginal;
+				texto.textContent = 'Ingresar';
 			});
 		}
 	})();

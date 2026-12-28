@@ -14,6 +14,125 @@ body .reporte td { border: 0; border-bottom: 1px solid #d5e0e9; padding: .55rem 
 body .reporte tbody tr:nth-child(even) { background: #f5f8fa; }
 body .reporte .pie { border: 0; border-top: 2px solid #a5baca; background: #eef4f8; color: #103956; padding: .65rem; }
 @page { margin: 0; }
+@media screen and (max-width: 640px) {
+  body .toolbar {
+    gap: .75rem;
+    padding: .875rem 1rem;
+  }
+  body .toolbar strong {
+    min-width: 0;
+    font-size: .9rem;
+    overflow-wrap: anywhere;
+  }
+  body .toolbar .acciones {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .5rem;
+    width: 100%;
+  }
+  body .toolbar .acciones .btn-corp {
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 2.75rem;
+    padding: .55rem .4rem;
+    font-size: .75rem;
+    line-height: 1.25;
+    text-align: center;
+    white-space: normal;
+  }
+  body .reporte,
+  body.alirep .reporte {
+    box-sizing: border-box;
+    width: calc(100% - 1rem);
+    max-width: none;
+    margin: .5rem auto 1rem;
+    overflow: hidden;
+    border-radius: 12px;
+  }
+  body .reporte .marca-reporte,
+  body.alirep .reporte .marca-reporte {
+    gap: .65rem;
+    padding: .8rem;
+    border-bottom-width: 2px;
+  }
+  body .reporte .marca-reporte img,
+  body.alirep .reporte .marca-reporte img { width: min(32%, 7rem); }
+  body .reporte .marca-reporte h1,
+  body.alirep .reporte .marca-reporte h1 {
+    min-width: 0;
+    font-size: .95rem;
+    overflow-wrap: anywhere;
+  }
+  body .reporte .encabezado,
+  body.alirep .reporte .encabezado {
+    padding: .7rem .8rem;
+    font-size: .8rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  body .reporte table,
+  body.alirep .reporte table {
+    display: block;
+    width: 100%;
+    min-width: 0 !important;
+  }
+  body .reporte thead,
+  body.alirep .reporte thead { display: none; }
+  body .reporte tbody,
+  body.alirep .reporte tbody { display: block; width: 100%; }
+  body .reporte tbody tr:not(.fila-vacia),
+  body.alirep .reporte tbody tr:not(.fila-vacia) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    margin: .55rem;
+    overflow: hidden;
+    border: 1px solid #dce5ed;
+    border-radius: 10px;
+    background: #fff;
+  }
+  body .reporte tbody tr:not(.fila-vacia) td[data-label],
+  body.alirep .reporte tbody tr:not(.fila-vacia) td[data-label] {
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: minmax(5.5rem, .72fr) minmax(0, 1.5fr);
+    align-items: start;
+    gap: .5rem;
+    min-width: 0;
+    padding: .6rem .7rem;
+    border: 0;
+    border-bottom: 1px solid #e8edf2;
+    font-size: .8rem;
+    overflow-wrap: anywhere;
+  }
+  body .reporte tbody tr:not(.fila-vacia) td[data-label]::before,
+  body.alirep .reporte tbody tr:not(.fila-vacia) td[data-label]::before {
+    content: attr(data-label);
+    color: #5d7080;
+    font-size: .65rem;
+    font-weight: 700;
+    letter-spacing: .035em;
+    text-transform: uppercase;
+  }
+  body .reporte tbody tr:not(.fila-vacia) td:last-child,
+  body.alirep .reporte tbody tr:not(.fila-vacia) td:last-child { border-bottom: 0; }
+  body .reporte tbody tr.fila-vacia td,
+  body.alirep .reporte tbody tr.fila-vacia td {
+    display: block;
+    padding: 1rem .75rem;
+    text-align: center;
+  }
+  body .reporte tbody tr.fila-vacia,
+  body.alirep .reporte tbody tr.fila-vacia {
+    display: block;
+    margin: .55rem;
+  }
+  body .reporte .pie,
+  body.alirep .reporte .pie {
+    padding: .75rem;
+    font-size: .8rem;
+    overflow-wrap: anywhere;
+  }
+}
 @media print {
   body, body.alirep { margin: 0; padding: 10mm; background: white; }
   body .reporte { max-width: none; width: 100%; margin: 0 0 8mm; overflow: visible; border: 0; box-shadow: none; }

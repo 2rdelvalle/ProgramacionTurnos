@@ -37,10 +37,10 @@ public interface NotificacionSmsRepository extends JpaRepository<NotificacionSms
 	 * {@code open-in-view=false}).
 	 */
 	@EntityGraph(attributePaths = { "colaborador", "programacion" })
-	Page<NotificacionSms> findByEstadoOrderByCreatedAtDesc(EstadoSms estado, Pageable pageable);
+	Page<NotificacionSms> findByEnvioWhatsappTrueAndEstadoOrderByCreatedAtDesc(EstadoSms estado, Pageable pageable);
 
 	@EntityGraph(attributePaths = { "colaborador", "programacion" })
-	Page<NotificacionSms> findAllByOrderByCreatedAtDesc(Pageable pageable);
+	Page<NotificacionSms> findByEnvioWhatsappTrueOrderByCreatedAtDesc(Pageable pageable);
 
 	List<NotificacionSms> findTop1ByCelularDestinoAndIdGreaterThanEqualAndEstadoInAndIntentosLessThanOrderByCreatedAtAsc(
             String celular, long desde, Collection<EstadoSms> estados, int intentos);

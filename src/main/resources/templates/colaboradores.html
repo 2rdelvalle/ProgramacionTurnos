@@ -215,6 +215,8 @@
 		}
 		.colab .filtros .campo { flex: 1 1 11rem; }
 		.colab .filtros .campo--buscar { flex: 2 1 15rem; }
+		.colab-areas-fijas { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; min-height: 2.75rem; }
+		.colab-areas-fijas .etiqueta { white-space: normal; line-height: 1.3; }
 		.colab .campo__etiqueta {
 			margin-bottom: .375rem;
 			color: var(--a-navy);
@@ -400,8 +402,52 @@
 				background: var(--a-suave);
 			}
 			.colab .tabla tbody td.celda-gestion::before { display: block; margin-bottom: .625rem; }
-			.colab .gestion { flex-direction: column; }
-			.colab .gestion > .boton { width: 100%; }
+			.colab .gestion {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+				gap: .5rem;
+			}
+			.colab .gestion > .boton {
+				width: 100%;
+				min-height: 2.75rem;
+				max-height: 3.25rem;
+				padding: .5rem .625rem;
+				font-size: .75rem;
+				line-height: 1.25;
+				white-space: normal;
+			}
+
+			/* Cada colaborador se presenta como una ficha compacta y ordenada. */
+			.colab .tabla tbody tr:not(.tabla--vacia) {
+				display: flex;
+				flex-direction: column;
+				width: calc(100% - 1rem);
+				margin: .5rem;
+				border: 1px solid var(--a-borde);
+				border-radius: 12px;
+				background: #fff;
+				box-shadow: 0 2px 8px rgba(18, 48, 79, .06);
+				overflow: hidden;
+			}
+			.colab .tabla tbody tr:not(.tabla--vacia) > td:not(.celda-nombre):not(.celda-gestion) {
+				display: grid;
+				grid-template-columns: minmax(6.75rem, .8fr) minmax(0, 1.5fr);
+				align-items: center;
+				gap: .5rem;
+				padding: .625rem .8rem;
+				border-bottom: 1px solid #edf2f8;
+				text-align: left;
+			}
+			.colab .tabla tbody tr:not(.tabla--vacia) > td:not(.celda-nombre):not(.celda-gestion)::before {
+				margin: 0;
+			}
+			.colab .tabla tbody td.celda-nombre {
+				border-bottom: 1px solid var(--a-borde);
+			}
+			.colab .tabla tbody td.celda-gestion {
+				padding: .75rem;
+				background: #f7f9fc;
+			}
 
 			/* El aviso de lista vacía se centra en vez de repartirse en columnas */
 			.colab .tabla tbody tr.tabla--vacia td { display: block; text-align: center; }
@@ -422,7 +468,7 @@
 		<div class="hero-inicio__contenido">
 			<span class="hero-inicio__etiqueta">GESTIÓN DE PERSONAL</span>
 			<h1>Colaboradores</h1>
-			<p th:text="'Personal de las ' + ${#lists.size(areas)} + ' área(s) que tiene en alcance.'">
+			<p th:text="${areaBloqueada ? 'Personal visible según las áreas asignadas a su perfil.' : 'Personal de las ' + #lists.size(areas) + ' área(s) que tiene en alcance.'}">
 				Personal de su alcance.
 			</p>
 		</div>
@@ -438,14 +484,21 @@
 		<div class="tarjeta__cabecera">
 			<span class="sec-icono sec-icono--azul" aria-hidden="true"><i class="fas fa-users"></i></span>
 			<div class="tarjeta__titulo-grupo">
-				<h2>Personal en su alcance</h2>
-				<p>Filtre por área o busque por nombre o documento.</p>
+				<h2 th:text="${areaBloqueada ? (#lists.size(areas) == 1 ? 'Personal de su área' : 'Personal de sus áreas asignadas') : 'Personal en su alcance'}">Personal en su alcance</h2>
+				<p th:text="${areaBloqueada ? 'El área se fija según su perfil. Busque por nombre o documento.' : 'Filtre por área o busque por nombre o documento.'}">Filtre por área o busque por nombre o documento.</p>
 			</div>
 		</div>
 
 		
 <form class="filtros" th:action="@{/colaboradores}" method="get">
-			<div class="campo">
+			<div class="campo colab-area-fija" th:if="${areaBloqueada}">
+				<span class="campo__etiqueta">Área de su perfil</span>
+				<div class="colab-areas-fijas">
+					<span class="etiqueta" th:each="areaPerfil : ${areas}" th:text="${areaPerfil.nombre}">Operaciones</span>
+					<span class="tenue" th:if="${#lists.isEmpty(areas)}">Sin área asignada</span>
+				</div>
+			</div>
+			<div class="campo" th:unless="${areaBloqueada}">
 				<label class="campo__etiqueta" for="filtro-area">Área</label>
 				<select id="filtro-area" name="area">
 					<option value="">Todas las de su alcance</option>

@@ -160,17 +160,22 @@ public class PerfilColaboradorService {
 		long diasConHoras = enRango.stream().map(HoraExtraEjecutada::getFecha).distinct().count();
 
 		Map<TipoHoraExtra, BigDecimal> porTipo = new EnumMap<>(TipoHoraExtra.class);
+		Map<TipoHoraExtra, BigDecimal> valorables = new EnumMap<>(TipoHoraExtra.class);
+		BigDecimal descanso = BigDecimal.ZERO;
 		Map<LocalDate, BigDecimal> porDia = new LinkedHashMap<>();
 		Map<YearMonth, BigDecimal> porMes = new LinkedHashMap<>();
 		for (HoraExtraEjecutada hora : enRango) {
 			porTipo.merge(hora.getTipoHora(), hora.getHoras(), BigDecimal::add);
+			var descuento = ValorHorasService.descanso(hora);
+			descanso = descanso.add(descuento);
+			valorables.merge(hora.getTipoHora(), hora.getHoras().subtract(descuento), BigDecimal::add);
 			porDia.merge(hora.getFecha(), hora.getHoras(), BigDecimal::add);
 			porMes.merge(YearMonth.from(hora.getFecha()), hora.getHoras(), BigDecimal::add);
 		}
 
 		BigDecimal salario = salarios.vigente(colaboradorId, referencia).map(ColaboradorSalarioDto::salarioBase)
 				.orElse(null);
-		BigDecimal valor = salario == null ? null : valores.valorDe(porTipo, salario, referencia).orElse(null);
+		BigDecimal valor = salario == null ? null : valores.valorDe(valorables, salario, referencia).orElse(null);
 		BigDecimal supuesto = salario == null || valor == null ? null : salario.add(valor);
 
 		List<PerfilColaboradorDto.DirectaDto> directas = enRango.stream()
@@ -186,7 +191,7 @@ public class PerfilColaboradorService {
 				persona.getArea().getNombre(), persona.getCargo() == null ? null : persona.getCargo().getNombre(),
 				persona.getTurno() == null ? null : persona.getTurno().getNombre(), persona.getCelular(),
 				persona.getFechaIngreso(), salario, totalHoras, (int) diasConHoras, filas.size(), valor, supuesto,
-				serieDias(porDia), serieMeses(porMes), serieTipos(porTipo), filas, directas);
+				serieDias(porDia), serieMeses(porMes), serieTipos(porTipo), filas, directas, descanso);
 	}
 
 	/**

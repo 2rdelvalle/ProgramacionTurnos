@@ -47,14 +47,20 @@ public class SeguimientoOperativoService {
               (SELECT string_agg(vh.placa || ' · ' || v.estado_ruta, ', ')
                FROM viaje_pasajero vp JOIN viaje_transporte v ON v.id=vp.viaje_id
                JOIN vehiculo vh ON vh.id=v.vehiculo_id WHERE vp.programacion_id=p.id AND v.estado <> 'CANCELADO') AS transporte,
-              (SELECT string_agg(CASE WHEN l.tipo='MERIENDA' THEN 'Merienda' ELSE 'Cena' END || ' · ' || CASE l.estado_entrega WHEN 'RECIBIDA' THEN 'Recibido completo' WHEN 'CON_NOVEDAD' THEN 'Recibido con novedad' ELSE 'Pendiente de recepción' END, ', ')
+              (SELECT string_agg(CASE WHEN l.tipo='MERIENDA' THEN 'Merienda' ELSE 'Cena' END || ' · ' || CASE l.estado_entrega WHEN 'RECIBIDA' THEN 'Recibida' WHEN 'CON_NOVEDAD' THEN 'Con novedad' ELSE 'Sin novedad' END, ', ')
                FROM lista_alimentacion_persona lp JOIN lista_alimentacion l ON l.id=lp.lista_id
                WHERE lp.programacion_id=p.id) AS alimentacion,
-              (SELECT s.estado FROM notificacion_sms s WHERE s.envio_whatsapp AND s.programacion_id=p.id ORDER BY s.id DESC LIMIT 1) AS notificacion
+              (SELECT s.estado FROM notificacion_sms s WHERE s.envio_whatsapp AND s.programacion_id=p.id
+                AND s.estado <> 'CANCELADO'
+                AND NOT (s.estado='FALLIDO' AND s.tipo IN ('ACTUALIZACION','CANCELACION')
+                  AND NOT EXISTS (SELECT 1 FROM notificacion_sms previa WHERE previa.programacion_id=p.id
+                    AND previa.envio_whatsapp AND previa.estado='ENVIADO'
+                    AND previa.tipo IN ('CONFIRMACION','ASIGNACION','ACTUALIZACION')))
+                ORDER BY s.id DESC LIMIT 1) AS notificacion
             FROM programacion_extendido p JOIN colaborador c ON c.id=p.colaborador_id JOIN area a ON a.id=p.area_id
             WHERE (coalesce(p.inicio_ajustado,p.inicio_programado) AT TIME ZONE 'UTC' AT TIME ZONE 'America/Bogota') < :hasta
               AND (coalesce(p.fin_ajustado,p.fin_programado) AT TIME ZONE 'UTC' AT TIME ZONE 'America/Bogota') > :dia
-              AND p.estado NOT IN ('CANCELADA','RECHAZADA','BORRADOR')
+              AND p.estado NOT IN ('RECHAZADA','BORRADOR')
               AND (:universal OR p.area_id IN (:areas))
             ORDER BY entrada,c.apellidos,c.nombres
             """, filtro(dia));
@@ -70,7 +76,7 @@ public class SeguimientoOperativoService {
             FROM notificacion_sms s JOIN colaborador c ON c.id=s.colaborador_id
             LEFT JOIN programacion_extendido p ON p.id=s.programacion_id
             JOIN area a ON a.id=coalesce(p.area_id,c.area_id)
-            WHERE s.created_at >= :dia AND s.created_at < :hasta
+            WHERE s.envio_whatsapp AND s.created_at >= :dia AND s.created_at < :hasta
               AND (:universal OR a.id IN (:areas)) ORDER BY s.id DESC LIMIT 500
             """, filtro(dia));
     }

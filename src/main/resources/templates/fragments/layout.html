@@ -63,7 +63,7 @@
 	-->
 	<link rel="stylesheet" th:href="@{/vendor/fontawesome/css/all.min.css}">
 	<link rel="stylesheet" th:href="@{/css/app.css}">
-<link rel="stylesheet" th:href="@{/css/entrega.css(v=20261214p)}">
+<link rel="stylesheet" th:href="@{/css/entrega.css(v=20261217e)}">
 
 	<!--
 		Aspecto del layout según el boceto. Va después de app.css para
@@ -588,7 +588,7 @@
 					"notificacionesPendientes" con un valor mayor que cero; si no existe,
 					no se pinta.
 				-->
-				<div class="campana-menu" data-menu-campana th:attr="data-usuario=${principalActual.usuarioId()}"><aside class="campana-avance" data-campana-avance hidden role="status" aria-live="polite"></aside><button type="button" class="superior__campana" title="Actualizaciones" aria-label="Actualizaciones" aria-expanded="false" aria-controls="campanaPanel" data-campana th:attr="data-notificaciones-url=@{/notificaciones/area},data-resumen-url=@{/notificaciones/resumen},data-revision-url=@{/programaciones/revision},data-dia-url=@{/programaciones/dia}"><i class="far fa-bell" aria-hidden="true"></i><span class="campana-contador" data-contador-campana hidden></span></button><section id="campanaPanel" class="campana-panel" hidden aria-label="Actualizaciones recientes"><div class="campana-cabecera"><h2>Actualizaciones recientes</h2><form th:action="@{/notificaciones/leidas}" method="post" data-leer-avisos><button type="submit" title="Marcar todas como leídas" aria-label="Marcar todas como leídas"><i class="fas fa-check-double" aria-hidden="true"></i></button></form></div><p class="tenue" data-estado-campana>Cargando…</p><div data-recientes-campana></div><a class="campana-ver-todas" th:href="@{/notificaciones/area}">Ver todas las actualizaciones</a></section></div>
+				<div class="campana-menu" data-menu-campana th:attr="data-usuario=${principalActual.usuarioId()}"><aside class="campana-avance" data-campana-avance hidden><button type="button" class="campana-cerrar" data-cerrar-avance aria-label="Cerrar aviso">×</button><div data-contenido-avance role="status" aria-live="polite"></div></aside><button type="button" class="superior__campana" title="Actualizaciones" aria-label="Actualizaciones" aria-expanded="false" aria-controls="campanaPanel" data-campana th:attr="data-notificaciones-url=@{/notificaciones/area},data-resumen-url=@{/notificaciones/resumen},data-revision-url=@{/programaciones/revision},data-dia-url=@{/programaciones/dia}"><i class="far fa-bell" aria-hidden="true"></i><span class="campana-contador" data-contador-campana hidden></span></button><section id="campanaPanel" class="campana-panel" hidden aria-label="Actualizaciones recientes"><div class="campana-cabecera"><h2>Actualizaciones recientes</h2><form th:action="@{/notificaciones/leidas}" method="post" data-leer-avisos><button type="submit" title="Marcar todas como leídas" aria-label="Marcar todas como leídas"><i class="fas fa-check-double" aria-hidden="true"></i></button></form><button type="button" class="campana-cerrar" data-cerrar-panel aria-label="Cerrar notificaciones">×</button></div><p class="tenue" data-estado-campana>Cargando…</p><div data-recientes-campana></div><a class="campana-ver-todas" th:href="@{/notificaciones/area}">Ver todas las actualizaciones</a></section></div>
 
 				<div class="superior__fecha">
 					<i class="far fa-calendar"></i>
@@ -652,10 +652,10 @@
 
 <th:block th:replace="~{fragments/inactividad :: aviso}"></th:block>
 <script th:src="@{/js/estados-programacion.js}" th:attr="data-url=@{/programaciones/estado-avisos}" defer></script>
-<script th:src="@{/js/cambios-formulario.js(v=20261202r)}" defer></script>
+<script th:src="@{/js/cambios-formulario.js(v=20261216a)}" defer></script>
 <script th:src="@{/js/app.js(v=20261215s)}"></script>
 <script th:src="@{/js/limites-texto.js(v=20261125c)}" defer></script>
-<script th:src="@{/js/seguimiento.js(v=20261215h)}" defer></script>
+<script th:src="@{/js/seguimiento.js(v=20261216c)}" defer></script>
 <script th:src="@{/js/avisos-procesos.js(v=20261123e)}" defer></script>
 
 <script>

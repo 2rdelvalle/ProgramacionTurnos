@@ -529,14 +529,19 @@
 			margin: 0;
 			padding: .4375rem .875rem;
 			border-radius: 999px;
-			background: var(--ok-100);
-			border: 1px solid var(--ok-borde);
-			color: var(--ok-700);
+			background: #eef4fb;
+			border: 1px solid #d5e2ef;
+			color: #355573;
 			font-size: .75rem;
 			font-weight: 700;
 			line-height: 1.4;
 		}
-		.transp .asignado i { flex: none; }
+		.transp .accion-viaje { text-align: left; }
+		.transp .accion-viaje summary { cursor: pointer; color: #923038; font-weight: 600; padding: .4rem 0; }
+		.transp .accion-viaje .campo { margin: 0; min-width: 0; }
+		.transp .baja-viaje { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; text-align: left; }
+        .transp .baja-viaje .boton { flex: none; white-space: nowrap; }
+        .transp .asignado i { flex: none; }
 
 		@media (max-width: 768px) {
 			.transp .campo input,
@@ -697,14 +702,14 @@
 							quedaba en la lista. Ahora se elimina, con su confirmación,
 							y solo si el coordinador lo pide de verdad.
 						-->
-						<form th:action="@{/transporte/viajes/{id}/eliminar(id=${viaje.id})}"
-							  method="post" class="form-linea"
+						<details class="accion-viaje"><summary>Eliminar viaje</summary><form th:action="@{/transporte/viajes/{id}/eliminar(id=${viaje.id})}"
+							  method="post" class="form-linea baja-viaje"
 							  th:attr="data-confirm=|¿Eliminar la salida de las ${#temporals.format(viaje.salida, 'hh:mm a')}? Se quitan también sus pasajeros.|,data-confirm-peligro='true'"><label class="campo motivo-baja">Motivo de eliminación <input type="text" name="motivo" minlength="5" maxlength="500" required placeholder="Explique por qué se elimina"></label>
 							<input type="hidden" name="dia" th:value="${dia}">
 							<button type="submit" class="boton boton--peligro boton--chico">
 								<i class="fas fa-trash-can"></i> Eliminar
 							</button>
-						</form>
+						</form></details>
 					</td>
 				</tr>
 				<tr th:if="${#lists.isEmpty(salidas)}" class="tabla--vacia">
@@ -770,14 +775,14 @@
 							  th:text="${conteos[viaje.id]} + ' / ' + ${viaje.vehiculo.capacidad}">0 / 4</span>
 					</td>
 					<td class="tabla__acciones" data-label="Acción">
-						<form th:action="@{/transporte/viajes/{id}/eliminar(id=${viaje.id})}"
-							  method="post" class="form-linea"
+						<details class="accion-viaje"><summary>Eliminar viaje</summary><form th:action="@{/transporte/viajes/{id}/eliminar(id=${viaje.id})}"
+							  method="post" class="form-linea baja-viaje"
 							  th:attr="data-confirm=|¿Eliminar el ingreso de las ${#temporals.format(viaje.salida, 'hh:mm a')}? Se quitan también sus pasajeros.|,data-confirm-peligro='true'"><label class="campo motivo-baja">Motivo de eliminación <input type="text" name="motivo" minlength="5" maxlength="500" required placeholder="Explique por qué se elimina"></label>
 							<input type="hidden" name="dia" th:value="${dia}">
 							<button type="submit" class="boton boton--peligro boton--chico">
 								<i class="fas fa-trash-can"></i> Eliminar
 							</button>
-						</form>
+						</form></details>
 					</td>
 				</tr>
 				<tr th:if="${#lists.isEmpty(ingresos)}" class="tabla--vacia">
@@ -900,7 +905,7 @@
 						<div class="asignar-wrap" th:if="${viajeDeProgramacion.containsKey(programacion.id)}">
 							<p class="asignado">
 								<i class="fas fa-circle-check" aria-hidden="true"></i>
-								<span th:text="'Ya se le asignó el vehículo ' + ${viajeDeProgramacion[programacion.id].vehiculo.placa} + ', que sale a las ' + ${#temporals.format(viajeDeProgramacion[programacion.id].salida, 'hh:mm a')}">Ya se le asignó el vehículo ABC123, que sale a las 22:00</span>
+								<span th:text="'Vehículo ' + ${viajeDeProgramacion[programacion.id].vehiculo.placa} + ' · ' + ${#temporals.format(viajeDeProgramacion[programacion.id].salida, 'hh:mm a')}">Vehículo ABC123 · 10:00 p. m.</span>
 							</p>
 							<!--
 								Se desvincula y no se borra: si la persona subió al vehículo
@@ -942,6 +947,7 @@
 												th:text="${viaje.vehiculo.placa + ' · ' + 'Residencia · ' + #temporals.format(viaje.salida, 'hh:mm a')}">Salida</option>
 									</select>
 									<button type="submit" class="boton boton--primario boton--chico"
+											th:attr="data-envio-id=|fila-${programacion.id}|"
 											th:disabled="${#lists.isEmpty(salidasCompatibles[programacion.id])}">
 										<i class="fas fa-paper-plane"></i> Enviar
 									</button>

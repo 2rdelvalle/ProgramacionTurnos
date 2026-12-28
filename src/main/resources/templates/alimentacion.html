@@ -361,7 +361,7 @@
 		.ali .tabla__secundario { margin-top: .125rem; color: var(--a-tenue); }
 
 		/* ---- Persona con avatar ---- */
-		.ali .persona { display: flex; align-items: center; gap: .875rem; min-width: 0; flex-wrap: wrap; }
+		.ali .persona { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: .25rem .75rem; min-width: 0; }
 		.ali .inicial {
 			flex: none;
 			display: grid;
@@ -388,16 +388,20 @@
 		.ali .asignado {
 			display: inline-flex;
 			align-items: center;
-			gap: .4375rem;
-			padding: .375rem .875rem;
-			border-radius: 999px;
-			background: var(--ok-100);
-			border: 1px solid var(--ok-borde);
-			color: var(--ok-700);
-			font-size: .75rem;
+			gap: .4rem;
+			padding: .3rem .65rem;
+			border-radius: .65rem;
+			background: #eef4fb;
+			border: 1px solid #d5e2ef;
+			color: #355573;
+			font-size: .72rem;
 			font-weight: 600;
-			line-height: 1.4;
+			line-height: 1.3;
+			max-width: 100%;
 		}
+		.ali .persona .inicial { grid-row: 1 / span 2; }
+        .ali .persona .asignado { grid-column: 2; justify-self: start; }
+        .ali .asignado i { color: #456b8a; flex: none; }
 
 		/* ---- Acciones de la tabla de listas ---- */
 		.ali .asignar-wrap { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .5rem; }
@@ -585,12 +589,12 @@
 								<span class="tabla__principal" th:text="${programacion.colaborador.nombreCompleto}">Persona</span>
 								<span class="asignado" th:if="${enListaMerienda.contains(programacion.colaborador.id)}">
 									<i class="fas fa-circle-check" aria-hidden="true"></i>
-									Ya está en la lista de meriendas de hoy
+									Merienda asignada
 								</span>
 							</div>
 						</td>
 						<td data-label="Horario">
-							<span class="hora" th:text="${#temporals.format(programacion.inicioEfectivo, 'hh:mm a')}">16:00</span>
+							<span class="hora" th:text="'Entra ' + ${#temporals.format(programacion.inicioEfectivo, 'hh:mm a')}">16:00</span>
 							<span class="tabla__secundario" th:text="'Sale ' + ${#temporals.format(programacion.finEfectivo, 'hh:mm a')}">Sale 19:00</span>
 						</td>
 						<td data-label="Área" th:text="${programacion.area.nombre}">Área</td>
@@ -666,12 +670,12 @@
 								<span class="tabla__principal" th:text="${programacion.colaborador.nombreCompleto}">Persona</span>
 								<span class="asignado" th:if="${enListaCena.contains(programacion.colaborador.id)}">
 									<i class="fas fa-circle-check" aria-hidden="true"></i>
-									Ya está en la lista de cenas de hoy
+									Cena asignada
 								</span>
 							</div>
 						</td>
 						<td data-label="Horario">
-							<span class="hora" th:text="${#temporals.format(programacion.inicioEfectivo, 'hh:mm a')}">19:00</span>
+							<span class="hora" th:text="'Entra ' + ${#temporals.format(programacion.inicioEfectivo, 'hh:mm a')}">19:00</span>
 							<span class="tabla__secundario" th:text="'Sale ' + ${#temporals.format(programacion.finEfectivo, 'hh:mm a')}">Sale 23:00</span>
 						</td>
 						<td data-label="Área" th:text="${programacion.area.nombre}">Área</td>

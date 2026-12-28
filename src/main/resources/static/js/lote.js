@@ -453,6 +453,11 @@
 		var anterior = lista[lista.length - 1];
 		var copia = anterior.cloneNode(true);
 		limpiar(copia);
+		var duracion = copia.querySelector('[data-parte="duracion-extendido"]');
+		if (duracion) {
+			duracion.hidden = true;
+			duracion.textContent = '';
+		}
 		contenedor.appendChild(copia);
 		renumerar();
 		sincronizar();

@@ -1,0 +1,40 @@
+<div xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+     th:fragment="configuracion(origen)" sec:authorize="hasAnyRole('COORD_AREA','COORD_OPERACIONES','ADMIN','TALENTO_HUMANO')" class="acciones-seccion">
+  <button type="button" class="boton boton--contorno" data-configurar-turnos disabled>Configurar bloque</button>
+  <dialog id="dialogoTurnos" aria-labelledby="tituloConfigurarTurnos">
+    <form id="configurarTurnos" class="gestion-form" method="post" th:action="@{/programaciones/configurar-bloque}">
+      <h2 id="tituloConfigurarTurnos" class="gestion-ancho">Configurar bloque</h2>
+      <input type="hidden" name="origen" th:value="${origen}">
+      <input type="hidden" name="dia" th:value="${dia}">
+      <label class="campo">Acción
+        <select name="accion"><option value="atrasar">Atrasar horario</option><option value="adelantar">Adelantar horario</option><option value="retirar">Cancelar los turnos</option></select>
+      </label>
+      <label class="campo" data-campo-ajuste>Modificar
+        <select name="campo"><option value="completo">Entrada y salida</option><option value="entrada">Solo entrada</option><option value="salida">Solo salida</option></select>
+      </label>
+      <div class="campo" data-duracion role="group" aria-labelledby="tituloDuracion">
+        <span id="tituloDuracion"><i class="far fa-clock" aria-hidden="true"></i> Desplazamiento</span>
+        <div style="display:flex;align-items:flex-end;gap:.5rem">
+          <label class="campo" for="ajusteHoras">Horas
+            <select id="ajusteHoras" aria-label="Horas" data-horas required>
+              <option value="" selected>0</option>
+              <option th:each="h : ${#numbers.sequence(0,24)}" th:value="${h}" th:text="${#numbers.formatInteger(h,2)}"></option>
+            </select>
+          </label>
+          <strong aria-hidden="true" style="padding-bottom:.65rem">:</strong>
+          <label class="campo" for="ajusteMinutos">Minutos
+            <select id="ajusteMinutos" aria-label="Minutos" data-minutos>
+              <option th:each="m : ${#numbers.sequence(0,59)}" th:value="${m}" th:text="${#numbers.formatInteger(m,2)}"></option>
+            </select>
+          </label>
+        </div>
+        <input type="hidden" name="minutos">
+      </div>
+      <label class="campo gestion-ancho">Motivo <textarea name="motivo" required minlength="5" maxlength="500"></textarea></label>
+      <p class="gestion-ancho">Se liberarán las asignaciones de comida y transporte de las personas seleccionadas.</p>
+      <button type="button" class="boton boton--contorno" data-volver-turnos>Volver</button>
+      <button class="boton" type="submit">Aplicar cambios</button>
+    </form>
+  </dialog>
+  <script defer th:src="@{/js/configurar-turnos.js(v=20261217c)}"></script>
+</div>

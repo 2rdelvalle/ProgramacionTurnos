@@ -162,7 +162,7 @@ class AlimentacionPantallaTest {
 			assertThat(reporte).as("la persona va con su nombre y su área")
 					.contains(montaje.merienda().getColaborador().getNombreCompleto())
 					.contains(montaje.merienda().getArea().getNombre());
-			assertThat(reporte).as("el correlativo empieza en 1").contains("<td class=\"numero\">1</td>");
+			assertThat(reporte).as("el correlativo empieza en 1").contains("<td class=\"numero\" data-label=\"N.º\">1</td>");
 			assertThat(reporte).contains("Total: 1 persona");
 			assertThat(reporte).as("el documento no expone quién lo armó ni cuándo")
 					.doesNotContain("Elaborado por").doesNotContain("guardada el");
@@ -233,7 +233,7 @@ class AlimentacionPantallaTest {
 			String plano = html.replaceAll("\\s+", " ");
 
 			assertThat(html).as("debe decir que esa persona ya está en la lista")
-					.contains("Ya está en la lista de cenas de hoy");
+					.contains("Cena asignada");
 			assertThat(plano)
 					.contains("value=\"" + montaje.cena().getId()
 							+ "\" title=\"Marcar para la lista de cenas\" disabled=\"disabled\"");

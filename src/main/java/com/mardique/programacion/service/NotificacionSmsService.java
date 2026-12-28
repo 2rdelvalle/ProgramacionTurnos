@@ -78,7 +78,9 @@ public class NotificacionSmsService {
 
 	@Transactional
 	public NotificacionSms crearActualizacion(ProgramacionExtendido programacion) {
-		return crear(programacion, TipoSms.ACTUALIZACION, comunicado(programacion, "Cambio de horario", programacion.getMotivoAjuste()));
+		boolean pendiente = programacion.getEstado() == EstadoProgramacion.ENVIADA || programacion.getEstado() == EstadoProgramacion.EN_REVISION_TH;
+		return crear(programacion, TipoSms.ACTUALIZACION, comunicado(programacion,
+				pendiente ? "Cambio de horario pendiente de aprobación" : "Cambio de horario", programacion.getMotivoAjuste()));
 	}
 
 	@Transactional
@@ -223,8 +225,8 @@ public class NotificacionSmsService {
 	@Transactional(readOnly = true)
 	public Page<NotificacionSms> bandeja(EstadoSms estado, int pagina) {
 		PageRequest solicitud = PageRequest.of(Math.max(0, pagina), 50);
-		return estado == null ? notificaciones.findAllByOrderByCreatedAtDesc(solicitud)
-				: notificaciones.findByEstadoOrderByCreatedAtDesc(estado, solicitud);
+		return estado == null ? notificaciones.findByEnvioWhatsappTrueOrderByCreatedAtDesc(solicitud)
+				: notificaciones.findByEnvioWhatsappTrueAndEstadoOrderByCreatedAtDesc(estado, solicitud);
 	}
 
 	/** Procesa mensajes pendientes sin revertir la decision de TH. */

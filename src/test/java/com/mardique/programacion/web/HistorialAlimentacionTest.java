@@ -50,9 +50,11 @@ class HistorialAlimentacionTest {
   Long id=db.queryForObject("SELECT id FROM programacion_extendido LIMIT 1",Long.class);
   var p=programas.findById(id).orElseThrow();LocalDate dia=LocalDate.of(2078,4,8);
   p.setInicioProgramado(dia.atTime(15,0));p.setFinProgramado(dia.atTime(19,0));p.setInicioAjustado(null);p.setFinAjustado(null);p.setEstado(com.mardique.programacion.domain.EstadoProgramacion.EJECUTADA);em.flush();
+  db.update("DELETE FROM viaje_pasajero WHERE programacion_id=?",id);
   var base=db.queryForMap("SELECT vehiculo_id,destino_id FROM viaje_transporte LIMIT 1");
   var viaje=transporte.crear(dia.atTime(19,0),((Number)base.get("vehiculo_id")).longValue(),null,com.mardique.programacion.domain.TipoViaje.SALIDA);
   transporte.agregarPasajero(viaje.getId(),id);em.flush();transporte.eliminarViaje(viaje.getId());em.flush();
+  assertThat(db.queryForObject("SELECT count(*) FROM viaje_pasajero WHERE programacion_id=?",Integer.class,id)).isZero();
   assertThat(transporte.programacionesAprobadas(dia.atStartOfDay(),dia.plusDays(1).atStartOfDay())).extracting(com.mardique.programacion.domain.ProgramacionExtendido::getId).contains(id);
   var nuevo=transporte.crear(dia.atTime(19,0),((Number)base.get("vehiculo_id")).longValue(),null,com.mardique.programacion.domain.TipoViaje.SALIDA);
   assertThat(transporte.agregarPasajero(nuevo.getId(),id).getColaborador().getId()).isEqualTo(p.getColaborador().getId());

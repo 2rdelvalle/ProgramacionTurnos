@@ -1,4 +1,4 @@
-name: mardique-whatsapp
+name: mardique-whatsapp-local
 services:
   evolution:
     image: evoapicloud/evolution-api:v2.3.8

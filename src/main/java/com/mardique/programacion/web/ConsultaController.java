@@ -12,6 +12,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,6 +29,8 @@ import java.math.BigDecimal;
 import com.mardique.programacion.domain.Area;
 import com.mardique.programacion.domain.EstadoProgramacion;
 import com.mardique.programacion.domain.TipoNoDisponibilidad;
+import com.mardique.programacion.domain.TipoUsuarioRol;
+import com.mardique.programacion.security.UsuarioPrincipal;
 import com.mardique.programacion.service.AuditoriaConsultaService;
 import com.mardique.programacion.service.AlimentacionService;
 import com.mardique.programacion.service.ColaboradorGestionService;
@@ -52,7 +55,6 @@ import com.mardique.programacion.service.dto.ColaboradorFilaDto;
  */
 @Controller
 public class ConsultaController {
-    @org.springframework.beans.factory.annotation.Autowired private com.mardique.programacion.service.EstadosAvisoService estadosAvisos;
 
 	private final ConsultaService consulta;
 	private final com.mardique.programacion.service.SeguimientoOperativoService seguimiento;
@@ -146,11 +148,22 @@ public class ConsultaController {
 
 	@GetMapping("/colaboradores")
 	public String colaboradores(@RequestParam(required = false) Long area,
-			@RequestParam(required = false) String q, @RequestParam(defaultValue = "false") boolean retirados, Model modelo) {
-        List<ColaboradorFilaDto> filas = consulta.colaboradores(area, q, retirados);
+			@RequestParam(required = false) String q, @RequestParam(defaultValue = "false") boolean retirados,
+			@AuthenticationPrincipal UsuarioPrincipal principal, Model modelo) {
+		List<Area> areasVisibles = consulta.areasVisibles();
+		boolean areaBloqueada = principal != null && !principal.tieneAlcanceUniversal()
+				&& (principal.tieneRol(TipoUsuarioRol.COORD_AREA)
+						|| principal.tieneRol(TipoUsuarioRol.COORD_OPERACIONES));
+		if (areaBloqueada) {
+			// El área del coordinador viene del perfil de sesión. No aceptamos
+			// un filtro enviado por URL/formulario para cambiar su contexto.
+			area = areasVisibles.size() == 1 ? areasVisibles.getFirst().getId() : null;
+		}
+		List<ColaboradorFilaDto> filas = consulta.colaboradores(area, q, retirados);
         modelo.addAttribute("retirados", retirados);
 
-		modelo.addAttribute("areas", consulta.areasVisibles());
+		modelo.addAttribute("areas", areasVisibles);
+		modelo.addAttribute("areaBloqueada", areaBloqueada);
 		modelo.addAttribute("areaSeleccionada", area);
 		modelo.addAttribute("busqueda", q);
 		modelo.addAttribute("colaboradores", filas);
@@ -413,7 +426,6 @@ try {
 		modelo.addAttribute("busqueda", q);
 		modelo.addAttribute("dia", fecha);
 		modelo.addAttribute("programaciones", filas.getContent());
-        modelo.addAttribute("estadosSms", estadosAvisos.consultar(filas.stream().map(f -> f.id()).toList()));
 		modelo.addAttribute("totalElementos", filas.getTotalElements());
         modelo.addAttribute("totalBloques",consulta.totalBloques(estado,q,fecha));
 		modelo.addAttribute("pagina", filas.getNumber());

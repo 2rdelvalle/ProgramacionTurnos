@@ -14,7 +14,7 @@ public class ActualizacionesAreaService {
  private final ActualUsuario actual;
  public boolean coordinador(){var p=actual.principal();return !p.tieneRol(TipoUsuarioRol.TALENTO_HUMANO) && !p.tieneRol(TipoUsuarioRol.ADMIN) && (p.tieneRol(TipoUsuarioRol.COORD_AREA)||p.tieneRol(TipoUsuarioRol.COORD_OPERACIONES));}
  private Map<String,Object> parametros(){var p=actual.principal();return new HashMap<>(Map.of("usuario",p.usuarioId(),"areas",p.areaIds().isEmpty()?List.of(-1L):p.areaIds(),"universal",p.tieneAlcanceUniversal(),"coordinador",coordinador(),"esTh",p.tieneRol(TipoUsuarioRol.TALENTO_HUMANO)));}
- private static final String ALCANCE=" ( :universal OR a.area_id IN (:areas)) AND (a.emisor_id IS NULL OR a.emisor_id<>:usuario) AND (:coordinador OR a.titulo<>'Enviar extendidos') AND (NOT :esTh OR a.titulo='Propuesta enviada') ";
+ private static final String ALCANCE=" ( :universal OR a.area_id IN (:areas)) AND (a.emisor_id IS NULL OR a.emisor_id<>:usuario) AND (:coordinador OR a.titulo<>'Enviar extendidos') AND (a.titulo<>'Turno actualizado por coordinación' OR :esTh) AND (NOT :esTh OR a.titulo IN ('Propuesta enviada','Turno actualizado por coordinación')) ";
  @Transactional(readOnly=true) public long pendientes(){return db.queryForObject("SELECT count(*) FROM actualizacion_area a WHERE "+ALCANCE+" AND NOT EXISTS(SELECT 1 FROM actualizacion_leida l WHERE l.actualizacion_id=a.id AND l.usuario_id=:usuario)",parametros(),Long.class);}
  @Transactional(readOnly=true) public List<Map<String,Object>> listar(LocalDate dia,int limite){
   var p=parametros();p.put("limite",Math.min(500,Math.max(1,limite)));p.put("dia",dia);

@@ -181,7 +181,7 @@
 </style>
 <link rel="icon" type="image/png" th:href="@{/images/Icon180.png(v=20261123d)}">
 	<th:block th:replace="~{fragments/navegacion :: cabecera}"></th:block>
-<link rel="stylesheet" th:href="@{/css/reportes.css(v=2)}">
+<link rel="stylesheet" th:href="@{/css/reportes.css(v=20261217a)}">
 </head>
 <body class="alirep">
 
@@ -219,11 +219,11 @@
 		</thead>
 		<tbody>
 		<tr th:each="persona, indice : ${personas}">
-			<td class="numero" th:text="${indice.count}">1</td>
-			<td th:text="${persona.colaborador.nombreCompleto}">Jorge Barbosa</td>
-			<td class="area" th:text="${persona.area.nombre}">Operaciones</td>
+			<td class="numero" data-label="N.º" th:text="${indice.count}">1</td>
+			<td data-label="Nombre" th:text="${persona.colaborador.nombreCompleto}">Jorge Barbosa</td>
+			<td class="area" data-label="Área" th:text="${persona.area.nombre}">Operaciones</td>
 		</tr>
-		<tr th:if="${#lists.isEmpty(personas)}">
+		<tr class="fila-vacia" th:if="${#lists.isEmpty(personas)}">
 			<td colspan="3" class="vacia">No hay personas en esta lista.</td>
 		</tr>
 		</tbody>

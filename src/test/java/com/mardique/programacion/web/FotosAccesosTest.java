@@ -34,7 +34,7 @@ class FotosAccesosTest {
       """, String.class);
   var pagina = mvc.perform(get("/")).andExpect(status().isOk()).andReturn().getResponse();
   assertThat(pagina.getContentAsString(java.nio.charset.StandardCharsets.UTF_8))
-      .contains("COORD " + area.toUpperCase(java.util.Locale.forLanguageTag("es")));
+      .contains("class=\"lateral__persona\">" + area);
  }
  @Test @WithUserDetails("sistemas") void retiroConservaHistorialYProtegeCuentaPropia() {
   Long id=db.queryForObject("SELECT id FROM usuario WHERE username='basculas'",Long.class);

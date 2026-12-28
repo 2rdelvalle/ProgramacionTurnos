@@ -3,6 +3,8 @@ package com.mardique.programacion.service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.Duration;
+import com.mardique.programacion.domain.HoraExtraEjecutada;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
@@ -33,6 +35,25 @@ public class ValorHorasService {
 
 	public ValorHorasService(ParametroLaboralRepository parametros) {
 		this.parametros = parametros;
+	}
+
+	/** Descanso a excluir únicamente de la valoración monetaria de esta ejecución. */
+	static BigDecimal descanso(HoraExtraEjecutada hora) {
+		var turno = hora.getProgramacion();
+		if (turno == null) return BigDecimal.ZERO;
+		var inicio = turno.getInicioEfectivo();
+		var fin = turno.getFinEfectivo();
+		if (inicio == null || fin == null || !fin.isAfter(inicio)) return BigDecimal.ZERO;
+		long minutos = 0;
+		for (var dia = inicio.toLocalDate(); !dia.isAfter(fin.toLocalDate()) && minutos < 60; dia = dia.plusDays(1)) {
+			var desde = dia.atTime(11, 0);
+			var hasta = dia.atTime(14, 0);
+			if (inicio.isAfter(desde)) desde = inicio;
+			if (fin.isBefore(hasta)) hasta = fin;
+			minutos += Math.max(0, Duration.between(desde, hasta).toMinutes());
+		}
+		return BigDecimal.valueOf(Math.min(60, minutos)).divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP)
+				.min(hora.getHoras());
 	}
 
 	/**

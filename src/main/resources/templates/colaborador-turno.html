@@ -365,11 +365,25 @@
 			.colab-edit .campo select { font-size: 16px; }
 
 			.colab-edit .form-actions-bar {
-				flex-direction: column-reverse;
-				align-items: stretch;
+				display: grid;
+				grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+				align-items: center;
+				gap: .625rem;
 			}
-			.colab-edit .form-actions-bar .boton { width: 100%; justify-content: center; }
-			.colab-edit .form-actions-bar__inicio { margin-right: 0; }
+			.colab-edit .form-actions-bar .boton {
+				box-sizing: border-box;
+				width: 100%;
+				height: auto;
+				min-height: 2.75rem;
+				max-height: 3.25rem;
+				padding: .55rem .5rem;
+				font-size: .75rem;
+				line-height: 1.25;
+				white-space: normal;
+				flex: none;
+				justify-content: center;
+			}
+			.colab-edit .form-actions-bar__inicio { margin-right: 0; min-width: 0; }
 		}
 
 		@media (max-width: 480px) {

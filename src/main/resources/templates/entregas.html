@@ -19,7 +19,7 @@
 <div class="tarjeta__cuerpo">
 <h3 th:text="${l.tipo + ' · Lista ' + l.id}">
 </h3>
-<p>Estado: <strong class="etiqueta" th:text="${l.estado_entrega == 'RECIBIDA' ? 'Recibido completo' : (l.estado_entrega == 'CON_NOVEDAD' ? 'Recibido con novedad' : 'Pendiente de recepción')}">
+<p>Estado: <strong class="etiqueta" th:text="${l.estado_entrega == 'RECIBIDA' ? 'Recibido completo' : (l.estado_entrega == 'CON_NOVEDAD' ? 'Recibido con novedad' : 'Sin novedad registrada')}">
 </strong>
 </p>
 <p>Responsable: <span th:text="${l.responsable ?: 'Por asignar'}">

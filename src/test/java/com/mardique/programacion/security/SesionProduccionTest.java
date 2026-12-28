@@ -127,6 +127,10 @@ class SesionProduccionTest {
         assertThat(sesion.getAttribute("actividadHasta")).isEqualTo(previo);
         mvc.perform(post("/sesion/actividad").session(sesion).with(csrf())).andExpect(status().isOk());
         assertThat((Long)sesion.getAttribute("actividadHasta")).isGreaterThan(previo);
+        mvc.perform(post("/sesion/actividad").session(sesion).with(csrf()).param("editando","true"))
+            .andExpect(status().isOk());
+        long aviso = (Long)sesion.getAttribute("actividadAviso");
+        assertThat((Long)sesion.getAttribute("actividadHasta") - aviso).isEqualTo(360_000L);
         sesion.setAttribute("actividadHasta",System.currentTimeMillis()-1);
         mvc.perform(post("/sesion/actividad").session(sesion).with(csrf())).andExpect(status().isUnauthorized());
         assertThat(sesion.isInvalid()).isTrue();

@@ -11,6 +11,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 final class InactividadFilter extends OncePerRequestFilter {
     private final long limite;
+    private static final long GRACIA_EDICION = Duration.ofMinutes(6).toMillis();
     InactividadFilter(Duration limite) {
         this.limite = limite.toMillis();
         if (this.limite < 60000) throw new IllegalArgumentException("Inactividad mínima de un minuto");
@@ -42,7 +43,13 @@ final class InactividadFilter extends OncePerRequestFilter {
                     return;
                 }
                 if (pulso || "navigate".equals(req.getHeader("Sec-Fetch-Mode")) && "?1".equals(req.getHeader("Sec-Fetch-User"))) {
-                    sesion.setAttribute("actividadHasta", ahora+limite);
+                    boolean editando = pulso && "true".equals(req.getParameter("editando"));
+                    long plazo = limite + (editando ? GRACIA_EDICION : 0);
+                    long aviso = ahora + (editando ? limite : limite - 30000);
+                    sesion.setMaxInactiveInterval(Math.toIntExact((plazo+999)/1000));
+                    sesion.setAttribute("actividadHasta", ahora+plazo);
+                    sesion.setAttribute("actividadAviso", aviso);
+                    res.setHeader("X-Aviso-Inactividad", Long.toString(aviso));
                 }
             }
         }

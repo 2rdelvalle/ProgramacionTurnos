@@ -15,6 +15,9 @@ import com.mardique.programacion.domain.TipoHoraExtra;
 
 public interface HoraExtraEjecutadaRepository extends JpaRepository<HoraExtraEjecutada, Long> {
 
+	@Query("select h from HoraExtraEjecutada h join fetch h.programacion where h.fecha between :desde and :hasta and h.colaborador.area.id in :areas")
+	List<HoraExtraEjecutada> paraDescuentoDeDescanso(LocalDate desde, LocalDate hasta, Collection<Long> areas);
+
 	/**
 	 * Horas extras ejecutadas por persona en un periodo. Es la fuente de la
 	 * nivelación: se cuenta sobre lo REAL, no sobre lo programado.

@@ -17,7 +17,7 @@ import com.mardique.programacion.domain.TipoHoraExtra;
  */
 public record NivelacionFilaDto(Long colaboradorId, String nombreCompleto, String area, String cargo,
 		BigDecimal salarioBase, BigDecimal horasEjecutadas, Map<TipoHoraExtra, BigDecimal> horasPorTipo,
-		BigDecimal valorHorasExtra, BigDecimal supuestoSueldo, boolean requiereNivelacion) {
+		BigDecimal valorHorasExtra, BigDecimal supuestoSueldo, boolean requiereNivelacion, BigDecimal horasDescanso) {
 
 	/**
 	 * El detalle por tipo de hora, para debajo del total en pantalla.

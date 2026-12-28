@@ -274,17 +274,17 @@ class NotificacionesSmsPantallaTest {
 	}
 
 	@Test
-	@DisplayName("El listado también lo ofrece al filtrar por APROBADA")
-	void elListadoTambienOfreceNotificar() throws Exception {
+	@DisplayName("Programaciones no ofrece notificar; esa acción está en Personal de hoy")
+	void elListadoNoOfreceNotificar() throws Exception {
 		mvc.perform(get("/programaciones").param("estado", "APROBADA").param("dia", DIA.toString())
 				.session(sesionDe("talentohumano"))).andExpect(status().isOk())
-				.andExpect(content().string(containsString("Notificar")))
-				.andExpect(content().string(
-						containsString("/programaciones/" + montaje.programacion().getId() + "/avisar")));
+				.andExpect(content().string(not(containsString("Notificar"))))
+				.andExpect(content().string(not(containsString(
+						"/programaciones/" + montaje.programacion().getId() + "/avisar"))));
 	}
 
 	@Test
-	@DisplayName("Notificado desde el listado deja la fila con 'Notificado' y sin botón")
+	@DisplayName("La programación notificada queda en su listado sin acción de notificar")
 	void notificarDesdeListadoDejaLaFilaNotificada() throws Exception {
 		MockHttpSession sesion = sesionDe("talentohumano");
 
@@ -299,14 +299,15 @@ class NotificacionesSmsPantallaTest {
 
 		mvc.perform(get("/programaciones").param("dia", DIA.toString()).session(sesion))
 				.andExpect(status().isOk())
-				.andExpect(content().string(containsString("En cola")))
+				.andExpect(content().string(containsString("NOTIFICADA")))
 				.andExpect(content().string(not(containsString(
-						"/programaciones/" + montaje.programacion().getId() + "/avisar"))));
+						"/programaciones/" + montaje.programacion().getId() + "/avisar"))))
+				.andExpect(content().string(not(containsString("/programaciones/" + montaje.programacion().getId() + "/notificar"))));
 	}
 
 	@Test
-	@DisplayName("Si el SMS no puede armarse, la fila pinta el error y repite el botón")
-	void notificarInvalidoEnListadoPintaElErrorYRepiteElBoton() throws Exception {
+	@DisplayName("Si el SMS no puede armarse, el error aparece sin acción en Programaciones")
+	void notificarInvalidoEnListadoNoMuestraAccion() throws Exception {
 		montaje.colaborador().setCelular("12345");
 		colaboradores.save(montaje.colaborador());
 		MockHttpSession sesion = sesionDe("talentohumano");
@@ -323,10 +324,9 @@ class NotificacionesSmsPantallaTest {
 
 		mvc.perform(get("/programaciones").param("dia", DIA.toString()).session(sesion))
 				.andExpect(status().isOk())
-				.andExpect(content().string(containsString("accion-fallo")))
 				.andExpect(content().string(containsString("Corrija el celular")))
-				.andExpect(content().string(containsString(
-						"/programaciones/" + montaje.programacion().getId() + "/avisar")));
+				.andExpect(content().string(not(containsString(
+						"/programaciones/" + montaje.programacion().getId() + "/avisar"))));
 	}
 
 	// ------------------------------------------------------------------

@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 
+import jakarta.persistence.EntityManager;
+
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -114,10 +116,12 @@ public class TransporteService {
 
 	private final AreaRepository areas;
 
+	private final EntityManager entidad;
+
 	public TransporteService(ViajeTransporteRepository viajes, ViajePasajeroRepository pasajeros,
 							 VehiculoRepository vehiculos, DestinoRepository destinos, ColaboradorRepository colaboradores,
 							 ProgramacionExtendidoRepository programaciones, UsuarioRepository usuarios, AlcanceAreaService alcance,
-							 ActualUsuario actualUsuario, AuditoriaService auditoria, AreaRepository areas) {
+							 ActualUsuario actualUsuario, AuditoriaService auditoria, AreaRepository areas, EntityManager entidad) {
 		this.viajes = viajes;
 		this.pasajeros = pasajeros;
 		this.vehiculos = vehiculos;
@@ -129,6 +133,7 @@ public class TransporteService {
 		this.actualUsuario = actualUsuario;
 		this.auditoria = auditoria;
 		this.areas = areas;
+		this.entidad = entidad;
 	}
 
 	@PreAuthorize("hasAnyRole('TALENTO_HUMANO','ADMIN')")
@@ -581,8 +586,13 @@ public class TransporteService {
 	public void eliminarViaje(Long viajeId) {
 		ViajeTransporte viaje = viajes.findById(viajeId)
 				.orElseThrow(() -> new IllegalArgumentException("La salida no existe."));
-		pasajeros.deleteByViajeId(viajeId);
+		entidad.createNativeQuery("DELETE FROM viaje_pasajero WHERE viaje_id = :viajeId")
+				.setParameter("viajeId", viajeId)
+				.executeUpdate();
+		entidad.flush();
+		entidad.clear();
 		viajes.delete(viaje);
+		viajes.flush();
 		auditoria.registrarEnTransaccionActual(RegistroAuditoria.de(AccionAuditada.ELIMINAR, EntidadAuditada.VIAJE_TRANSPORTE)
 				.entidadId(viajeId).motivo("Salida de transporte eliminada"));
 	}

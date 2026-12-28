@@ -39,11 +39,12 @@ class BloquesRutasValidacionTest {
     @Autowired TransporteService transporte;
     @Autowired jakarta.persistence.EntityManager em;
 
-    @Test void listadoConFechaMuestraAprobadosYAccionNotificar() throws Exception {
+    @Test void listadoConFechaMuestraAprobadosSinAccionesDeNotificacion() throws Exception {
         String b=bloque();servicio.decidirBloque(b,"aprobar",null,null,null);
         String documento=db.queryForObject("SELECT c.documento FROM colaborador c JOIN programacion_extendido p ON p.colaborador_id=c.id WHERE p.bloque_id=? ORDER BY p.id LIMIT 1",String.class,b);
         mvc.perform(get("/programaciones").param("dia","2079-04-07").param("q",documento)).andExpect(status().isOk())
-            .andExpect(content().string(org.hamcrest.Matchers.containsString("Notificar")))
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Notificar"))))
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("/avisar"))))
             .andExpect(content().string(org.hamcrest.Matchers.containsString("2079")));
     }
     @Test void horasDelPeriodoRepartenTurnosYExcluyenRechazados() {

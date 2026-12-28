@@ -112,6 +112,7 @@ class PropuestaIngresoPantallaTest {
 		assertThat(guardada.orElseThrow().getTipo()).as("el tipo INGRESO debe caber en la columna")
 				.isEqualTo(TipoProgramacion.INGRESO);
 		assertThat(guardada.orElseThrow().getEstado()).isEqualTo(EstadoProgramacion.ENVIADA);
+		assertThat(guardada.orElseThrow().getHorasProgramadas()).isEqualByComparingTo("6.00");
 		assertThat(guardada.orElseThrow().getInicioProgramado().toLocalTime()).as("las horas propias se guardan tal cual")
 				.hasToString("05:00");
 	}

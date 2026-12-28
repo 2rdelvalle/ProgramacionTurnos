@@ -23,7 +23,7 @@ public record PerfilColaboradorDto(Long colaboradorId, String nombreCompleto, St
 		String turno, String celular, LocalDate fechaIngreso, BigDecimal salarioBase, BigDecimal horasExtra,
 		int diasConHoras, int programaciones, BigDecimal valorHorasExtra, BigDecimal supuestoSueldo,
 		List<PerfilSerieDto> horasPorDia, List<PerfilSerieDto> horasPorMes, List<PerfilSerieDto> horasPorTipo,
-		List<PerfilProgramacionDto> historial, List<DirectaDto> horasDirectas) {
+		List<PerfilProgramacionDto> historial, List<DirectaDto> horasDirectas, BigDecimal horasDescanso) {
 
 	/** Una hora ejecutada sin programación, dentro del rango consultado. */
 	public record DirectaDto(LocalDate fecha, BigDecimal horas, String tipo, String observacion) {

@@ -904,7 +904,7 @@
 						SMS en cola desde la pantalla. Solo aparece en los estados que
 						admiten la transacción, y solo para los roles que pueden hacerla.
 					-->
-					<td data-label="Acción"><div th:replace="~{fragments/acciones-programacion :: acciones(${p.id},${p.estado.name()})}"></div></td>
+					<td data-label="Acción"><div th:replace="~{fragments/acciones-programacion :: acciones(${p.id},${p.estado.name()},true)}"></div></td>
 				</tr>
 				</tbody>
 			</table>

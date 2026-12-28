@@ -33,7 +33,7 @@
     document.addEventListener('submit', e => {
         const form = e.target;
         if (e.defaultPrevented || (form.target && form.target !== '_self')) return;
-        const otro = pendientes(form)[0];
+        const otro = pendientes(form, e.submitter?.dataset.envioId)[0];
         if (otro && !salidaAutorizada) {
             e.preventDefault();
             const boton = e.submitter;
@@ -50,7 +50,15 @@
         enviando = form;
         queueMicrotask(() => { if (e.defaultPrevented) { enviando = null; salidaAutorizada = false; } });
     });
-    const pendientes = (envio = enviando) => [...modificados].filter(f => f.isConnected && f !== envio && tieneCambios(f, envio));
+    const pendientes = (envio = enviando, id = null) => [...modificados].filter(f => {
+        if (!f.isConnected || f === envio) return false;
+        if (!tieneCambios(f, envio)) return false;
+        return !(id && Array.from(f.elements).some(c => c.dataset.tambienEnvia === id)
+            && JSON.stringify((originales.get(f) || []).filter(([otroEnvio]) => otroEnvio !== id))
+                === JSON.stringify(valores(f).filter(([otroEnvio]) => otroEnvio !== id)));
+    });
+    window.hayCambiosPendientes = () => pendientes().length > 0;
+    window.addEventListener('sesion-expirada', () => { salidaAutorizada = true; });
     window.addEventListener('pageshow', () => { salidaAutorizada = false; enviando = null; });
     document.addEventListener('click', e => {
         const link=e.target.closest('a[href]');

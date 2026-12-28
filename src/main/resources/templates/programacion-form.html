@@ -1280,6 +1280,7 @@
 										  th:errors="*{extendidos[__${it.index}__].horaFin}">Error</span>
 								</label>
 							</div>
+							<p class="horario-habitual" data-parte="duracion-extendido" hidden role="status"></p>
 
 
 							<!--
@@ -1587,6 +1588,33 @@
 			 * EXTENDIDO fija el inicio en la salida del turno, los demás tipos
 			 * dejan los dos campos libres.
 			 */
+			function actualizarDuracion(ficha) {
+				var aviso = ficha.querySelector('[data-parte="duracion-extendido"]');
+				var inicio = ficha.querySelector('[name$=".horaInicio"]').valueAsNumber;
+				var fin = ficha.querySelector('[name$=".horaFin"]').valueAsNumber;
+				var fecha = ficha.querySelector('[name$=".fecha"]').valueAsNumber;
+				var fechaFin = ficha.querySelector('[name$=".fechaFin"]').valueAsNumber;
+				var diferencia = fin - inicio;
+				if (Number.isFinite(fechaFin)) diferencia += fechaFin - fecha;
+				else if (diferencia <= 0) diferencia += 86400000;
+				var minutos = Math.round(diferencia / 60000);
+				aviso.hidden = !(minutos > 0);
+				if (aviso.hidden) { aviso.textContent = ''; return; }
+				var horas = Math.floor(minutos / 60);
+				var partes = [];
+				if (horas) partes.push(horas + (horas === 1 ? ' hora' : ' horas'));
+				if (minutos % 60) partes.push(minutos % 60 + ' min');
+				aviso.textContent = partes.join(' y ') + (tipoDe(ficha) === EXTENDIDO ? ' de extendido' : ' de jornada');
+			}
+
+			function alEditarHorario(evento) {
+				if (evento.target.matches('[name$=".horaInicio"], [name$=".horaFin"], [name$=".fecha"], [name$=".fechaFin"]')) {
+					actualizarDuracion(evento.target.closest('.ficha'));
+				}
+			}
+			form.addEventListener('input', alEditarHorario);
+			form.addEventListener('change', alEditarHorario);
+
 			function modoHoras(ficha) {
 				var inicio = ficha.querySelector('[name$=".horaInicio"]');
 				var fin = ficha.querySelector('[name$=".horaFin"]');
@@ -1597,6 +1625,7 @@
 				var datos = horarioDe(ficha);
 				var extiende = tipoDe(ficha) === EXTENDIDO;
 				var rotativo = rotativoDe(ficha);
+
 
 				// La casilla de horario rotativo solo tiene sentido en EXTENDIDO:
 				// en los demás tipos el inicio ya está libre.
@@ -1618,6 +1647,7 @@
 						informativo.textContent = 'Horario habitual: Entrada ' + horaVisible(datos[0]) + ' · Salida ' + horaVisible(salida)
 								+ '. El inicio queda en su salida; solo indique hasta qué hora se extiende.';
 					}
+					actualizarDuracion(ficha);
 					return;
 				}
 
@@ -1636,6 +1666,7 @@
 									: 'Esta persona no tiene horario registrado: escriba la hora de inicio y la de fin.')
 							: '';
 				}
+				actualizarDuracion(ficha);
 			}
 
 

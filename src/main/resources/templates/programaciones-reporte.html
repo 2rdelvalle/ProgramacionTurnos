@@ -215,7 +215,7 @@
 </style>
 <link rel="icon" type="image/png" th:href="@{/images/Icon180.png(v=20261123d)}">
 	<th:block th:replace="~{fragments/navegacion :: cabecera}"></th:block>
-<link rel="stylesheet" th:href="@{/css/reportes.css(v=2)}">
+<link rel="stylesheet" th:href="@{/css/reportes.css(v=20261217a)}">
 </head>
 <body>
 
@@ -253,13 +253,13 @@
 		</thead>
 		<tbody>
 		<tr th:each="p, indice : ${programaciones}">
-			<td class="numero" th:text="${indice.count}">1</td>
-			<td th:text="${p.colaborador.nombreCompleto}">Jorge Barbosa</td>
+			<td class="numero" data-label="Ítem" th:text="${indice.count}">1</td>
+			<td data-label="Nombre" th:text="${p.colaborador.nombreCompleto}">Jorge Barbosa</td>
 			<!--
 				El horario efectivo: si Talento Humano ajustó la propuesta, se
 				manda el horario ajustado, que es el que de verdad se trabaja.
 			-->
-			<td class="horario"
+			<td class="horario" data-label="Horario"
 				th:text="${#temporals.format(p.inicioEfectivo, 'dd/MM hh:mm a')} + ' - ' + ${#temporals.format(p.finEfectivo, 'hh:mm a')}">
 				15/10 18:00 - 02:00
 			</td>
@@ -267,12 +267,12 @@
 				Dónde vive la persona es lo que permite al conductor saber si le
 				coge de camino; antes solo se veía en el perfil, por separado.
 			-->
-			<td class="vivienda" th:text="${p.colaborador.lugarResidencia != null and !#strings.isEmpty(p.colaborador.lugarResidencia) ? p.colaborador.lugarResidencia + (p.colaborador.ubicacionResidencia != null and !#strings.isEmpty(p.colaborador.ubicacionResidencia) ? ' · ' + p.colaborador.ubicacionResidencia : '') : 'Sin registro'}">
+			<td class="vivienda" data-label="Lugar de vivienda" th:text="${p.colaborador.lugarResidencia != null and !#strings.isEmpty(p.colaborador.lugarResidencia) ? p.colaborador.lugarResidencia + (p.colaborador.ubicacionResidencia != null and !#strings.isEmpty(p.colaborador.ubicacionResidencia) ? ' · ' + p.colaborador.ubicacionResidencia : '') : 'Sin registro'}">
 				Barrio Los Calamares
 			</td>
-			<td class="contacto" th:text="${p.colaborador.celular ?: 'Sin contacto'}">300 5496196</td>
+			<td class="contacto" data-label="Contacto" th:text="${p.colaborador.celular ?: 'Sin contacto'}">300 5496196</td>
 		</tr>
-		<tr th:if="${#lists.isEmpty(programaciones)}">
+		<tr class="fila-vacia" th:if="${#lists.isEmpty(programaciones)}">
 			<td colspan="5" class="vacia">No hay personal extendido confirmado para este día.</td>
 		</tr>
 		</tbody>

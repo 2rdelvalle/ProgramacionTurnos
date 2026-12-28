@@ -479,6 +479,7 @@
 						<span th:if="${fila.valorHorasExtra != null}"
 							  th:text="'COP $ ' + ${#numbers.formatDecimal(fila.valorHorasExtra, 1, 'POINT', 0, 'COMMA')}">$0.00</span>
 						<span class="sin-registro" th:unless="${fila.valorHorasExtra != null}">Sin parámetros</span>
+						<small th:if="${fila.valorHorasExtra != null and fila.horasDescanso.signum() > 0}" th:text="|${fila.horasDescanso} h de descanso descontadas (11 a. m. a 2 p. m.)|"></small>
 					</td>
 					<td class="tabla__num" data-label="Supuesto sueldo">
 						<strong class="cifra cifra--sueldo" th:if="${fila.supuestoSueldo != null}"

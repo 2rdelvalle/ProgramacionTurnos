@@ -230,7 +230,8 @@ public class TransporteController {
 			@RequestParam LocalDate dia, RedirectAttributes redireccion) {
 		try {
 			transporte.agregarPasajero(viajeId, programacionId);
-			redireccion.addFlashAttribute("mensaje", "Persona asignada al vehículo.");
+			String placa = transporte.viaje(viajeId).getVehiculo().getPlaca();
+			redireccion.addFlashAttribute("mensaje", "Se asignaron 1 persona al vehículo " + placa + ".");
 		} catch (IllegalArgumentException | IllegalStateException excepcion) {
 			redireccion.addFlashAttribute("error", excepcion.getMessage());
 		}

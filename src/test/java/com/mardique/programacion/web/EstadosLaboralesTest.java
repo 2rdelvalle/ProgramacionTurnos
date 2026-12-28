@@ -93,8 +93,12 @@ class EstadosLaboralesTest {
       .andExpect(status().isOk()).andExpect(model().attribute("retirados",true)).andReturn();
   assertThat((java.util.List<?>)retirados.getModelAndView().getModel().get("colaboradores")).hasSize(1);
   assertThat(retirados.getResponse().getContentAsString()).contains("RETIRADO");
+  var propios = mvc.perform(get("/colaboradores").param("retirados","true")).andExpect(status().isOk())
+      .andReturn().getModelAndView().getModel().get("colaboradores");
   mvc.perform(get("/colaboradores").param("retirados","true").param("area",db.queryForObject("SELECT area_id FROM colaborador WHERE id=?",Long.class,ajeno).toString()))
-      .andExpect(status().isOk()).andExpect(model().attribute("colaboradores",org.hamcrest.Matchers.empty()));
+      .andExpect(status().isOk()).andExpect(model().attribute("areaBloqueada",true))
+      .andExpect(model().attribute("areaSeleccionada",area))
+      .andExpect(model().attribute("colaboradores",propios));
  }
  @Test @WithUserDetails("sistemas") void retiroExigeFechaYMotivoYRechazaFuturo(){
   Long id=db.queryForObject("SELECT id FROM colaborador WHERE activo=true LIMIT 1",Long.class);
