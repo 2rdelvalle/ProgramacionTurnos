@@ -10,8 +10,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.NoSuchElementException;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -62,30 +64,40 @@ public class NotificacionSmsService {
 	private final AuditoriaService auditoria;
 
 	private final ViajePasajeroRepository pasajeros;
+	private final JdbcTemplate db;
+	@org.springframework.beans.factory.annotation.Autowired private ConfiguracionNotificacionThService notificacionesTh;
 
+	@Autowired
 	public NotificacionSmsService(NotificacionSmsRepository notificaciones, NotificacionSmsPort proveedor,
-			AuditoriaService auditoria, ViajePasajeroRepository pasajeros) {
+			AuditoriaService auditoria, ViajePasajeroRepository pasajeros, JdbcTemplate db) {
 		this.notificaciones = notificaciones;
 		this.proveedor = proveedor;
 		this.auditoria = auditoria;
 		this.pasajeros = pasajeros;
+		this.db = db;
+	}
+
+	/** Constructor compatible con servicios creados manualmente fuera de Spring. */
+	public NotificacionSmsService(NotificacionSmsRepository notificaciones, NotificacionSmsPort proveedor,
+			AuditoriaService auditoria, ViajePasajeroRepository pasajeros) {
+		this(notificaciones, proveedor, auditoria, pasajeros, null);
 	}
 
 	@Transactional
 	public NotificacionSms crearConfirmacion(ProgramacionExtendido programacion) {
-		return crear(programacion, TipoSms.CONFIRMACION, comunicado(programacion, "Turno confirmado", programacion.getMotivo()));
+		return crear(programacion, TipoSms.CONFIRMACION, comunicadoConAlimentacion(programacion, "Turno confirmado", programacion.getMotivo()));
 	}
 
 	@Transactional
 	public NotificacionSms crearActualizacion(ProgramacionExtendido programacion) {
 		boolean pendiente = programacion.getEstado() == EstadoProgramacion.ENVIADA || programacion.getEstado() == EstadoProgramacion.EN_REVISION_TH;
-		return crear(programacion, TipoSms.ACTUALIZACION, comunicado(programacion,
+		return crear(programacion, TipoSms.ACTUALIZACION, comunicadoConAlimentacion(programacion,
 				pendiente ? "Cambio de horario pendiente de aprobación" : "Cambio de horario", programacion.getMotivoAjuste()));
 	}
 
 	@Transactional
 	public NotificacionSms crearCancelacion(ProgramacionExtendido programacion) {
-		return crear(programacion, TipoSms.CANCELACION, comunicado(programacion, "Turno cancelado", null)
+		return crear(programacion, TipoSms.CANCELACION, comunicadoConAlimentacion(programacion, "Turno cancelado", null)
                 + "\nEsta programación queda cancelada.");
 	}
 
@@ -135,7 +147,7 @@ public class NotificacionSmsService {
 					+ programacion.getEstado() + ".");
 		}
 		ViajePasajero pasajero = pasajeros.findByProgramacionId(programacion.getId()).orElse(null);
-        return crear(programacion, TipoSms.ASIGNACION, smsAsignacion(programacion, pasajero));
+		return crear(programacion, TipoSms.ASIGNACION, conAlimentacion(programacion, smsAsignacion(programacion, pasajero)));
 	}
 
 	/** Comparte el mismo aviso entre la cola y el enlace de WhatsApp del perfil. */
@@ -144,7 +156,30 @@ public class NotificacionSmsService {
 	}
 
 	public String mensajeAsignacion(ProgramacionExtendido programacion, ViajePasajero pasajero) {
-		return smsAsignacion(programacion, pasajero);
+		return conAlimentacion(programacion, smsAsignacion(programacion, pasajero));
+	}
+
+	private String comunicadoConAlimentacion(ProgramacionExtendido turno, String asunto, String motivo) {
+		return conAlimentacion(turno, comunicado(turno, asunto, motivo));
+	}
+
+	/** Añade al aviso la comida que realmente está guardada para esa programación. */
+	private String conAlimentacion(ProgramacionExtendido turno, String mensaje) {
+		if (db == null) return mensaje;
+		List<String> tipos = db.queryForList("""
+				SELECT DISTINCT la.tipo
+				  FROM lista_alimentacion_persona lap
+			  JOIN lista_alimentacion la ON la.id=lap.lista_id
+			 WHERE lap.programacion_id=? AND la.fecha=?
+			 ORDER BY la.tipo
+				""", String.class, turno.getId(), turno.getInicioEfectivo().toLocalDate());
+		boolean merienda = tipos.contains("MERIENDA");
+		boolean cena = tipos.contains("CENA");
+		String detalle = merienda && cena ? "Merienda y cena asignadas."
+				: merienda ? "Merienda asignada."
+				: cena ? "Cena asignada."
+				: "Sin merienda ni cena asignadas.";
+		return mensaje + "\n\n• *Alimentación:* " + detalle;
 	}
 
 	static String smsAsignacion(ProgramacionExtendido turno, ViajePasajero pasajero) {
@@ -227,6 +262,11 @@ public class NotificacionSmsService {
 		PageRequest solicitud = PageRequest.of(Math.max(0, pagina), 50);
 		return estado == null ? notificaciones.findByEnvioWhatsappTrueOrderByCreatedAtDesc(solicitud)
 				: notificaciones.findByEnvioWhatsappTrueAndEstadoOrderByCreatedAtDesc(estado, solicitud);
+	}
+
+	/** Comprueba que Evolution esté conectado antes de crear un aviso manual. */
+	public void verificarConexionWhatsapp() {
+		proveedor.verificarConexion();
 	}
 
 	/** Procesa mensajes pendientes sin revertir la decision de TH. */
@@ -354,7 +394,14 @@ public class NotificacionSmsService {
 			throw new IllegalStateException(
 					"Solo se reintantan los mensajes fallidos; este esta en " + notificacion.getEstado() + ".");
 		}
-		if ("".equals(notificacion.getCelularDestino())) {
+		if (notificacion.getTipo() == TipoSms.AVISO_TALENTO_HUMANO) {
+			String destino = notificacionesTh.telefono();
+			if (destino == null || destino.isBlank())
+				throw new IllegalStateException("Configure el teléfono de Talento Humano en Sistemas antes de reintentar este aviso.");
+			notificacion.setCelularDestino(destino);
+		} else if ("".equals(notificacion.getCelularDestino())) {
+			if (notificacion.getColaborador() == null)
+				throw new IllegalStateException("El aviso no tiene número de destino. Configure el teléfono de Talento Humano y vuelva a generar el aviso.");
 			notificacion.setCelularDestino(celularEnviado(notificacion.getColaborador().getCelular()));
 		}
 		proveedor.verificarConexion();

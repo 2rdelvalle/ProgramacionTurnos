@@ -433,7 +433,7 @@
 					<td data-label="Creado"
 						th:text="${sms.createdAt != null ? #temporals.format(sms.createdAt, 'dd/MM/yyyy hh:mm a') : '—'}">07/10/2026 18:00</td>
 					<td class="celda-nombre" data-label="Colaborador">
-						<span class="tabla__principal" th:text="${sms.colaborador.nombreCompleto}">Nombre</span>
+						<span class="tabla__principal" th:text="${sms.colaborador != null ? sms.colaborador.nombreCompleto : 'Talento Humano'}">Nombre</span>
 						<small class="tenue" th:if="${sms.programacion != null}">
 							<span th:text="${sms.programacion.tipo}">EXTENDIDO</span>
 							· <span th:text="${#temporals.format(sms.programacion.inicioEfectivo, 'dd/MM hh:mm a')}">07/10 18:00</span>

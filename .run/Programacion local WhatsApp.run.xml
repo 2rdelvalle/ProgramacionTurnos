@@ -1,0 +1,13 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Programacion local WhatsApp" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
+    <option name="FRAME_DEACTIVATION_UPDATE_POLICY" value="UpdateClassesAndResources" />
+    <module name="programacion" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="com.mardique.programacion.ProgramacionApplication" />
+    <envs>
+      <env name="SPRING_PROFILES_ACTIVE" value="whatsapp-local" />
+    </envs>
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

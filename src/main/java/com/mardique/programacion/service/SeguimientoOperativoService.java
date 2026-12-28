@@ -51,7 +51,7 @@ public class SeguimientoOperativoService {
                FROM lista_alimentacion_persona lp JOIN lista_alimentacion l ON l.id=lp.lista_id
                WHERE lp.programacion_id=p.id) AS alimentacion,
               (SELECT s.estado FROM notificacion_sms s WHERE s.envio_whatsapp AND s.programacion_id=p.id
-                AND s.estado <> 'CANCELADO'
+                AND s.tipo <> 'AVISO_TALENTO_HUMANO' AND s.estado <> 'CANCELADO'
                 AND NOT (s.estado='FALLIDO' AND s.tipo IN ('ACTUALIZACION','CANCELACION')
                   AND NOT EXISTS (SELECT 1 FROM notificacion_sms previa WHERE previa.programacion_id=p.id
                     AND previa.envio_whatsapp AND previa.estado='ENVIADO'
@@ -71,9 +71,9 @@ public class SeguimientoOperativoService {
     @Transactional(readOnly=true)
     public List<Map<String,Object>> notificaciones(LocalDate dia) {
         return db.queryForList("""
-            SELECT s.id, c.nombres || ' ' || c.apellidos AS nombre, a.nombre AS area,
+            SELECT s.id, coalesce(c.nombres || ' ' || c.apellidos, 'Talento Humano') AS nombre, a.nombre AS area,
                    s.estado,s.mensaje,s.created_at AS fecha,s.enviado_at
-            FROM notificacion_sms s JOIN colaborador c ON c.id=s.colaborador_id
+            FROM notificacion_sms s LEFT JOIN colaborador c ON c.id=s.colaborador_id
             LEFT JOIN programacion_extendido p ON p.id=s.programacion_id
             JOIN area a ON a.id=coalesce(p.area_id,c.area_id)
             WHERE s.envio_whatsapp AND s.created_at >= :dia AND s.created_at < :hasta

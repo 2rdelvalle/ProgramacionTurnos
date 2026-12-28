@@ -523,20 +523,15 @@
 			<span class="sec-icono sec-icono--cian" aria-hidden="true"><i class="fas fa-briefcase"></i></span>
 			<div class="tarjeta__titulo-grupo">
 				<h2>Crear un cargo nuevo</h2>
-				<p>Seleccione el área y escriba el nombre del cargo. Puede asociar un cargo existente a otra área.</p>
+				<p>Los cargos generales quedan disponibles en todas las áreas, excepto Operaciones.</p>
 			</div>
 		</div>
 
 		<div class="tarjeta__cuerpo">
 			<form th:action="@{/colaboradores/cargos}" method="post" class="rejilla-2">
-				<label class="campo"><span class="campo__etiqueta">Área del cargo</span>
-					<select name="areaId" required><option value="">Seleccione el área</option>
-						<option th:each="area : ${gestion.areas}" th:value="${area.id}" th:text="${area.nombre}"></option>
-					</select>
-				</label>
 				<label class="campo">
 					<span class="campo__etiqueta">Nombre del cargo</span>
-					<input maxlength="80" type="text" name="nombre" placeholder="Operador de cargador frontal" required>
+					<input maxlength="120" type="text" name="nombre" placeholder="Auxiliar, Analista, Supervisor..." required>
 				</label>
 				<div class="campo">
 					<button type="submit" class="boton boton--fantasma boton--bloque">

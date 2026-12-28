@@ -34,10 +34,10 @@ public class GestionProgramacionController {
   try{servicio.cambiar(id,accion,inicio,fin,motivo);r.addFlashAttribute("mensaje",accion.equals("retirar")?"Persona retirada del bloque y de las asignaciones de comida y transporte.":"Horario actualizado. Revise y vuelva a asignar comida y transporte; el aviso al colaborador se gestiona automáticamente.");return "redirect:/programaciones";}
   catch(IllegalArgumentException|IllegalStateException|PropuestaIncompletaException e){r.addFlashAttribute("error",e.getMessage());return "redirect:/programaciones/"+id+"/gestionar";}
  }
- @PreAuthorize("hasAnyRole('COORD_OPERACIONES','COORD_AREA')")
+ @PreAuthorize("hasAnyRole('COORD_OPERACIONES','COORD_AREA') and !hasAnyRole('TALENTO_HUMANO','ADMIN')")
  @PostMapping("/programaciones/{id}/avisar-th")
  public String avisarTh(@PathVariable Long id,@RequestParam(required=false) java.time.LocalDate dia,RedirectAttributes r) {
-  try { int cantidad=servicio.notificarCambioATh(id); r.addFlashAttribute("mensaje","Aviso de la novedad puesto en cola de WhatsApp para Talento Humano ("+cantidad+")."); }
+  try { servicio.notificarCambioATh(id); r.addFlashAttribute("mensaje","Aviso en cola para Talento Humano. Se enviará por WhatsApp en unos segundos."); }
   catch(IllegalArgumentException|IllegalStateException e) { r.addFlashAttribute("error",e.getMessage()); }
   return "redirect:/programaciones/dia"+(dia==null?"":"?dia="+dia);
  }

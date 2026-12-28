@@ -11,6 +11,9 @@ public enum TipoSms {
 	/** Talento Humano cambió fecha, hora o motivo. */
 	ACTUALIZACION,
 
+	/** Aviso interno a Talento Humano sobre un cambio de turno. */
+	AVISO_TALENTO_HUMANO,
+
 	/** La programación se canceló. */
 	CANCELACION,
 

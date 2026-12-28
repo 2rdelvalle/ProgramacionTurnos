@@ -102,13 +102,13 @@ class AlimentacionPantallaTest {
 			String meriendas = entre(html, "id=\"form-merienda\"", "id=\"form-cena\"");
 			String cenas = entre(html, "id=\"form-cena\"", "Listas guardadas del día");
 
-			assertThat(meriendas).as("el turno 16:00 a 19:00 es merienda")
+			assertThat(meriendas).as("el turno que termina a las 19:00 y no empieza a hora de cena es merienda")
 					.contains("value=\"" + montaje.merienda().getId() + "\"");
 			assertThat(meriendas).as("las cenas no se cuelan en el bloque de meriendas")
 					.doesNotContain("value=\"" + montaje.cena().getId() + "\"");
-			assertThat(cenas).as("el turno que entra a las 15:40 cena")
+			assertThat(cenas).as("el turno que entra a las 16:00 cena")
 					.contains("value=\"" + montaje.cena().getId() + "\"");
-			assertThat(cenas).as("otro turno que entra a las 15:40 también cena, aunque salga antes")
+			assertThat(cenas).as("el turno que entra a las 19:00 también cena, aunque salga antes")
 					.contains("value=\"" + montaje.cruzada().getId() + "\"");
 			assertThat(cenas).doesNotContain("value=\"" + montaje.merienda().getId() + "\"");
 
@@ -440,7 +440,7 @@ class AlimentacionPantallaTest {
 
 	/**
 	 * Arma la escena: seis personas con sus programaciones del día. Cubre las
-	 * dos clasificaciones (termina a las 19:00, entra a las 15:40), la jornada
+	 * dos clasificaciones (termina a las 19:00, entra a las 16:00 o 19:00), la jornada
 	 * normal que no aparece, un borrador que no está confirmado y una del día
 	 * anterior.
 	 */
@@ -463,17 +463,17 @@ class AlimentacionPantallaTest {
 		Colaborador ayer = persona("Ayer Cena", area, cargo);
 		personas.addAll(List.of(merienda, cena, cruzada, jornada, borrador, ayer));
 
-		ProgramacionExtendido pMerienda = programa(merienda, area, th, LocalTime.of(16, 0), LocalTime.of(19, 0),
+		ProgramacionExtendido pMerienda = programa(merienda, area, th, LocalTime.of(13, 0), LocalTime.of(19, 0),
 				EstadoProgramacion.APROBADA, DIA);
-		ProgramacionExtendido pCena = programa(cena, area, th, LocalTime.of(15, 40), LocalTime.of(23, 0),
+		ProgramacionExtendido pCena = programa(cena, area, th, LocalTime.of(16, 0), LocalTime.of(23, 0),
 				EstadoProgramacion.APROBADA, DIA);
-		ProgramacionExtendido pCruzada = programa(cruzada, area, th, LocalTime.of(15, 40), LocalTime.of(22, 0),
+		ProgramacionExtendido pCruzada = programa(cruzada, area, th, LocalTime.of(19, 0), LocalTime.of(22, 0),
 				EstadoProgramacion.EJECUTADA, DIA);
 		ProgramacionExtendido pJornada = programa(jornada, area, th, LocalTime.of(7, 0), LocalTime.of(15, 0),
 				EstadoProgramacion.APROBADA, DIA);
-		ProgramacionExtendido pBorrador = programa(borrador, area, th, LocalTime.of(15, 40), LocalTime.of(22, 0),
+		ProgramacionExtendido pBorrador = programa(borrador, area, th, LocalTime.of(16, 0), LocalTime.of(22, 0),
 				EstadoProgramacion.BORRADOR, DIA);
-		ProgramacionExtendido pAyer = programa(ayer, area, th, LocalTime.of(15, 40), LocalTime.of(22, 0),
+		ProgramacionExtendido pAyer = programa(ayer, area, th, LocalTime.of(16, 0), LocalTime.of(22, 0),
 				EstadoProgramacion.APROBADA, DIA.minusDays(1));
 		guardadas.addAll(List.of(pMerienda, pCena, pCruzada, pJornada, pBorrador, pAyer));
 

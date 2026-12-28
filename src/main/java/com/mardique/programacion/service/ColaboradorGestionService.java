@@ -420,26 +420,62 @@ public class ColaboradorGestionService {
 				.entidadId(colaboradorId).motivo("Turno actualizado"));
 	}
 
-	/** Da de alta un cargo nuevo. */
+	/** Da de alta un cargo común y lo ofrece a todas las áreas no operativas. */
 	@PreAuthorize("hasRole('TALENTO_HUMANO')")
 	@Transactional
 	public void crearCargo(String nombre, Long areaId) {
+		crearCargoGlobal(nombre);
+	}
+
+	@PreAuthorize("hasRole('TALENTO_HUMANO')")
+	@Transactional
+	public void crearCargoGlobal(String nombre) {
 		if (nombre == null || nombre.isBlank()) {
 			throw new IllegalArgumentException("Indique el nombre del cargo.");
 		}
-		String nombreLimpio = nombre.trim();
-        if (nombreLimpio.length()>120 || !nombreLimpio.matches("[\\p{L}0-9 ()/.-]+")) throw new IllegalArgumentException("El cargo admite hasta 120 caracteres de texto.");
-		Area area = areas.findById(areaId).orElseThrow(() -> new IllegalArgumentException("Seleccione un área válida."));
-		alcance.verificar(areaId);
-		if (!area.isActiva()) throw new IllegalArgumentException("El área está inactiva.");
-		Cargo cargo = cargos.findByNombreIgnoreCase(nombreLimpio).orElseGet(Cargo::new);
+		String nombreLimpio = normalizarCargo(nombre);
+		if (nombreLimpio.length()>120 || !nombreLimpio.matches("[\\p{L}0-9 ()/.-]+")) throw new IllegalArgumentException("El cargo admite hasta 120 caracteres de texto.");
+		if (nombreLimpio.contains("OPERACIONES") || nombreLimpio.contains("OPERACIÓN"))
+			throw new IllegalArgumentException("Los cargos de Operaciones se conservan en su catálogo actual.");
+		// Los catálogos anteriores pueden conservar alias con distinta
+		// capitalización (por ejemplo, "Analista" y "ANALISTA"). El nombre
+		// normalizado coincide exactamente con la fila canónica activa; una
+		// búsqueda ignorando mayúsculas puede devolver dos filas y fallar.
+		Cargo cargo = cargos.findByNombre(nombreLimpio).orElseGet(Cargo::new);
 		if (!cargo.isActivo()) throw new IllegalStateException("El cargo está inactivo.");
-		if (!cargo.getAreasPermitidas().add(areaId)) throw new IllegalStateException("El área ya tiene este cargo.");
+		var areasObjetivo = areas.findByActivaTrueOrderByNombreAsc().stream()
+				.filter(a -> !esAreaOperaciones(a)).map(Area::getId).toList();
+		if (areasObjetivo.isEmpty()) throw new IllegalStateException("No hay áreas disponibles para este cargo.");
+		boolean cambiado = cargo.getAreasPermitidas().addAll(areasObjetivo);
 		boolean nuevo = cargo.getId() == null;
 		if (nuevo) cargo.setNombre(nombreLimpio);
+		if (!nuevo && !cambiado) return;
 		Cargo guardado = cargos.save(cargo);
 		auditoria.registrar(RegistroAuditoria.de(nuevo ? AccionAuditada.CREAR : AccionAuditada.EDITAR, EntidadAuditada.CARGO)
-				.entidadId(guardado.getId()).motivo("Cargo asociado a " + area.getNombre()));
+				.entidadId(guardado.getId()).motivo("Cargo común disponible en las áreas no operativas"));
+	}
+
+	private static String normalizarCargo(String nombre) {
+		String texto = nombre.trim().toUpperCase(java.util.Locale.ROOT).replaceAll("\\s+", " ");
+		if (texto.startsWith("PRACTICANTE") || texto.startsWith("APRENDIZ")) return "APRENDIZ";
+		if (texto.startsWith("ANALISTA")) return "ANALISTA";
+		if (texto.startsWith("ASISTENTE")) return "ASISTENTE";
+		if (texto.startsWith("AUXILIAR")) return "AUXILIAR";
+		if (texto.startsWith("ALMACENISTA")) return "ALMACENISTA";
+		if (texto.startsWith("COORDINADOR") || texto.startsWith("COORDINADORA")) return "COORDINADOR";
+		if (texto.startsWith("GESTOR")) return "GESTOR";
+		if (texto.startsWith("INSPECTOR")) return "INSPECTOR";
+		if (texto.startsWith("JEFE")) return "JEFE";
+		if (texto.startsWith("OFICIAL")) return "OFICIAL";
+		if (texto.startsWith("PLANEADOR")) return "PLANEADOR";
+		if (texto.startsWith("PROFESIONAL")) return "PROFESIONAL";
+		if (texto.startsWith("SUPERVISOR")) return "SUPERVISOR";
+		if (texto.startsWith("TECNICO") || texto.startsWith("TÉCNICO")) return "TÉCNICO";
+		return texto;
+	}
+
+	private static boolean esAreaOperaciones(Area area) {
+		return "OPE".equalsIgnoreCase(area.getCodigo()) || "OYM".equalsIgnoreCase(area.getCodigo());
 	}
 
 	private void validarCargo(Area area, Cargo cargo) {

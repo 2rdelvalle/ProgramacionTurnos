@@ -27,10 +27,11 @@ public class HorariosAlimentacionController {
 
     @PostMapping("/sistemas/alimentacion")
     public String guardar(@RequestParam LocalTime merienda, @RequestParam LocalTime cena,
+            @RequestParam(required = false) LocalTime cenaSecundaria,
             @RequestParam String motivo, @RequestParam(required = false) LocalDate dia, RedirectAttributes redireccion) {
         if (dia != null) redireccion.addAttribute("dia", dia);
         try {
-            servicio.guardar(merienda, cena, motivo);
+            servicio.guardar(merienda, cena, cenaSecundaria, motivo);
             redireccion.addFlashAttribute("mensaje", "Horarios de alimentación actualizados. Las listas ya guardadas se conservan.");
         } catch (IllegalArgumentException e) {
             redireccion.addFlashAttribute("error", e.getMessage());

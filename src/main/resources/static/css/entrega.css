@@ -596,6 +596,13 @@ body .etiqueta.etiqueta--error { color:#a4363c; background:#fcebed; border:1px s
 .dia-barra form, body .entrega-pagina .dia-acciones .acciones-seccion { padding: 0; margin: 0; }
 .dia-consulta .campo { margin: 0; }
 .tabla-personal td[data-label="Persona"] { font-weight: 650; }
+body .entrega-pagina .tarjeta__cuerpo .tabla-personal td[data-label="Acciones"] { min-width: 10.5rem; }
+body .entrega-pagina .tarjeta__cuerpo .tabla-personal .form-linea { display:flex; align-items:center; justify-content:flex-start; gap:.45rem; margin:0; }
+body .entrega-pagina .tabla-personal .boton-notificar-th { display:inline-flex; width:auto; min-width:8.5rem; max-width:100%; justify-content:center; white-space:nowrap; overflow-wrap:normal; }
+body .entrega-pagina .tabla-personal .boton-notificar-th span { white-space:nowrap; }
+body .entrega-pagina .tabla-personal .boton-notificar-th:not(:disabled) { color:#174a74; background:#eaf3fa; border-color:#9bbbd7; box-shadow:none; }
+body .entrega-pagina .tabla-personal .boton-notificar-th:not(:disabled):hover { color:#123b60; background:#dcebf7; border-color:#7fa8ca; }
+body .entrega-pagina .tabla-personal .boton-notificar-th:disabled { color:#77899a; background:#f1f4f7; border-color:#d7e0e8; opacity:1; }
 @media (min-width: 1000px) {
   .tabla-personal .celda-horario strong { white-space: nowrap; }
   .tabla-personal td[data-label="Persona"] { min-width: 8rem; }
@@ -605,4 +612,6 @@ body .etiqueta.etiqueta--error { color:#a4363c; background:#fcebed; border:1px s
   .dia-consulta .campo { flex: 1; min-width: 8rem; }
   .dia-acciones > * { flex: 1 1 8rem; }
   .dia-acciones .boton { width: 100%; }
+  body .entrega-pagina .tarjeta__cuerpo .tabla-personal td[data-label="Acciones"] { min-width:0; }
+  body .entrega-pagina .tabla-personal .boton-notificar-th { min-width:0; }
 }

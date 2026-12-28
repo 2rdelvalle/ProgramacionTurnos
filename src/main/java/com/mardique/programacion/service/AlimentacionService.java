@@ -36,12 +36,10 @@ import com.mardique.programacion.security.ActualUsuario;
  * Meriendas y cenas: arma la lista de personas que comen según las horas de su
  * programación y la guarda como documento histórico.
  *
- * <p>La clasificación no la elige el usuario. Quien <strong>entra</strong> a
- * las 15:40 cena (arranca un turno que trabaja de noche); quien
- * <strong>termina</strong> su turno a las 19:00 en punto se lleva la merienda
- * de la tarde. Quien hace su jornada habitual (07:00 a 15:00), o cualquier
- * otra combinación de horas, no recibe nada en esta pantalla, porque su
- * alimentación es la jornada normal.
+ * <p>La clasificación no la elige el usuario. Quien entra exactamente a una
+ * de las horas de cena configuradas recibe cena; quien termina exactamente a
+ * la hora de merienda configurada recibe merienda. Las reglas se administran
+ * desde Sistemas y se aplican al turno efectivo.
  */
 @Service
 public class AlimentacionService {
@@ -49,17 +47,17 @@ public class AlimentacionService {
 	/**
 	 * Hora de <strong>entrada</strong> que identifica a quien cena.
 	 *
-	 * <p>Es una constante y no una configuración porque es la regla del
-	 * contrato con el proveedor: la cena entra con quien empieza el turno de la
-	 * noche a esa hora.
+	 * <p>Valor predeterminado para llamadas estáticas; la operación diaria toma
+	 * la hora configurable guardada por Sistemas.
 	 */
-	public static final LocalTime HORA_ENTRADA_CENA = LocalTime.of(15, 40);
+	public static final LocalTime HORA_ENTRADA_CENA = LocalTime.of(16, 0);
+	public static final LocalTime HORA_ENTRADA_CENA_SECUNDARIA = LocalTime.of(19, 0);
 
 	/**
 	 * Hora de <strong>salida</strong> que identifica a quien recibe merienda.
 	 *
-	 * <p>La merienda se entrega al salir del turno de la tarde: quien termina a
-	 * las 19:00 en punto.
+	 * <p>Valor predeterminado para llamadas estáticas; la operación diaria usa
+	 * la hora configurable guardada por Sistemas.
 	 */
 	public static final LocalTime HORA_SALIDA_MERIENDA = LocalTime.of(19, 0);
 
@@ -128,26 +126,26 @@ public class AlimentacionService {
 	/**
 	 * Clasifica una programación del día según sus horas efectivas.
 	 *
-	 * <p>Dos salidas posibles: quien <strong>entra</strong> a las 15:40 cena
-	 * (empieza el turno de la noche), y quien <strong>termina</strong> a las
-	 * 19:00 en punto se lleva la merienda. Cualquier otra combinación de horas
+	 * <p>Quien <strong>entra</strong> a las 16:00 o a las 19:00 recibe cena;
+	 * quien <strong>termina</strong> a las 19:00 en punto se lleva la merienda.
+	 * Cualquier otra combinación de horas
 	 * es jornada normal y no va en esta pantalla.
 	 *
-	 * <p>La cena se decide primero: un turno que entrara a las 15:40 y saliera
+	 * <p>La cena se decide primero: un turno que entrara a las 16:00 y saliera
 	 * a las 19:00 es cena, no merienda, porque manda la entrada.
 	 *
 	 * @param p programación con inicio y fin efectivos.
 	 * @return el tipo, o {@code null} si no corresponde a esta pantalla.
 	 */
-	public static TipoAlimentacion clasificar(ProgramacionExtendido p) { return clasificar(p,HORA_ENTRADA_CENA,HORA_SALIDA_MERIENDA); }
-    private TipoAlimentacion clasificarVigente(ProgramacionExtendido p){return horarios==null?clasificar(p):clasificar(p,horarios.hora("cena"),horarios.hora("merienda"));}
-    private static TipoAlimentacion clasificar(ProgramacionExtendido p,LocalTime cena,LocalTime merienda) {
+	public static TipoAlimentacion clasificar(ProgramacionExtendido p) { return clasificar(p,HORA_ENTRADA_CENA,HORA_ENTRADA_CENA_SECUNDARIA,HORA_SALIDA_MERIENDA); }
+    private TipoAlimentacion clasificarVigente(ProgramacionExtendido p){return horarios==null?clasificar(p):clasificar(p,horarios.hora("cena"),horarios.horaCenaSecundaria(),horarios.hora("merienda"));}
+    private static TipoAlimentacion clasificar(ProgramacionExtendido p,LocalTime cena,LocalTime cenaSecundaria,LocalTime merienda) {
 		LocalDateTime inicio = p.getInicioEfectivo();
 		LocalDateTime fin = p.getFinEfectivo();
 		if (inicio == null || fin == null) {
 			return null;
 		}
-		if (inicio.toLocalTime().equals(cena)) {
+		if (inicio.toLocalTime().equals(cena) || (cenaSecundaria != null && inicio.toLocalTime().equals(cenaSecundaria))) {
 			return TipoAlimentacion.CENA;
 		}
 		if (fin.toLocalTime().equals(merienda)) {
@@ -179,10 +177,10 @@ public class AlimentacionService {
 		Map<Long, TipoAlimentacion> liberadas = reasignables(dia);
 		Map<Long, TipoAlimentacion> tipoDe = new LinkedHashMap<>();
 		List<ProgramacionExtendido> clasificadas = new ArrayList<>();
-		LocalTime cenaVigente=horarios==null?HORA_ENTRADA_CENA:horarios.hora("cena"),meriendaVigente=horarios==null?HORA_SALIDA_MERIENDA:horarios.hora("merienda");
+		LocalTime cenaVigente=horarios==null?HORA_ENTRADA_CENA:horarios.hora("cena"),cenaSecundaria=horarios==null?HORA_ENTRADA_CENA_SECUNDARIA:horarios.horaCenaSecundaria(),meriendaVigente=horarios==null?HORA_SALIDA_MERIENDA:horarios.hora("merienda");
 		for (ProgramacionExtendido p : delDia) {
             if(!p.getColaborador().disponibleEn(dia))continue;
-			TipoAlimentacion tipo = liberadas.getOrDefault(p.getId(), clasificar(p,cenaVigente,meriendaVigente));
+			TipoAlimentacion tipo = liberadas.getOrDefault(p.getId(), clasificar(p,cenaVigente,cenaSecundaria,meriendaVigente));
 			if (tipo != null) {
 				tipoDe.put(p.getId(), tipo);
 				clasificadas.add(p);
@@ -233,7 +231,7 @@ public class AlimentacionService {
 				motivos.add("La programacion " + programacionId + " no esta disponible en su alcance.");
 			}
 		}
-		LocalTime cenaVigente=horarios==null?HORA_ENTRADA_CENA:horarios.hora("cena"),meriendaVigente=horarios==null?HORA_SALIDA_MERIENDA:horarios.hora("merienda");
+		LocalTime cenaVigente=horarios==null?HORA_ENTRADA_CENA:horarios.hora("cena"),cenaSecundaria=horarios==null?HORA_ENTRADA_CENA_SECUNDARIA:horarios.horaCenaSecundaria(),meriendaVigente=horarios==null?HORA_SALIDA_MERIENDA:horarios.hora("merienda");
 		for (ProgramacionExtendido p : encontradas) {
 			String nombre = p.getColaborador().getNombres() + " " + p.getColaborador().getApellidos();
 			if (!p.getColaborador().disponibleEn(dia)) {
@@ -242,7 +240,7 @@ public class AlimentacionService {
 				motivos.add(nombre + ": su programacion no esta confirmada.");
 			} else if (!p.getInicioEfectivo().toLocalDate().equals(dia)) {
 				motivos.add(nombre + ": su turno no es de este dia.");
-			} else if (liberadas.getOrDefault(p.getId(),clasificar(p,cenaVigente,meriendaVigente)) != tipo) {
+			} else if (liberadas.getOrDefault(p.getId(),clasificar(p,cenaVigente,cenaSecundaria,meriendaVigente)) != tipo) {
 				motivos.add(nombre + ": sus horas no corresponden a " + nombreTipo + ".");
 			} else if (!enLista.add(p.getColaborador().getId())) {
 				motivos.add(nombre + ": ya esta en una lista de " + nombreTipo + " de este dia.");

@@ -23,6 +23,7 @@ public class GestionProgramacionService {
  private final ActualUsuario usuario;
  private final EntityManager em;
  private final NotificacionSmsService sms;
+ private final ConfiguracionNotificacionThService notificacionesTh;
  public ProgramacionExtendido obtener(Long id){
   var turno = programacion.obtener(id);
   verificarAreaDeEdicion(turno);
@@ -89,47 +90,57 @@ public class GestionProgramacionService {
  public void cambiar(Long id,String accion,LocalDateTime inicio,LocalDateTime fin,String motivo){
   aplicar(bloquear(id), accion, inicio, fin, motivo);
  }
- @PreAuthorize("hasAnyRole('COORD_OPERACIONES','COORD_AREA')")
+ @PreAuthorize("hasAnyRole('COORD_OPERACIONES','COORD_AREA') and !hasAnyRole('TALENTO_HUMANO','ADMIN')")
  public int notificarCambioATh(Long id) {
   var turno = bloquear(id);
   var actor = usuario.principal();
   if (turno.getEstado() != EstadoProgramacion.AJUSTADA && turno.getEstado() != EstadoProgramacion.CANCELADA)
    throw new IllegalStateException("Solo se notifican turnos ajustados o cancelados.");
-  var destinatarios = db.queryForList("""
-      SELECT DISTINCT u.colaborador_id AS colaborador_id,
-             regexp_replace(c.celular, '\\D', '', 'g') AS celular
-      FROM usuario u JOIN usuario_rol ur ON ur.usuario_id=u.id
-      JOIN colaborador c ON c.id=u.colaborador_id
-      WHERE u.activo AND ur.rol='TALENTO_HUMANO' AND c.activo
-        AND c.celular IS NOT NULL AND regexp_replace(c.celular, '\\D', '', 'g') ~ '^(57)?3[0-9]{9}$'
-      ORDER BY u.colaborador_id
-      """);
-  if (destinatarios.isEmpty()) throw new IllegalStateException("No hay una cuenta activa de Talento Humano con celular válido para WhatsApp.");
-  String estado;
-  if (turno.getEstado() == EstadoProgramacion.CANCELADA) estado = "canceló";
+  String celular = notificacionesTh.telefono();
+  if (celular == null || celular.isBlank())
+   throw new IllegalStateException("Configure el celular de Talento Humano en Sistemas → Usuarios y accesos antes de enviar avisos.");
+  // Fallar aquí con un aviso visible en pantalla. Si se dejaba solo en cola,
+  // el coordinador veía éxito aunque Evolution estuviera apagado o sin vincular.
+  sms.verificarConexionWhatsapp();
+  String cambio;
+  if (turno.getEstado() == EstadoProgramacion.CANCELADA) cambio = "Turno cancelado";
   else if (turno.getInicioEfectivo().isBefore(turno.getInicioProgramado())
-      || turno.getFinEfectivo().isBefore(turno.getFinProgramado())) estado = "adelantó";
+      || turno.getFinEfectivo().isBefore(turno.getFinProgramado())) cambio = "Horario adelantado";
   else if (turno.getInicioEfectivo().isAfter(turno.getInicioProgramado())
-      || turno.getFinEfectivo().isAfter(turno.getFinProgramado())) estado = "atrasó";
-  else estado = "modificó";
+      || turno.getFinEfectivo().isAfter(turno.getFinProgramado())) cambio = "Horario atrasado";
+  else cambio = "Horario ajustado";
   var formato = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy hh:mm a");
-  String mensaje = "Novedad de turno: " + actor.nombreCompleto() + " (" + actor.getUsername() + ") " + estado
-      + " el turno de " + turno.getColaborador().getNombreCompleto() + " del área " + turno.getArea().getNombre()
-      + ". Horario vigente: " + turno.getInicioEfectivo().format(formato) + " a " + turno.getFinEfectivo().format(formato)
-      + ". Motivo: " + (turno.getMotivoAjuste() == null ? turno.getMotivo() : turno.getMotivoAjuste())
-      + (turno.getEstado() == EstadoProgramacion.AJUSTADA ? ". Validar nuevamente el transporte." : "");
-  int encolados = 0;
-  for (var destinatario : destinatarios) {
-   Long colaboradorId = ((Number) destinatario.get("colaborador_id")).longValue();
-   String celular = destinatario.get("celular").toString();
-   int existentes = db.queryForObject("SELECT count(*) FROM notificacion_sms WHERE programacion_id=? AND colaborador_id=? AND tipo='ACTUALIZACION' AND envio_whatsapp AND estado IN ('PENDIENTE','ENVIADO') AND mensaje=?", Integer.class, id, colaboradorId, mensaje);
-   if (existentes == 0) {
-    db.update("INSERT INTO notificacion_sms(colaborador_id,programacion_id,tipo,celular_destino,mensaje,estado,envio_whatsapp) VALUES(?,?,'ACTUALIZACION',?,?,'PENDIENTE',true)", colaboradorId, id, celular, mensaje);
-    encolados++;
-   }
+  String horario = turno.getInicioEfectivo().format(formato) + " → " + turno.getFinEfectivo().format(formato);
+  String motivo;
+  if (turno.getEstado() == EstadoProgramacion.CANCELADA) {
+   // La cancelación no reemplaza el motivo original del extendido. Su motivo
+   // propio queda en la incidencia operativa asociada a este turno.
+   var motivosCancelacion = db.queryForList("""
+       SELECT motivo FROM incidencia_operativa
+        WHERE entidad='programacion_extendido' AND entidad_id=? AND evento='RETIRO INDIVIDUAL'
+        ORDER BY fecha DESC, id DESC LIMIT 1
+       """, String.class, id);
+   motivo = motivosCancelacion.isEmpty() ? "No se registró el motivo de cancelación."
+       : motivosCancelacion.get(0);
+  } else {
+   motivo = turno.getMotivoAjuste() == null ? turno.getMotivo() : turno.getMotivoAjuste();
   }
-  if (encolados == 0) throw new IllegalStateException("Este aviso ya fue enviado o sigue en cola para Talento Humano.");
-  return encolados;
+  String detalleServicios = turno.getEstado() == EstadoProgramacion.CANCELADA
+      ? "Transporte y alimentación se liberaron automáticamente."
+      : "Revisar transporte y alimentación: las asignaciones anteriores se liberaron.";
+  String mensaje = "*SOCIEDAD PORTUARIA MARDIQUE*\n"
+      + "Talento Humano | Novedad de turno\n\n"
+      + "*" + turno.getColaborador().getNombreCompleto() + "*\n"
+      + "• Área: " + turno.getArea().getNombre() + "\n"
+      + "• Cambio: " + cambio + "\n"
+      + "• Horario: " + horario + "\n"
+      + "• Motivo: " + motivo + "\n"
+      + "• Reportó: " + actor.nombreCompleto() + "\n\n"
+      + detalleServicios;
+  int existentes = db.queryForObject("SELECT count(*) FROM notificacion_sms WHERE programacion_id=? AND colaborador_id IS NULL AND tipo='AVISO_TALENTO_HUMANO' AND envio_whatsapp AND celular_destino=? AND estado IN ('PENDIENTE','ENVIADO') AND mensaje=?", Integer.class, id, celular, mensaje);
+  if (existentes > 0) throw new IllegalStateException("Este aviso ya fue enviado o sigue en cola para Talento Humano.");
+  db.update("INSERT INTO notificacion_sms(colaborador_id,programacion_id,tipo,celular_destino,mensaje,estado,envio_whatsapp) VALUES(NULL,?,'AVISO_TALENTO_HUMANO',?,?,'PENDIENTE',true)", id, celular, mensaje);
+  return 1;
  }
  private void aplicar(ProgramacionExtendido p, String accion, LocalDateTime inicio, LocalDateTime fin, String motivo) {
   Long id = p.getId();

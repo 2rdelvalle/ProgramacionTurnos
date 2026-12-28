@@ -202,10 +202,10 @@ public class ConsultaController {
 
 	@PreAuthorize("hasRole('TALENTO_HUMANO')")
 	@PostMapping("/colaboradores/cargos")
-	public String crearCargo(@RequestParam String nombre, @RequestParam Long areaId, RedirectAttributes redireccion) {
+	public String crearCargo(@RequestParam String nombre, @RequestParam(required = false) Long areaId, RedirectAttributes redireccion) {
 		try {
-			gestionColaboradores.crearCargo(nombre, areaId);
-			redireccion.addFlashAttribute("mensaje", "Cargo disponible en el área seleccionada.");
+			gestionColaboradores.crearCargoGlobal(nombre);
+			redireccion.addFlashAttribute("mensaje", "Cargo disponible para las áreas no operativas.");
 		} catch (IllegalArgumentException | IllegalStateException excepcion) {
 			redireccion.addFlashAttribute("error", excepcion.getMessage());
 		}

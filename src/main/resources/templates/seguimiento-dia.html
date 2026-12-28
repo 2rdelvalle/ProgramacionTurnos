@@ -57,9 +57,9 @@
 </td>
 <td data-label="Notificación" th:attr="data-aviso-id=${f.id},data-aviso-estado=${f.notificacion}"><span class="etiqueta" th:classappend="${f.notificacion == 'ENVIADO' ? 'etiqueta--ok' : (f.notificacion == 'ERROR' or f.notificacion == 'FALLIDO' ? 'etiqueta--error' : 'etiqueta--gris')}"><i th:if="${f.notificacion == 'ENVIADO'}" class="fas fa-check-circle" aria-hidden="true"></i> <span th:text="${f.notificacion ?: 'No enviada'}"></span></span>
 </td><td data-label="Acciones">
-<form sec:authorize="hasAnyRole('COORD_OPERACIONES','COORD_AREA')" method="post" th:action="@{/programaciones/{id}/avisar-th(id=${f.id})}" class="form-linea">
+<form sec:authorize="hasAnyRole('COORD_OPERACIONES','COORD_AREA') and !hasAnyRole('TALENTO_HUMANO','ADMIN')" method="post" th:action="@{/programaciones/{id}/avisar-th(id=${f.id})}" class="form-linea">
 <input type="hidden" name="dia" th:value="${dia}">
-<button class="boton boton--contorno boton--chico" type="submit" th:disabled="${f.estado != 'AJUSTADA' and f.estado != 'CANCELADA'}"><i class="fas fa-bell" aria-hidden="true"></i> Notificar a TH</button>
+<button class="boton boton--contorno boton--chico boton-notificar-th" type="submit" th:disabled="${f.estado != 'AJUSTADA' and f.estado != 'CANCELADA'}"><i class="fas fa-bell" aria-hidden="true"></i><span>Avisar a TH</span></button>
 </form>
 <div sec:authorize="hasAnyRole('TALENTO_HUMANO','ADMIN')" th:replace="~{fragments/acciones-programacion :: acciones(${f.id},${f.estado},false)}"></div>
 </td>

@@ -90,6 +90,7 @@ class ActualizacionesCoordinadoresTest {
   mvc.perform(get("/notificaciones/area")).andExpect(content().string(org.hamcrest.Matchers.containsString("Marcar actualizaciones como leídas")));
   mvc.perform(post("/notificaciones/leidas").with(csrf())).andExpect(status().is3xxRedirection());
   mvc.perform(get("/notificaciones/resumen")).andExpect(jsonPath("$.total").value(0));
-  assertThat(db.queryForList("SELECT codigo FROM turno WHERE activo ORDER BY codigo",String.class)).containsExactly("TDIA","TNOCHE");
+  assertThat(db.queryForList("SELECT codigo FROM turno WHERE activo ORDER BY codigo",String.class))
+    .contains("ADMIN_07_16", "ROT_A_07_19", "ROT_B_16_23", "ROT_B_19_07", "TDIA", "TNOCHE", "TNOCHE_23");
  }
 }

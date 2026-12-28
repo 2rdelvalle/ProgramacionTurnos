@@ -36,8 +36,8 @@ public class NotificacionSms extends EntidadConFechaCreacion {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	@ManyToOne(fetch = FetchType.LAZY, optional = false)
-	@JoinColumn(name = "colaborador_id", nullable = false)
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "colaborador_id")
 	private Colaborador colaborador;
 
 	@ManyToOne(fetch = FetchType.LAZY)

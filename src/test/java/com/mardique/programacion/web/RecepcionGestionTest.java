@@ -232,12 +232,14 @@ class RecepcionGestionTest {
   assertThat(db.queryForObject("SELECT estado FROM programacion_extendido WHERE id=?",String.class,primero)).isEqualTo("APROBADA");
  }
 
- @Test void creaCargoDesdeFormulario() throws Exception {
+ @Test void creaCargoDesdeFormularioLoNormalizaYLoComparteConAreasNoOperativas() throws Exception {
   Long area = db.queryForObject("SELECT id FROM area WHERE codigo='OPE'", Long.class);
   mvc.perform(post("/colaboradores/cargos").with(csrf()).param("areaId",area.toString())
       .param("nombre","Auxiliar de prueba funcional"))
       .andExpect(flash().attributeExists("mensaje"));
-  assertThat(db.queryForObject("SELECT count(*) FROM cargo WHERE upper(nombre)='AUXILIAR DE PRUEBA FUNCIONAL'",Integer.class)).isOne();
+  Long cargo = db.queryForObject("SELECT id FROM cargo WHERE nombre='AUXILIAR' AND activo",Long.class);
+  assertThat(db.queryForObject("SELECT count(*) FROM cargo_area WHERE cargo_id=? AND area_id=?",Integer.class,cargo,area)).isZero();
+  assertThat(db.queryForObject("SELECT count(*) FROM cargo_area ca JOIN area a ON a.id=ca.area_id WHERE ca.cargo_id=? AND a.activa AND a.codigo<>'OPE'",Integer.class,cargo)).isPositive();
  }
 
  @org.junit.jupiter.params.ParameterizedTest
@@ -290,6 +292,24 @@ class RecepcionGestionTest {
   db.update("INSERT INTO notificacion_sms(colaborador_id,programacion_id,tipo,celular_destino,mensaje,estado,envio_whatsapp,id_mensaje_proveedor) SELECT colaborador_id,id,'CONFIRMACION','3001234567','Turno confirmado','ENVIADO',true,'confirmacion-prueba' FROM programacion_extendido WHERE id=?",id);
   gestion.cambiar(id,"retirar",null,null,"Cancelación después de confirmar");em.flush();
   assertThat(db.queryForObject("SELECT count(*) FROM notificacion_sms WHERE programacion_id=? AND tipo='CANCELACION' AND envio_whatsapp AND estado='PENDIENTE'",Integer.class,id)).isOne();
+ }
+ @Test @WithUserDetails("operaciones")
+ void avisoDeCancelacionAThUsaElMotivoDeCancelacion() {
+  long id=db.queryForObject("""
+      INSERT INTO programacion_extendido(colaborador_id,area_id,tipo,inicio_programado,fin_programado,
+          horas_programadas,motivo,estado,solicitante_id)
+      SELECT c.id,c.area_id,'INGRESO',timestamp '2079-04-07 07:00',timestamp '2079-04-07 15:00',
+          8,'Motivo original del extendido','APROBADA',(SELECT id FROM usuario WHERE username='operaciones')
+      FROM colaborador c JOIN area a ON a.id=c.area_id
+      WHERE a.codigo='OPE' AND c.activo AND c.fecha_retiro IS NULL AND c.vigente_hasta IS NULL
+      ORDER BY c.id LIMIT 1 RETURNING id
+      """,Long.class);
+  db.update("UPDATE configuracion_notificacion_th SET celular='3001234567' WHERE id=1");
+  gestion.cambiar(id,"retirar",null,null,"Motivo propio de cancelación");
+  gestion.notificarCambioATh(id);
+  String mensaje=db.queryForObject("SELECT mensaje FROM notificacion_sms WHERE programacion_id=? AND tipo='AVISO_TALENTO_HUMANO'",String.class,id);
+  assertThat(mensaje).contains("• Cambio: Turno cancelado", "• Motivo: Motivo propio de cancelación")
+      .doesNotContain("Motivo original del extendido");
  }
  @Test void recordatoriosNoVuelvenAThAunqueTieneRolCoordinador() {
   long antes=avisos.pendientes();int areas=avisos.recordar();assertThat(areas).isPositive();assertThat(avisos.pendientes()).isEqualTo(antes);assertThat(avisos.listar(null,500)).noneMatch(r->"Enviar extendidos".equals(r.get("nombre")));assertThat(avisos.coordinador()).isFalse();assertThat(avisos.recordar()).isEqualTo(areas);

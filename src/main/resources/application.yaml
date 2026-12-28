@@ -25,7 +25,7 @@ server.compression.enabled: true
 # Carga de fotos: límite explícito de archivo y petición multipart.
 spring.servlet.multipart.max-file-size: '10MB'
 spring.servlet.multipart.max-request-size: '11MB'
-spring.config.import: 'optional:file:./config/database-local.properties'
+spring.config.import: 'optional:file:./config/database-local.properties,optional:file:./.env[.properties]'
 ---
 # Producción detrás de HTTPS
 spring.config.activate.on-profile: 'prod'
@@ -41,5 +41,5 @@ spring.config.activate.on-profile: 'whatsapp'
 app.sms.reintento-ms: '5000'
 ---
 spring.config.activate.on-profile: whatsapp-local
-EVOLUTION_INSTANCE: mardique-local
+EVOLUTION_INSTANCE: mardique-local-code
 EVOLUTION_URL: http://127.0.0.1:8085

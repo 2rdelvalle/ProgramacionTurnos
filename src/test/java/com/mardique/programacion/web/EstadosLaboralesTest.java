@@ -26,15 +26,14 @@ class EstadosLaboralesTest {
  @Autowired ColaboradorRepository personas; @Autowired ColaboradorNoDisponibleRepository ausencias;
  @Autowired NovedadRepository novedades; @Autowired ColaboradorGestionService gestion;
  @Test @WithUserDetails("talentohumano")
- void restringeElCargoAlAreaSeleccionada() throws Exception {
+ void parametrizaElCargoComunEnAreasNoOperativas() throws Exception {
   Long sistemas = db.queryForObject("select id from area where codigo='SIS'", Long.class);
-  Long otra = db.queryForObject("select min(id) from area where activa and id<>?", Long.class, sistemas);
+  Long otra = db.queryForObject("select min(id) from area where activa and codigo<>'OPE' and id<>?", Long.class, sistemas);
   gestion.crearCargo("Analista de pruebas del área", sistemas);
-  Long cargo = db.queryForObject("select id from cargo where nombre=?", Long.class, "Analista de pruebas del área");
-  FormularioColaborador form = new FormularioColaborador();
-  form.setAreaId(otra); form.setCargoId(cargo); form.setDocumento("PRUEBACARGO");
-  form.setNombres("Persona"); form.setApellidos("Prueba");
-  assertThatThrownBy(() -> gestion.crearColaborador(form)).hasMessageContaining("cargo asociado");
+  Long cargo = db.queryForObject("select id from cargo where nombre=? and activo", Long.class, "ANALISTA");
+  assertThat(db.queryForObject("select count(*) from cargo_area where cargo_id=? and area_id=?", Integer.class, cargo, sistemas)).isOne();
+  assertThat(db.queryForObject("select count(*) from cargo_area ca join area a on a.id=ca.area_id where ca.cargo_id=? and a.codigo='OPE'", Integer.class, cargo)).isZero();
+  assertThat(db.queryForObject("select count(*) from cargo_area where cargo_id=? and area_id=?", Integer.class, cargo, otra)).isOne();
   mvc.perform(get("/colaboradores/nuevo")).andExpect(status().isOk())
       .andExpect(content().string(org.hamcrest.Matchers.containsString("data-cargos-por-area")));
  }

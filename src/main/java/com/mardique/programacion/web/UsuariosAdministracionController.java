@@ -13,6 +13,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @Controller @RequiredArgsConstructor @PreAuthorize("hasRole('ADMIN')")
 public class UsuariosAdministracionController {
     private final UsuariosAdministracionService servicio;
+    private final com.mardique.programacion.service.ConfiguracionNotificacionThService notificacionesTh;
     @GetMapping("/sistemas")
     public String administracion() {
         return "sistemas";
@@ -25,7 +26,19 @@ public class UsuariosAdministracionController {
         m.addAttribute("rolesDisponibles",java.util.Arrays.stream(TipoUsuarioRol.values()).filter(r->r!=TipoUsuarioRol.AUDITOR && r!=TipoUsuarioRol.NOMINA).toList());
         m.addAttribute("seleccion",id==null?Map.of("username","","nombre_completo","","activo",true,"roles",List.of(),"areas",List.of()):servicio.detalle(id));
         m.addAttribute("idSeleccionado",id);
+        m.addAttribute("telefonoTalentoHumano",notificacionesTh.telefono());
         return "sistemas-usuarios";
+    }
+
+    @PostMapping("/sistemas/notificaciones/telefono-th")
+    public String guardarTelefonoTh(@RequestParam String celular,@RequestParam String motivo,RedirectAttributes r) {
+        try {
+            notificacionesTh.guardar(celular,motivo);
+            r.addFlashAttribute("mensaje","Teléfono de Talento Humano guardado para las alertas de novedades.");
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            r.addFlashAttribute("error",e.getMessage());
+        }
+        return "redirect:/sistemas/usuarios";
     }
     @PostMapping("/sistemas/usuarios")
     public String guardar(@RequestParam(required=false) Long id,@RequestParam String username,@RequestParam String nombreCompleto,
